@@ -353,6 +353,13 @@ public final class CMatchUI
     public CStack getCStack() {
         return cStack;
     }
+    /** Presses the prompt's OK button when it is enabled, as the pass-priority shortcut does. */
+    public void pressOK() {
+        if (view.getBtnOK().isEnabled()) {
+            view.getBtnOK().doClick();
+        }
+    }
+
     public TargetingOverlay getTargetingOverlay() {
         return targetingOverlay;
     }

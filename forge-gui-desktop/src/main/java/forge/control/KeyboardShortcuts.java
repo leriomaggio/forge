@@ -24,6 +24,7 @@ import forge.gui.framework.EDocID;
 import forge.gui.framework.SDisplayUtil;
 import forge.localinstance.properties.ForgePreferences;
 import forge.gamemodes.match.YieldController;
+import forge.gamemodes.match.YieldUpdate;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import forge.player.AutoYieldStore.TriggerDecision;
@@ -132,6 +133,37 @@ public class KeyboardShortcuts {
                 if (!Singletons.getControl().getCurrentScreen().isMatchScreen()) { return; }
                 if (matchUI == null) { return; }
                 YieldController.endTurn(matchUI.getGameController(), matchUI.getCurrentPlayer());
+            }
+        };
+
+        /** OK, or pass priority once (MTGO's F2). */
+        final Action actPassPriority = new AbstractAction() {
+            @Override
+            public void actionPerformed(final ActionEvent e) {
+                if (!Singletons.getControl().getCurrentScreen().isMatchScreen()) { return; }
+                if (matchUI == null) { return; }
+                matchUI.pressOK();
+            }
+        };
+
+        /** Stop all passing and yields (MTGO's F3). */
+        final Action actClearYields = new AbstractAction() {
+            @Override
+            public void actionPerformed(final ActionEvent e) {
+                if (!Singletons.getControl().getCurrentScreen().isMatchScreen()) { return; }
+                if (matchUI == null || matchUI.getGameController() == null) { return; }
+                matchUI.getGameController().getYieldController().clearActiveYieldAndDispatch();
+            }
+        };
+
+        /** Pass priority until the stack resolves or something interrupts (MTGO's F4). */
+        final Action actPassUntilStackResolves = new AbstractAction() {
+            @Override
+            public void actionPerformed(final ActionEvent e) {
+                if (!Singletons.getControl().getCurrentScreen().isMatchScreen()) { return; }
+                if (matchUI == null || matchUI.getGameController() == null) { return; }
+                matchUI.getGameController().sendYieldUpdate(
+                        new YieldUpdate.StackYield(matchUI.getCurrentPlayer(), true, true));
             }
         };
 
@@ -291,6 +323,10 @@ public class KeyboardShortcuts {
         list.add(new Shortcut(FPref.SHORTCUT_SHOWHOTKEYS, localizer.getMessage("lblSHORTCUT_SHOWHOTKEYS"), actShowHotkeys, am, im));
         list.add(new Shortcut(FPref.SHORTCUT_PANELTABS, localizer.getMessage("lblSHORTCUT_PANELTABS"), actPanelTabs, am, im));
         list.add(new Shortcut(FPref.SHORTCUT_CARDOVERLAYS, localizer.getMessage("lblSHORTCUT_CARDOVERLAYS"), actCardOverlays, am, im));
+        list.add(new Shortcut(FPref.SHORTCUT_PASS_PRIORITY, localizer.getMessage("lblSHORTCUT_PASS_PRIORITY"), actPassPriority, am, im));
+        list.add(new Shortcut(FPref.SHORTCUT_CLEAR_YIELDS, localizer.getMessage("lblSHORTCUT_CLEAR_YIELDS"), actClearYields, am, im));
+        list.add(new Shortcut(FPref.SHORTCUT_PASS_UNTIL_STACK_RESOLVES, localizer.getMessage("lblSHORTCUT_PASS_UNTIL_STACK_RESOLVES"), actPassUntilStackResolves, am, im));
+        list.add(new Shortcut(FPref.SHORTCUT_PASS_TURN, localizer.getMessage("lblSHORTCUT_PASS_TURN"), actEndTurn, am, im));
         cachedShortcuts = list;
         return list;
     } // End initMatchShortcuts()
