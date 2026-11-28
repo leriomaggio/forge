@@ -67,11 +67,11 @@ public abstract class Animation {
      *            the duration, in milliseconds, for which the animation will
      *            run.
      */
-    private Animation(final long duration) {
+    protected Animation(final long duration) {
         this(duration, Easing.EASE_OUT);
     }
 
-    private Animation(final long duration, final Easing easing) {
+    protected Animation(final long duration, final Easing easing) {
         this.duration = Math.max(1, duration);
         this.easing = easing;
     }
@@ -84,7 +84,7 @@ public abstract class Animation {
     /**
      * Starts the animation. Must be called on the EDT.
      */
-    protected final void run() {
+    public final void run() {
         FThreads.assertExecutedByEdt(true);
         onStart();
         if (!isEnabled()) {
@@ -170,10 +170,15 @@ public abstract class Animation {
         }
     }
 
-    /** Jumps every running animation to its end state. */
+    /**
+     * Jumps every running animation to its end state, including any that an
+     * ending animation starts.
+     */
     public static void finishAll() {
-        for (final Animation animation : new ArrayList<>(running)) {
-            animation.finish();
+        while (!running.isEmpty()) {
+            for (final Animation animation : new ArrayList<>(running)) {
+                animation.finish();
+            }
         }
         timer.stop();
     }

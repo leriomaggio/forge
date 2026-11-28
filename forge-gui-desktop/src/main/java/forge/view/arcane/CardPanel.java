@@ -139,6 +139,9 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
     private String cachedImageKey;
     private int cachedImageWidth, cachedImageHeight;
     private boolean imageRefreshPending;
+    // Hidden while the motion layer draws this card arriving. Layout sets displayEnabled
+    // for grouping, so motion needs a flag of its own that layout never touches.
+    private boolean presentationHidden;
     private int groupCount;
     private int hotkeyDigit; // 1..9 paints a numbered badge for Ctrl+digit selection; 0 hides
     private Font badgeFont;
@@ -305,6 +308,18 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
         displayEnabled = displayEnabled0;
     }
 
+    public final boolean isPresentationHidden() {
+        return presentationHidden;
+    }
+    public final void setPresentationHidden(final boolean presentationHidden0) {
+        presentationHidden = presentationHidden0;
+    }
+
+    /** @return the card image currently shown, or null if none is loaded */
+    public final BufferedImage getDisplayedImage() {
+        return imagePanel == null ? null : imagePanel.getSrcImage();
+    }
+
     public int getGroupCount() {
         return groupCount;
     }
@@ -326,7 +341,7 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
 
     @Override
     public final void paint(final Graphics g) {
-        if (!displayEnabled) {
+        if (!displayEnabled || presentationHidden) {
             return;
         }
         if (!isValid()) {

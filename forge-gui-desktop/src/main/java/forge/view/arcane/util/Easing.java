@@ -8,7 +8,9 @@ public enum Easing {
     /** Fast start and a long, soft landing. The default for anything that moves. */
     EASE_OUT(0.16f, 1f, 0.3f, 1f),
     /** A gentler curve for opacity and colour. */
-    STANDARD(0.22f, 0.61f, 0.36f, 1f);
+    STANDARD(0.22f, 0.61f, 0.36f, 1f),
+    /** Overshoots by about 3% before settling, for things that pop into place. */
+    SPRING(0.3f, 1.3f, 0.6f, 1f);
 
     private final float x1, y1, x2, y2;
 

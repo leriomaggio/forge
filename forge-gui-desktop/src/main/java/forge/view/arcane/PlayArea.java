@@ -1025,8 +1025,8 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
                 if ( --i == 0 ) { // only scroll to last panel to be added
                     scrollRectToVisible(new Rectangle(toPanel.getCardX(), toPanel.getCardY(), toPanel.getCardWidth(), toPanel.getCardHeight()));
                 }
-                Animation.moveCard(toPanel);
             }
+            getMatchUI().getMotionStage().arrive(newPanels);
         }
         repaint();
     }

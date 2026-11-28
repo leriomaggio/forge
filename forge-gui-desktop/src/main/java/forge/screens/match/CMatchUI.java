@@ -134,6 +134,7 @@ import forge.util.collect.FCollectionView;
 import forge.view.FView;
 import forge.view.arcane.CardPanel;
 import forge.view.arcane.FloatingZone;
+import forge.view.arcane.motion.MotionStage;
 
 import net.miginfocom.layout.LinkHandler;
 import net.miginfocom.swing.MigLayout;
@@ -163,6 +164,7 @@ public final class CMatchUI
     private final CMatchUIMenus menus = new CMatchUIMenus(this);
     private final Map<EDocID, IVDoc<? extends ICDoc>> myDocs;
     private final TargetingOverlay targetingOverlay = new TargetingOverlay(this);
+    private final MotionStage motionStage = new MotionStage(this);
 
     private FCollectionView<PlayerView> sortedPlayers;
     private final Map<String, String> avatarImages = new HashMap<>();
@@ -353,6 +355,9 @@ public final class CMatchUI
     }
     public TargetingOverlay getTargetingOverlay() {
         return targetingOverlay;
+    }
+    public MotionStage getMotionStage() {
+        return motionStage;
     }
 
     // ---- "How to Play" tutorial: note and outline, drawn over the match screen ----
