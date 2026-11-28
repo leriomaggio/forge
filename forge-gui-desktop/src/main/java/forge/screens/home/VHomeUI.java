@@ -69,6 +69,7 @@ import forge.toolbox.FScrollPanel;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinColor;
 import forge.toolbox.FSkin.SkinnedPanel;
+import forge.toolbox.FSkinStyle;
 import forge.util.Localizer;
 import forge.view.FView;
 import net.miginfocom.swing.MigLayout;
@@ -287,6 +288,12 @@ public enum VHomeUI implements IVTopLevelUI {
             final FScrollPanel scrollPanel = VHomeUI.SINGLETON_INSTANCE.getPnlSubmenus();
             final Graphics2D g2d = (Graphics2D) g.create();
             final int w = getWidth();
+            if (FSkinStyle.isModern()) {
+                FSkin.setGraphicsColor(g2d, l00);
+                g2d.fillRect(0, 0, w, getHeight());
+                g2d.dispose();
+                return;
+            }
             int y1 = 0;
             int y2 = 0;
             int h1 = getHeight();

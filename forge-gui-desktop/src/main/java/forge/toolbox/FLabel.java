@@ -248,6 +248,7 @@ public class FLabel extends SkinnedLabel implements ILocalRepaint, IButton {
     private static final SkinColor clrHover = FSkin.getColor(FSkin.Colors.CLR_HOVER);
     private static final SkinColor clrText = FSkin.getColor(FSkin.Colors.CLR_TEXT);
     private static final SkinColor clrMain = FSkin.getColor(FSkin.Colors.CLR_INACTIVE);
+    private static final SkinColor clrActive = FSkin.getColor(FSkin.Colors.CLR_ACTIVE);
     private static final SkinColor d50 = clrMain.stepColor(-50);
     private static final SkinColor d30 = clrMain.stepColor(-30);
     private static final SkinColor d10 = clrMain.stepColor(-10);
@@ -572,6 +573,10 @@ public class FLabel extends SkinnedLabel implements ILocalRepaint, IButton {
             }
         }
 
+        if (hoverable && FSkinStyle.isModern()) {
+            // Modern skins dim only the fill when not hovered, so the text keeps its contrast.
+            g2d.setComposite(oldComp);
+        }
         paintContent(g2d, w, h, paintPressedState);
 
         if (hoverable) {
@@ -610,6 +615,10 @@ public class FLabel extends SkinnedLabel implements ILocalRepaint, IButton {
     }
 
     private static void paintFocus(final Graphics2D g, final int w, final int h) {
+        if (FSkinStyle.isModern()) {
+            ModernPaint.focusRing(g, w, h);
+            return;
+        }
         FSkin.setGraphicsColor(g, clrHover);
         g.drawRect(0, 0, w - 2, h - 2);
         FSkin.setGraphicsColor(g, l30);
@@ -617,6 +626,10 @@ public class FLabel extends SkinnedLabel implements ILocalRepaint, IButton {
     }
 
     private static void paintPressed(final Graphics2D g, final int w, final int h) {
+        if (FSkinStyle.isModern()) {
+            ModernPaint.raised(g, clrMain.getColor(), w, h, true);
+            return;
+        }
         FSkin.setGraphicsGradientPaint(g, 0, h, d50, 0, 0, d10);
         g.fillRect(0, 0, w - 1, h - 1);
 
@@ -627,6 +640,10 @@ public class FLabel extends SkinnedLabel implements ILocalRepaint, IButton {
     }
 
     private static void paintUp(final Graphics2D g, final int w, final int h) {
+        if (FSkinStyle.isModern()) {
+            ModernPaint.raised(g, clrMain.getColor(), w, h, false);
+            return;
+        }
         FSkin.setGraphicsGradientPaint(g, 0, h, d10, 0, 0, l20);
         g.fillRect(0, 0, w, h);
 
@@ -637,6 +654,10 @@ public class FLabel extends SkinnedLabel implements ILocalRepaint, IButton {
     }
 
     private static void paintBorder(final Graphics2D g, final int w, final int h) {
+        if (FSkinStyle.isModern()) {
+            ModernPaint.outline(g, l10.getColor(), w, h);
+            return;
+        }
         FSkin.setGraphicsColor(g, l10);
         g.drawRect(0, 0, w - 2, h - 2);
         FSkin.setGraphicsColor(g, l30);
@@ -644,6 +665,10 @@ public class FLabel extends SkinnedLabel implements ILocalRepaint, IButton {
     }
 
     private static void paintDown(final Graphics2D g, final int w, final int h) {
+        if (FSkinStyle.isModern()) {
+            ModernPaint.raised(g, clrActive.getColor(), w, h, false);
+            return;
+        }
         FSkin.setGraphicsGradientPaint(g, 0, h, d30, 0, 0, l10);
         g.fillRect(0, 0, w - 1, h - 1);
 

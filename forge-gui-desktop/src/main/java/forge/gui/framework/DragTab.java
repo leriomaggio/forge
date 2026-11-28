@@ -8,6 +8,8 @@ import javax.swing.border.EmptyBorder;
 
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinnedLabel;
+import forge.toolbox.FSkinStyle;
+import forge.toolbox.ModernPaint;
 
 /**
  * The tab label object in drag layout.
@@ -88,7 +90,13 @@ public final class DragTab extends SkinnedLabel implements ILocalRepaint {
 
     @Override
     public void paintComponent(final Graphics g) {
-        if (!selected) {
+        if (FSkinStyle.isModern()) {
+            ModernPaint.fill(g, FSkin.getColor(selected ? FSkin.Colors.CLR_ACTIVE : FSkin.Colors.CLR_INACTIVE).getColor(), 0, 0, getWidth() - 1, getHeight() * 2);
+            if (selected) {
+                ModernPaint.accentBar(g, 4, getHeight() - 2, getWidth() - 9, 2);
+            }
+        }
+        else if (!selected) {
             FSkin.setGraphicsColor(g, FSkin.getColor(FSkin.Colors.CLR_INACTIVE));
             g.fillRoundRect(0, 0, getWidth() - 1, getHeight() * 2, 6, 6);
             FSkin.setGraphicsColor(g, FSkin.getColor(FSkin.Colors.CLR_BORDERS));

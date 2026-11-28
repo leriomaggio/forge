@@ -13,6 +13,8 @@ import forge.model.FModel;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinColor;
 import forge.toolbox.FSkin.SkinnedLabel;
+import forge.toolbox.FSkinStyle;
+import forge.toolbox.ModernPaint;
 
 /** 
  * Custom JLabel for title of menu item groups.
@@ -120,7 +122,10 @@ public class LblGroup extends SkinnedLabel implements ILocalRepaint {
     public void paintComponent(Graphics g) {
         final Graphics2D g2d = (Graphics2D) g.create();
 
-        if (this.hovered) {
+        if (this.hovered && FSkinStyle.isModern()) {
+            ModernPaint.fill(g2d, FSkin.getColor(FSkin.Colors.CLR_HOVER).getColor(), 6, 2, getWidth() - 12, getHeight() - 4);
+        }
+        else if (this.hovered) {
             int w = getWidth();
             int h = getHeight();
 

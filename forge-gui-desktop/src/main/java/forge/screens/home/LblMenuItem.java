@@ -11,6 +11,8 @@ import forge.gui.framework.ILocalRepaint;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinColor;
 import forge.toolbox.FSkin.SkinnedLabel;
+import forge.toolbox.FSkinStyle;
+import forge.toolbox.ModernPaint;
 
 /** 
  * Custom JLabel for an item in the menu. Handles listening
@@ -28,6 +30,8 @@ public class LblMenuItem extends SkinnedLabel implements ILocalRepaint {
     private final SkinColor d60 = clrTheme.stepColor(-60);
     private final SkinColor d80 = clrTheme.stepColor(-80);
     private final SkinColor alpha100 = l00.alphaColor(100);
+    private final SkinColor clrActive = FSkin.getColor(FSkin.Colors.CLR_ACTIVE);
+    private final SkinColor clrHover = FSkin.getColor(FSkin.Colors.CLR_HOVER);
 
     /**
      * Custom JLabel for an item in the menu. Handles listening
@@ -78,7 +82,12 @@ public class LblMenuItem extends SkinnedLabel implements ILocalRepaint {
         int w = getWidth();
         int h = getHeight();
 
-        if (this.selected) {
+        if (FSkinStyle.isModern()) {
+            if (this.selected || this.hovered) {
+                ModernPaint.fill(g2d, (this.selected ? clrActive : clrHover).getColor(), 6, 2, w - 12, h - 4);
+            }
+        }
+        else if (this.selected) {
             FSkin.setGraphicsColor(g2d, alpha100);
             g2d.fillRect(0, 0, w, h);
             FSkin.setGraphicsColor(g2d, d20);
