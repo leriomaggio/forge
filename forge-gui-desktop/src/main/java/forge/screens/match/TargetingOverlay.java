@@ -21,7 +21,9 @@ import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.AffineTransform;
@@ -50,7 +52,6 @@ import forge.screens.match.views.VField;
 import forge.screens.match.views.VStack.StackInstanceTextArea;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinnedPanel;
-import forge.view.FView;
 import forge.view.arcane.CardPanel;
 import forge.view.arcane.CardPanelContainer;
 import forge.view.arcane.util.CardPanelMouseListener;
@@ -69,6 +70,11 @@ public class TargetingOverlay {
     private final List<Arc> arcsFriend = new ArrayList<>();
     private final ArcAssembler assembler = new ArcAssembler();
     private final Set<Integer> stackItemIDs = new HashSet<>();
+    // What the last paint drew, so a change repaints only the area its arrows cover
+    private final List<Arc> paintedFoeAtk = new ArrayList<>();
+    private final List<Arc> paintedFoeDef = new ArrayList<>();
+    private final List<Arc> paintedFriend = new ArrayList<>();
+    private Rectangle paintedBounds = null;
 
     private static class Arc {
         private final int x1, y1, x2, y2;
@@ -344,21 +350,21 @@ public class TargetingOverlay {
                     public void mouseEntered(final MouseEvent e) {
                     	if (matchUI.getCDock().getArcState() == ArcState.MOUSEOVER)	{
                     		assembleStackArrows();
-                    		FView.SINGLETON_INSTANCE.getFrame().repaint();
+                    		repaintArcs();
                     	}
                     }
                     @Override
                     public void mouseExited(final MouseEvent e) {
                     	if (matchUI.getCDock().getArcState() == ArcState.MOUSEOVER)	{
                     		assembleStackArrows();
-                    		FView.SINGLETON_INSTANCE.getFrame().repaint();
+                    		repaintArcs();
                     	}
                     }
                     @Override
                     public void mouseClicked(final MouseEvent e) {
                     	if (matchUI.getCDock().getArcState() == ArcState.ON) {
                     		assembleStackArrows();
-                    		FView.SINGLETON_INSTANCE.getFrame().repaint();
+                    		repaintArcs();
                     	}
                     }
                 });
@@ -488,6 +494,49 @@ public class TargetingOverlay {
         }
     }
 
+    // Repaints where the arrows were last painted and where the assembled ones are,
+    // instead of the whole frame
+    private void repaintArcs() {
+        final Rectangle dirty = union(paintedBounds, getArcBounds());
+        if (dirty != null) {
+            pnl.repaint(dirty);
+        }
+    }
+
+    private boolean arcsChangedSincePaint() {
+        return !arcsFoeAtk.equals(paintedFoeAtk) || !arcsFoeDef.equals(paintedFoeDef) || !arcsFriend.equals(paintedFriend);
+    }
+
+    private void rememberPaintedArcs() {
+        paintedFoeAtk.clear();
+        paintedFoeAtk.addAll(arcsFoeAtk);
+        paintedFoeDef.clear();
+        paintedFoeDef.addAll(arcsFoeDef);
+        paintedFriend.clear();
+        paintedFriend.addAll(arcsFriend);
+        paintedBounds = getArcBounds();
+    }
+
+    private Rectangle getArcBounds() {
+        Rectangle bounds = null;
+        for (final List<Arc> arcs : List.of(arcsFriend, arcsFoeAtk, arcsFoeDef)) {
+            for (final Arc arc : arcs) {
+                bounds = union(bounds, pnl.getArrowBounds(arc));
+            }
+        }
+        return bounds;
+    }
+
+    private static Rectangle union(final Rectangle a, final Rectangle b) {
+        if (a == null) {
+            return b;
+        }
+        if (b == null) {
+            return a;
+        }
+        return a.union(b);
+    }
+
     private class OverlayPanel extends SkinnedPanel {
         private final boolean useThrottling = FModel.getPreferences().getPrefBoolean(FPref.UI_TIMED_TARGETING_OVERLAY_UPDATES);
 
@@ -531,10 +580,11 @@ public class TargetingOverlay {
             return area;
         }
 
-        private void drawArrow(Graphics2D g2d, int startX, int startY, int endX, int endY, Color color) {
+        // The arrow in overlay coordinates, or null when it has no length
+        private Shape getArrowShape(int startX, int startY, int endX, int endY) {
             float ex = endX - startX;
             float ey = endY - startY;
-            if (ex == 0 && ey == 0) { return; }
+            if (ex == 0 && ey == 0) { return null; }
 
             float length = (float) Math.sqrt(ex * ex + ey * ey);
             float bendPercent = (float) Math.asin(ey / length);
@@ -543,17 +593,28 @@ public class TargetingOverlay {
                 bendPercent = -bendPercent;
             }
 
-            Area arrow = getArrow(length, bendPercent);
-            AffineTransform af = g2d.getTransform();
+            AffineTransform af = AffineTransform.getTranslateInstance(startX, startY);
+            af.rotate(Math.atan2(ey, ex));
+            return af.createTransformedShape(getArrow(length, bendPercent));
+        }
 
-            g2d.translate(startX, startY);
-            g2d.rotate(Math.atan2(ey, ex));
-            g2d.setColor(color); 
+        private Rectangle getArrowBounds(Arc arc) {
+            Shape arrow = getArrowShape(arc.x1, arc.y1, arc.x2, arc.y2);
+            if (arrow == null) { return null; }
+            Rectangle bounds = arrow.getBounds();
+            // Room for the outline and antialiasing
+            bounds.grow(2, 2);
+            return bounds;
+        }
+
+        private void drawArrow(Graphics2D g2d, int startX, int startY, int endX, int endY, Color color) {
+            Shape arrow = getArrowShape(startX, startY, endX, endY);
+            if (arrow == null) { return; }
+
+            g2d.setColor(color);
             g2d.fill(arrow);
             g2d.setColor(Color.BLACK);
             g2d.draw(arrow);
-
-            g2d.setTransform(af);
         }
 
         private void drawArcs(Graphics2D g2d, Color color, List<Arc> arcs) {
@@ -582,26 +643,29 @@ public class TargetingOverlay {
             final ArcState overlaystate = matchUI.getCDock().getArcState();
 
             // Arcs are off
-            if (overlaystate == ArcState.OFF) { return; }
+            if (overlaystate == ArcState.OFF) {
+                // Clear the arrows so any still on screen get repainted away
+                arcsFoeAtk.clear();
+                arcsFoeDef.clear();
+                arcsFriend.clear();
+                repaintChangedArcs(g);
+                return;
+            }
 
             // Arc drawing
-            boolean assembled = false;
             final GameView gameView = matchUI.getGameView();
             if (gameView != null) {
                 if (useThrottling) {
-                    assembled = assembleArcs(gameView.getCombat(), false);
+                    assembleArcs(gameView.getCombat(), false);
                     assembleStackArrows();
                 } else {
                     assembleArcs(gameView.getCombat());
                 }
             }
 
+            repaintChangedArcs(g);
+
             if (arcsFoeAtk.isEmpty() && arcsFoeDef.isEmpty() && arcsFriend.isEmpty()) {
-                if (assembled) {
-                    // We still need to repaint to get rid of visual artifacts
-                    // The original (non-throttled) code did not do this repaint.
-                    FView.SINGLETON_INSTANCE.getFrame().repaint();
-                }
                 return;
             }
 
@@ -625,9 +689,21 @@ public class TargetingOverlay {
             drawArcs(g2d, colorOther, arcsFriend);
             drawArcs(g2d, colorCombatAtk, arcsFoeAtk);
             drawArcs(g2d, colorCombat, arcsFoeDef);
+        }
 
-            if (assembled || !useThrottling) {
-                FView.SINGLETON_INSTANCE.getFrame().repaint(); // repaint the match UI
+        // Arrows are assembled while painting, so arrows that moved or went away outside
+        // this paint's clip need one more repaint of their area. That paint assembles the
+        // same arrows and stops there, where repainting the whole frame started another round.
+        private void repaintChangedArcs(final Graphics g) {
+            if (!arcsChangedSincePaint()) {
+                return;
+            }
+            final Rectangle oldBounds = paintedBounds;
+            rememberPaintedArcs();
+            final Rectangle dirty = union(oldBounds, paintedBounds);
+            final Rectangle clip = g.getClipBounds();
+            if (dirty != null && (clip == null || !clip.contains(dirty))) {
+                repaint(dirty);
             }
         }
     }
@@ -647,7 +723,7 @@ public class TargetingOverlay {
             final GameView gameView = matchUI.getGameView();
             if (gameView != null) {
                 assembleArcs(gameView.getCombat(), true); // Force update despite timer
-                FView.SINGLETON_INSTANCE.getFrame().repaint(); // repaint the match UI
+                repaintArcs();
             }
         }
         @Override
