@@ -6,6 +6,7 @@ import java.awt.Graphics;
 import java.awt.event.MouseEvent;
 import java.util.*;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 import javax.swing.*;
@@ -36,6 +37,7 @@ public class PlayerDetailsPanel extends JPanel {
     private final Map<ZoneType, DetailLabelZone> zoneLabels = new EnumMap<>(ZoneType.class);
     private final List<DetailLabelMana> manaLabels = new ArrayList<>();
     private final DetailLabelExtra extraLabel;
+    private Consumer<Component> zoneCountListener;
 
     public PlayerDetailsPanel(final PlayerView player, final EnumSet<ZoneType> supportedZones) {
         this.player = player;
@@ -137,9 +139,19 @@ public class PlayerDetailsPanel extends JPanel {
      * Handles observer update of player Zones - hand, graveyard, etc.
      */
     public void updateZones() {
-        for(DetailLabelZone zone : this.zoneLabels.values())
+        for (DetailLabelZone zone : this.zoneLabels.values()) {
+            final int before = zone.shownCount;
             zone.onContentUpdate();
+            if (zoneCountListener != null && before >= 0 && zone.shownCount != before) {
+                zoneCountListener.accept(zone);
+            }
+        }
         extraLabel.onContentUpdate();
+    }
+
+    /** Sets what to call with a zone's count label when its count changes after the first update. */
+    public void setZoneCountListener(final Consumer<Component> listener) {
+        zoneCountListener = listener;
     }
 
     /**
@@ -234,6 +246,7 @@ public class PlayerDetailsPanel extends JPanel {
         private final String tooltipFormat;
         private final Function<PlayerView, Object> tooltipExtraArg;
         private final Function<PlayerView, Integer> countFunction;
+        int shownCount = -1;
         public DetailLabelNumeric(final FSkinProp icon, final String tooltipLabel,
                            Function<PlayerView, Integer> countFunction) {
             this(icon, tooltipLabel, countFunction, null);
@@ -253,6 +266,7 @@ public class PlayerDetailsPanel extends JPanel {
 
         public void onContentUpdate() {
             int count = countFunction.apply(player);
+            shownCount = count;
             this.setText(String.valueOf(count));
 
             if(this.tooltipExtraArg == null)

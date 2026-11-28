@@ -17,20 +17,14 @@
  */
 package forge.screens.match.controllers;
 
-import java.awt.Point;
-import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-import javax.swing.JLayeredPane;
-import javax.swing.SwingUtilities;
-
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
 
-import forge.Singletons;
 import forge.game.card.CardView;
 import forge.game.player.PlayerView;
 import forge.gui.FThreads;
@@ -38,11 +32,9 @@ import forge.gui.framework.ICDoc;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import forge.screens.match.CMatchUI;
-import forge.screens.match.views.VField;
 import forge.screens.match.views.VHand;
 import forge.view.arcane.CardPanel;
 import forge.view.arcane.HandArea;
-import forge.view.arcane.util.Animation;
 import forge.view.arcane.util.CardPanelMouseAdapter;
 
 /**
@@ -130,62 +122,8 @@ public class CHand implements ICDoc {
         p.setCardPanels(cardPanels);
         view.updateTabLabel(ordering.size());
 
-        final VField vf = matchUI.getFieldViewFor(player);
-        if (vf == null) {
-            revealPlaceholders(placeholders);
-            return;
-        }
-        final Rectangle rctLibraryLabel = vf.getDetailsPanel().getLblLibrary().getBounds();
-
-        // Animation starts from the library label and runs to the hand panel.
-        // If that label has not been realized yet, the hand should still update.
-        if (rctLibraryLabel.isEmpty()) {
-            revealPlaceholders(placeholders);
-            return;
-        }
-
-        // Don't perform animations if the user's in another tab.
-        if (!matchUI.isCurrentScreen()) {
-            revealPlaceholders(placeholders);
-            return;
-        }
-
-        //animate new cards into positions defined by placeholders
-        final JLayeredPane layeredPane = Singletons.getView().getFrame().getLayeredPane();
-        int fromZoneX = 0, fromZoneY = 0;
-
-        final Point zoneLocation = SwingUtilities.convertPoint(vf.getDetailsPanel().getLblLibrary(),
-                Math.round(rctLibraryLabel.width / 2.0f), Math.round(rctLibraryLabel.height / 2.0f), layeredPane);
-        fromZoneX = zoneLocation.x;
-        fromZoneY = zoneLocation.y;
-        int startWidth, startX, startY;
-        startWidth = 10;
-        startX = fromZoneX - Math.round(startWidth / 2.0f);
-        startY = fromZoneY - Math.round(Math.round(startWidth * forge.view.arcane.CardPanel.ASPECT_RATIO) / 2.0f);
-
-        int endWidth, endX, endY;
-
-        for (final CardPanel placeholder : placeholders) {
-            endWidth = placeholder.getCardWidth();
-            final Point toPos = SwingUtilities.convertPoint(view.getHandArea(), placeholder.getCardLocation(), layeredPane);
-            endX = toPos.x;
-            endY = toPos.y;
-
-            if (Singletons.getView().getFrame().isShowing()) {
-                final CardPanel animationPanel = new CardPanel(matchUI, placeholder.getCard());
-                Animation.moveCard(startX, startY, startWidth, endX, endY, endWidth, animationPanel, placeholder,
-                        layeredPane, 500);
-            }
-            else {
-                Animation.moveCard(placeholder);
-            }
-        }
-    }
-
-    private void revealPlaceholders(final List<CardPanel> placeholders) {
-        for (final CardPanel placeholder : placeholders) {
-            Animation.moveCard(placeholder);
-        }
+        // Drawn cards grow out of the library count; a card bounced back is met by its ghost
+        matchUI.getMotionStage().arriveInHand(player, placeholders);
     }
 
     @Override

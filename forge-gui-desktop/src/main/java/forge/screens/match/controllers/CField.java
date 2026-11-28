@@ -116,6 +116,7 @@ public class CField implements ICDoc {
         };
 
         view.getDetailsPanel().setupMouseActions(zoneActionFactory, zoneRightClick, manaAction);
+        view.getDetailsPanel().setZoneCountListener(matchUI.getMotionStage()::pulse);
     }
 
     public final CMatchUI getMatchUI() {

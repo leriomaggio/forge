@@ -25,8 +25,8 @@ import forge.view.FView;
 public final class MotionLayer extends JComponent {
     private static MotionLayer instance;
 
-    private final List<Sprite> sprites = new ArrayList<>();
-    private final Map<Sprite, Rectangle> paintedBounds = new IdentityHashMap<>();
+    private final List<Drawn> sprites = new ArrayList<>();
+    private final Map<Drawn, Rectangle> paintedBounds = new IdentityHashMap<>();
 
     private MotionLayer() {
         setOpaque(false);
@@ -50,12 +50,12 @@ public final class MotionLayer extends JComponent {
         return instance;
     }
 
-    void add(final Sprite sprite) {
+    void add(final Drawn sprite) {
         sprites.add(sprite);
         changed(sprite);
     }
 
-    void remove(final Sprite sprite) {
+    void remove(final Drawn sprite) {
         sprites.remove(sprite);
         final Rectangle last = paintedBounds.remove(sprite);
         if (last != null) {
@@ -64,7 +64,7 @@ public final class MotionLayer extends JComponent {
     }
 
     /** Repaints where the sprite was and where it is now. */
-    void changed(final Sprite sprite) {
+    void changed(final Drawn sprite) {
         final Rectangle now = sprite.getBounds();
         final Rectangle last = paintedBounds.put(sprite, now);
         repaint(last == null ? now : last.union(now));
@@ -77,7 +77,7 @@ public final class MotionLayer extends JComponent {
 
     @Override
     protected void paintComponent(final Graphics g) {
-        for (final Sprite sprite : sprites) {
+        for (final Drawn sprite : sprites) {
             sprite.paint((Graphics2D) g);
         }
     }

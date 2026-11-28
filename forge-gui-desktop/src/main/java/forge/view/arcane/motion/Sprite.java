@@ -16,7 +16,7 @@ import forge.view.arcane.CardPanel;
  * A card image drawn by the {@link MotionLayer}, in layer coordinates. Its
  * values are set by an animation and read only by paint.
  */
-final class Sprite {
+final class Sprite implements Drawn {
     private final BufferedImage image;
 
     double x, y, width, height;
@@ -39,14 +39,16 @@ final class Sprite {
         y = rect.getCenterY() - height / 2;
     }
 
-    Rectangle getBounds() {
+    @Override
+    public Rectangle getBounds() {
         final Rectangle bounds = transform().createTransformedShape(
                 new Rectangle2D.Double(x, y, width, height)).getBounds();
         bounds.grow(2, 2);
         return bounds;
     }
 
-    void paint(final Graphics2D g) {
+    @Override
+    public void paint(final Graphics2D g) {
         if (alpha <= 0 || width < 1 || height < 1) {
             return;
         }

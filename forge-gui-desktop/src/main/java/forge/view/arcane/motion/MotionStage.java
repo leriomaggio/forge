@@ -6,7 +6,9 @@ import java.awt.Point;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import javax.swing.SwingUtilities;
 
@@ -19,6 +21,7 @@ import forge.model.FModel;
 import forge.screens.match.CMatchUI;
 import forge.screens.match.views.VField;
 import forge.screens.match.views.VHand;
+import forge.toolbox.FSkin;
 import forge.view.arcane.CardPanel;
 import forge.view.arcane.util.Animation;
 import forge.view.arcane.util.Easing;
@@ -37,6 +40,10 @@ public final class MotionStage {
     private static final long TO_GRAVEYARD_MILLIS = 300;
     private static final long EXILE_MILLIS = 360;
     private static final long VANISH_MILLIS = 220;
+    private static final int MAX_DRAWS = 10;
+    private static final long DRAW_STAGGER_MILLIS = 40;
+    private static final double DRAW_START_SCALE = 0.15;
+    private static final long PULSE_MILLIS = 600;
     private static final ZoneType[] DESTINATIONS = {
             ZoneType.Graveyard, ZoneType.Exile, ZoneType.Hand, ZoneType.Library, ZoneType.Battlefield };
     private static final long SETTLE_MILLIS = 180;
@@ -46,6 +53,8 @@ public final class MotionStage {
     private static final double SETTLE_GLOW = 0.15;
 
     private final CMatchUI matchUI;
+    // Ghosts captured in this update and not started yet, so a hand can claim the one coming to it
+    private final Map<Integer, Ghost> pendingGhosts = new HashMap<>();
 
     public MotionStage(final CMatchUI matchUI) {
         this.matchUI = matchUI;
@@ -227,6 +236,7 @@ public final class MotionStage {
             final Ghost ghost = captureGhost(panel);
             if (ghost != null) {
                 ghosts.add(ghost);
+                pendingGhosts.put(ghost.cardId, ghost);
                 // Shown at once, so the card doesn't blink out before its effect starts
                 MotionLayer.get().add(ghost.sprite);
             }
@@ -257,6 +267,7 @@ public final class MotionStage {
     }
 
     private void startDeparture(final Ghost ghost) {
+        pendingGhosts.remove(ghost.cardId);
         final GameView game = matchUI.getGameView();
         if (game != null) {
             for (final PlayerView player : game.getPlayers()) {
@@ -271,7 +282,112 @@ public final class MotionStage {
         vanish(ghost); // M14: gone from the game, such as a token
     }
 
+    /**
+     * Reveals panels just added to a player's hand. A card that just left a
+     * battlefield is met by its ghost; any other card is drawn from the library
+     * count, one after another. Call on the EDT after the hand's layout.
+     */
+    public void arriveInHand(final PlayerView player, final List<CardPanel> panels) {
+        if (panels.isEmpty()) {
+            return;
+        }
+        final Rectangle2D library = isEnabled() && matchUI.isCurrentScreen() && panels.size() <= MAX_DRAWS
+                ? zoneLabelRect(player, ZoneType.Library) : null;
+        final List<CardPanel> drawn = new ArrayList<>();
+        for (final CardPanel panel : panels) {
+            final Ghost ghost = panel.getCard() == null ? null : pendingGhosts.get(panel.getCard().getId());
+            if (ghost != null) {
+                ghost.handTarget = panel;
+                reveal(panel);
+                panel.setPresentationHidden(true);
+            } else if (library == null) {
+                Animation.moveCard(panel);
+            } else {
+                drawn.add(panel);
+            }
+        }
+        if (!drawn.isEmpty()) {
+            EventQueue.invokeLater(() -> {
+                for (int i = 0; i < drawn.size(); i++) {
+                    startDraw(drawn.get(i), library, i * DRAW_STAGGER_MILLIS);
+                }
+            });
+        }
+    }
+
+    // M8: the card grows out of the library count into its hand slot
+    private void startDraw(final CardPanel panel, final Rectangle2D library, final long delay) {
+        reveal(panel);
+        final BufferedImage image = panel.getDisplayedImage();
+        if (panel.getCard() == null || !panel.isShowing() || image == null) {
+            return;
+        }
+        final Sprite sprite = new Sprite(image);
+        sprite.alpha = 0;
+        panel.setPresentationHidden(true);
+        MotionLayer.get().add(sprite);
+        final Rectangle2D firstTarget = cardRect(panel);
+        final long travel = travelMillis(library, firstTarget);
+        // The stagger is a quiet start inside one animation, so finishing it lands the card at once
+        new Animation(delay + travel, Easing.LINEAR) {
+            @Override
+            protected void update(final float t) {
+                final double elapsed = t * (delay + travel);
+                if (elapsed < delay) {
+                    return;
+                }
+                final double p = Easing.EASE_OUT.apply((float) ((elapsed - delay) / travel));
+                final Rectangle2D to = targetRect(panel, firstTarget);
+                final double scale = lerp(DRAW_START_SCALE, 1, p);
+                sprite.width = to.getWidth() * scale;
+                sprite.height = to.getHeight() * scale;
+                sprite.x = lerp(library.getCenterX(), to.getCenterX(), p) - sprite.width / 2;
+                sprite.y = lerp(library.getCenterY(), to.getCenterY(), p) - sprite.height / 2;
+                sprite.alpha = 1;
+                MotionLayer.get().changed(sprite);
+            }
+
+            @Override
+            protected void onEnd() {
+                land(sprite, panel);
+            }
+        }.run();
+    }
+
+    /** M15: rings a zone count that just changed. */
+    public void pulse(final Component label) {
+        if (!isEnabled() || !matchUI.isCurrentScreen() || !label.isShowing()) {
+            return;
+        }
+        final Point at = SwingUtilities.convertPoint(label.getParent(), label.getLocation(), MotionLayer.get());
+        final Pulse pulse = new Pulse(new Rectangle2D.Double(at.x, at.y, label.getWidth(), label.getHeight()),
+                FSkin.getColor(FSkin.Colors.CLR_ACTIVE).getColor());
+        MotionLayer.get().add(pulse);
+        new Animation(PULSE_MILLIS, Easing.EASE_OUT) {
+            @Override
+            protected void update(final float p) {
+                pulse.scale = lerp(1.25, 1, p);
+                pulse.alpha = 1 - p;
+                MotionLayer.get().changed(pulse);
+            }
+
+            @Override
+            protected void onEnd() {
+                MotionLayer.get().remove(pulse);
+            }
+        }.run();
+    }
+
     private void leaveFor(final Ghost ghost, final PlayerView player, final ZoneType zone) {
+        final CardPanel handTarget = ghost.handTarget;
+        if (handTarget != null) {
+            if (zone == ZoneType.Hand && handTarget.isShowing()) {
+                flyToPanel(ghost, handTarget);
+                return;
+            }
+            handTarget.setPresentationHidden(false);
+            handTarget.repaint();
+        }
         if (zone == ZoneType.Battlefield) {
             MotionLayer.get().remove(ghost.sprite); // changed control: its arrival plays instead
             return;
@@ -287,6 +403,31 @@ public final class MotionStage {
             // M12: back to a hand or a library
             flyInto(ghost, anchor, travelMillis(ghost.sprite, anchor), Easing.EASE_OUT, 0);
         }
+    }
+
+    // M12: back to a hand slot that is shown, which stays hidden until the ghost lands in it
+    private void flyToPanel(final Ghost ghost, final CardPanel panel) {
+        final Sprite sprite = ghost.sprite;
+        final Rectangle2D from = new Rectangle2D.Double(sprite.x, sprite.y, sprite.width, sprite.height);
+        final Rectangle2D firstTarget = cardRect(panel);
+        final double startAngle = sprite.angle;
+        new Animation(travelMillis(from, firstTarget), Easing.EASE_OUT) {
+            @Override
+            protected void update(final float p) {
+                final Rectangle2D to = targetRect(panel, firstTarget);
+                sprite.width = lerp(from.getWidth(), to.getWidth(), p);
+                sprite.height = lerp(from.getHeight(), to.getHeight(), p);
+                sprite.x = lerp(from.getCenterX(), to.getCenterX(), p) - sprite.width / 2;
+                sprite.y = lerp(from.getCenterY(), to.getCenterY(), p) - sprite.height / 2;
+                sprite.angle = startAngle * (1 - p);
+                MotionLayer.get().changed(sprite);
+            }
+
+            @Override
+            protected void onEnd() {
+                land(sprite, panel);
+            }
+        }.run();
     }
 
     // M10: the card darkens and sinks a little in place, then drops into the graveyard count
@@ -399,8 +540,12 @@ public final class MotionStage {
     }
 
     private static long travelMillis(final Sprite sprite, final Rectangle2D to) {
-        final double distance = Math.hypot(to.getCenterX() - (sprite.x + sprite.width / 2),
-                to.getCenterY() - (sprite.y + sprite.height / 2));
+        return travelMillis(new Rectangle2D.Double(sprite.x, sprite.y, sprite.width, sprite.height), to);
+    }
+
+    // Travel takes longer over longer distances, within the travel token's range
+    private static long travelMillis(final Rectangle2D from, final Rectangle2D to) {
+        final double distance = Math.hypot(to.getCenterX() - from.getCenterX(), to.getCenterY() - from.getCenterY());
         return Math.round(Math.max(180, Math.min(480, 160 + 0.12 * distance)));
     }
 
@@ -433,6 +578,7 @@ public final class MotionStage {
     private static final class Ghost {
         final int cardId;
         final Sprite sprite;
+        CardPanel handTarget;
 
         Ghost(final int cardId, final Sprite sprite) {
             this.cardId = cardId;
