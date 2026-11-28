@@ -30,8 +30,6 @@ import forge.game.card.CardView.CardStateView;
 import forge.game.player.PlayerView;
 import forge.game.zone.ZoneType;
 import forge.gui.FThreads;
-import forge.localinstance.properties.ForgePreferences.FPref;
-import forge.model.FModel;
 import forge.screens.match.CMatchUI;
 import forge.screens.match.views.VField;
 import forge.screens.match.views.VHand;
@@ -116,9 +114,9 @@ public final class MotionStage {
         this.matchUI = matchUI;
     }
 
-    /** Motion follows the card animation setting until it has a setting of its own. */
+    /** Motion follows the motion speed setting, and is off for screen readers. */
     public static boolean isEnabled() {
-        return Animation.isEnabled() && FModel.getPreferences().getPrefBoolean(FPref.UI_ANIMATED_CARD_TAPUNTAP);
+        return Animation.isEnabled();
     }
 
     /**
@@ -928,7 +926,7 @@ public final class MotionStage {
                 waitingBeats.put(timer, startAll);
                 timer.start();
             }
-            at += BEAT_MILLIS * 1_000_000L;
+            at += Animation.scaled(BEAT_MILLIS) * 1_000_000L;
         }
         batch.clear();
         nextBeatNanos = at;
@@ -1070,7 +1068,7 @@ public final class MotionStage {
         beat(Beat.COMBAT, () -> {
             if (strikes.get(panel) == strike) {
                 if (delay == 0) {
-                    hitAtNanos = System.nanoTime() + (WINDBACK_MILLIS + LUNGE_MILLIS) * 1_000_000L;
+                    hitAtNanos = System.nanoTime() + Animation.scaled(WINDBACK_MILLIS + LUNGE_MILLIS) * 1_000_000L;
                 }
                 strike.run();
             }

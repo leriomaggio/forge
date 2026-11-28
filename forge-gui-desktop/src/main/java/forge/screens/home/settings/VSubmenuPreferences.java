@@ -167,6 +167,7 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
     private final FComboBoxPanel<String> cbpCounterDisplayLocation =new FComboBoxPanel<>(localizer.getMessage("cbpCounterDisplayLocation")+":");
     private final FComboBoxPanel<String> cbpUndoMode = new FComboBoxPanel<>(localizer.getMessage("cbUndoMode")+":");
     private final FComboBoxPanel<String> cbpGraveyardOrdering = new FComboBoxPanel<>(localizer.getMessage("cbpGraveyardOrdering")+":");
+    private final FComboBoxPanel<String> cbpMotionSpeed = new FComboBoxPanel<>(localizer.getMessage("cbpMotionSpeed")+":");
     private final FComboBoxPanel<String> cbpDefaultLanguage = new FComboBoxPanel<>(localizer.getMessage("cbpSelectLanguage")+":");
     private final FComboBoxPanel<String> cbpAutoUpdater = new FComboBoxPanel<>(localizer.getMessage("cbpAutoUpdater")+":");
     private final FComboBoxPanel<String> cbpSwitchStates = new FComboBoxPanel<>(localizer.getMessage("cbpSwitchStates")+":");
@@ -491,6 +492,9 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
 
         pnlPrefs.add(cbAnimatedCardTapUntap, titleConstraints);
         pnlPrefs.add(new NoteLabel(localizer.getMessage("nlAnimatedCardTapUntap")), descriptionConstraints);
+
+        pnlPrefs.add(cbpMotionSpeed, comboBoxConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlMotionSpeed")), descriptionConstraints);
 
         pnlPrefs.add(cbpCounterDisplayType, comboBoxConstraints);
         pnlPrefs.add(new NoteLabel(localizer.getMessage("nlCounterDisplayType")), descriptionConstraints);
@@ -1138,6 +1142,10 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
 
     public final FComboBoxPanel<String> getCbpGraveyardOrdering() {
         return cbpGraveyardOrdering;
+    }
+
+    public final FComboBoxPanel<String> getCbpMotionSpeed() {
+        return cbpMotionSpeed;
     }
 
     /** @return {@link forge.toolbox.FLabel} */

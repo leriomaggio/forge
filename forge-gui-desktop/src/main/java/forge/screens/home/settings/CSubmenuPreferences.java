@@ -233,6 +233,7 @@ public enum CSubmenuPreferences implements ICDoc {
         initializeCounterDisplayTypeComboBox();
         initializeCounterDisplayLocationComboBox();
         initializeGraveyardOrderingComboBox();
+        initializeMotionSpeedComboBox();
         initializeUndoModeComboBox();
         initializePlayerNameButton();
         initializeServerPortButton();
@@ -680,6 +681,27 @@ public enum CSubmenuPreferences implements ICDoc {
         final FComboBox<String> comboBox = createComboBox(elems, userSetting);
         final String selectedItem = this.prefs.getPref(userSetting);
         panel.setComboBox(comboBox, selectedItem);
+    }
+
+    private void initializeMotionSpeedComboBox() {
+        final Localizer localizer = Localizer.getInstance();
+        final String[] keys = {"off", "fast", "normal", "relaxed"};
+        final String[] labelKeys = {"lblMotionOff", "lblMotionFast", "lblMotionNormal", "lblMotionRelaxed"};
+        final Map<String, String> mapping = new LinkedHashMap<>();
+        final String[] labels = new String[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            labels[i] = localizer.getMessage(labelKeys[i]);
+            mapping.put(labels[i], keys[i]);
+        }
+        final FComboBoxPanel<String> panel = this.view.getCbpMotionSpeed();
+        final FComboBox<String> comboBox = createLocalizedComboBox(labels, FPref.UI_MOTION_SPEED, mapping);
+        final String savedValue = this.prefs.getPref(FPref.UI_MOTION_SPEED);
+        final String selectedLabel = mapping.entrySet().stream()
+                .filter(e -> e.getValue().equals(savedValue))
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElse(labels[2]);
+        panel.setComboBox(comboBox, selectedLabel);
     }
 
     private void initializeStackGroupPermanentsComboBox() {

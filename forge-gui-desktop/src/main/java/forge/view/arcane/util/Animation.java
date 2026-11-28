@@ -55,7 +55,8 @@ public abstract class Animation {
     private static long lastTickNanos;
     private static int slowFrames;
 
-    private final long duration;
+    private final long baseDuration;
+    private long duration;
     private final Easing easing;
     private long startNanos;
     private boolean finished;
@@ -72,13 +73,35 @@ public abstract class Animation {
     }
 
     protected Animation(final long duration, final Easing easing) {
-        this.duration = Math.max(1, duration);
+        this.baseDuration = Math.max(1, duration);
+        this.duration = baseDuration;
         this.easing = easing;
     }
 
-    /** Motion is off for screen readers, and every animation ends as soon as it starts. */
+    /**
+     * The motion speed setting, as a multiplier on every duration: 0.7 for
+     * fast, 1 for normal, 1.3 for relaxed, and 0 when motion is off.
+     */
+    public static double speed() {
+        switch (FModel.getPreferences().getPref(FPref.UI_MOTION_SPEED)) {
+            case "off": return 0;
+            case "fast": return 0.7;
+            case "relaxed": return 1.3;
+            default: return 1;
+        }
+    }
+
+    /** Scales a duration in milliseconds by the motion speed setting. */
+    public static long scaled(final long millis) {
+        return Math.round(millis * speed());
+    }
+
+    /**
+     * Motion is off for screen readers or when its speed is set to off, and
+     * every animation then ends as soon as it starts.
+     */
     public static boolean isEnabled() {
-        return !FModel.getPreferences().getPrefBoolean(FPref.UI_SCREENREADER_OPTIMIZE);
+        return !FModel.getPreferences().getPrefBoolean(FPref.UI_SCREENREADER_OPTIMIZE) && speed() > 0;
     }
 
     /**
@@ -91,6 +114,7 @@ public abstract class Animation {
             finish();
             return;
         }
+        duration = Math.max(1, scaled(baseDuration));
         startNanos = System.nanoTime();
         running.add(this);
         if (!timer.isRunning()) {
