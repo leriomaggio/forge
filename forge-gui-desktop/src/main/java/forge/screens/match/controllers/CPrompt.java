@@ -145,6 +145,8 @@ public class CPrompt implements ICDoc {
     }
 
     public void setMessage(final String s0, final CardView card) {
+        // M30: the old message fades out over the new one
+        matchUI.getMotionStage().crossfade(view.getMessageScroller());
         view.getTarMessage().setText(FSkin.encodeSymbols(s0, false));
         view.setCardView(card);
     }

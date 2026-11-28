@@ -931,6 +931,10 @@ public final class CMatchUI
         //btn2.setFocusable(false);
 
         final Runnable focusRoutine = () -> {
+            // M28: the prompt rings once when its buttons come back, which is when the player gets to act
+            if (!btn1.isEnabled() && !btn2.isEnabled() && (actualEnable1 || actualEnable2)) {
+                motionStage.promptReady(getCPrompt().getView().getParentCell());
+            }
             // The only button that is focusable is the enabled default button
             // This prevents the user from somehow focusing on on some other button
             // and then using the keyboard to try to select it

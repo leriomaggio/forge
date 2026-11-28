@@ -194,6 +194,10 @@ public class VPrompt implements IVDoc<CPrompt> {
     }
 
     /** @return {@link javax.swing.JTextArea} */
+    public FScrollPane getMessageScroller() {
+        return this.messageScroller;
+    }
+
     public FHtmlViewer getTarMessage() {
         return this.tarMessage;
     }

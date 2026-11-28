@@ -23,6 +23,7 @@ import forge.game.card.CardView;
 import forge.game.card.CardView.CardStateView;
 import forge.game.player.PlayerView;
 import forge.game.zone.ZoneType;
+import forge.gui.FThreads;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import forge.screens.match.CMatchUI;
@@ -74,6 +75,7 @@ public final class MotionStage {
     // The phase label each player's field last showed as current
     private final Map<PlayerView, Component> shownPhase = new HashMap<>();
     private static final long PHASE_SLIDE_MILLIS = 200;
+    private static final long CROSSFADE_MILLIS = 140;
 
     public MotionStage(final CMatchUI matchUI) {
         this.matchUI = matchUI;
@@ -648,6 +650,54 @@ public final class MotionStage {
             @Override
             protected void onEnd() {
                 MotionLayer.get().remove(slide);
+            }
+        }.run();
+    }
+
+    /** M28: the prompt's buttons came back, so the player can act; the prompt rings once. */
+    public void promptReady(final Component prompt) {
+        if (prompt == null || !isEnabled() || !matchUI.isCurrentScreen() || !prompt.isShowing()) {
+            return;
+        }
+        ring(componentRect(prompt),
+                opaque(FSkin.getColor(FSkin.Colors.CLR_PHASE_ACTIVE_ENABLED).getColor(), accentColor()), PULSE_MILLIS);
+    }
+
+    /**
+     * Fades a snapshot of a component out over it, so a change made right
+     * after this call crossfades instead of switching. Call before the change.
+     */
+    public void crossfade(final Component component) {
+        // Prompts can be set from the game thread; motion only runs on the EDT
+        if (!FThreads.isGuiThread() || !isEnabled() || !matchUI.isCurrentScreen() || !component.isShowing()
+                || component.getWidth() <= 0 || component.getHeight() <= 0) {
+            return;
+        }
+        final BufferedImage image = new BufferedImage(component.getWidth(), component.getHeight(),
+                BufferedImage.TYPE_INT_ARGB);
+        final Graphics2D g = image.createGraphics();
+        try {
+            component.paint(g);
+        } finally {
+            g.dispose();
+        }
+        final Sprite sprite = new Sprite(image);
+        final Rectangle2D rect = componentRect(component);
+        sprite.x = rect.getX();
+        sprite.y = rect.getY();
+        sprite.width = rect.getWidth();
+        sprite.height = rect.getHeight();
+        MotionLayer.get().add(sprite);
+        new Animation(CROSSFADE_MILLIS, Easing.STANDARD) {
+            @Override
+            protected void update(final float p) {
+                sprite.alpha = 1 - p;
+                MotionLayer.get().changed(sprite);
+            }
+
+            @Override
+            protected void onEnd() {
+                MotionLayer.get().remove(sprite);
             }
         }.run();
     }
