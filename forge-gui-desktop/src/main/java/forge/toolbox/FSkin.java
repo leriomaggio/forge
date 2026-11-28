@@ -1184,7 +1184,7 @@ public class FSkin {
 
         // Non-default (preferred) skin name and dir.
         preferredName = skinName.toLowerCase().replace(' ', '_');
-        preferredDir = preferredName.equalsIgnoreCase("default") || preferredName.isEmpty() ? ForgeConstants.DEFAULT_SKINS_DIR : ForgeConstants.CACHE_SKINS_DIR + preferredName + "/";
+        preferredDir = preferredName.equalsIgnoreCase("default") || preferredName.isEmpty() ? ForgeConstants.DEFAULT_SKINS_DIR : SkinFolders.resolve(preferredName, ForgeConstants.BASE_SKINS_DIR, ForgeConstants.CACHE_SKINS_DIR);
 
         if (onInit) {
             final File f = new File(preferredDir + ForgeConstants.SPLASH_BG_FILE);
@@ -1485,25 +1485,7 @@ public class FSkin {
      * @return the skins
      */
     public static List<String> getSkinDirectoryNames() {
-        final List<String> mySkins = new ArrayList<>();
-
-        final File dir = new File(ForgeConstants.CACHE_SKINS_DIR);
-        final String[] children = dir.list();
-        if (children == null) {
-            System.err.println("FSkin > can't find skins directory!");
-        } else {
-            for (String aChildren : children) {
-                if (aChildren.equalsIgnoreCase(".svn")) {
-                    continue;
-                }
-                if (aChildren.equalsIgnoreCase(".DS_Store")) {
-                    continue;
-                }
-                mySkins.add(aChildren);
-            }
-        }
-
-        return mySkins;
+        return SkinFolders.list(ForgeConstants.BASE_SKINS_DIR, ForgeConstants.CACHE_SKINS_DIR);
     }
 
     public static List<String> getAllSkins() {
