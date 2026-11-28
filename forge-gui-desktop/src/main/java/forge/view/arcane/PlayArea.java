@@ -1038,6 +1038,16 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
         return result;
     }
 
+    // Eases the turn of a card already on screen; new or hidden cards take the angle at once
+    private static void setTappedAngle(final CardPanel panel, final double angle) {
+        if (panel.isDisplayEnabled() && panel.isShowing() && Animation.isEnabled()
+                && FModel.getPreferences().getPrefBoolean(FPref.UI_ANIMATED_CARD_TAPUNTAP)) {
+            panel.animateTappedAngle(angle);
+        } else {
+            panel.setTappedAngle(angle);
+        }
+    }
+
     private boolean doUpdateCard(final CardView card, boolean fromRefresh) {
         final CardPanel toPanel = getCardPanel(card.getId());
         if (toPanel == null) { return false; }
@@ -1049,10 +1059,10 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
         }
         if (card.isTapped()) {
             toPanel.setTapped(true);
-            toPanel.setTappedAngle(forge.view.arcane.CardPanel.TAPPED_ANGLE);
+            setTappedAngle(toPanel, forge.view.arcane.CardPanel.TAPPED_ANGLE);
         } else {
             toPanel.setTapped(false);
-            toPanel.setTappedAngle(0);
+            setTappedAngle(toPanel, 0);
         }
         toPanel.getAttachedPanels().clear();
 

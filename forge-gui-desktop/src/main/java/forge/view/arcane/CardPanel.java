@@ -72,6 +72,7 @@ import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinnedPanel;
 import forge.toolbox.IDisposable;
 import forge.util.CardTranslation;
+import forge.view.arcane.util.Animation;
 import forge.view.arcane.util.OutlinedLabel;
 
 /**
@@ -114,6 +115,9 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
     private List<CardPanel> stack;
     private boolean tapped;
     private double tappedAngle = 0;
+    // The angle painted, which eases toward tappedAngle while a tap is animated
+    private double presentedTappedAngle = 0;
+    private Animation tapAnimation;
     private ScaledImagePanel imagePanel;
 
     private OutlinedLabel titleText;
@@ -301,10 +305,10 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
             super.validate();
         }
         Graphics2D g2d = (Graphics2D) g;
-        if (getTappedAngle() > 0) {
+        if (presentedTappedAngle > 0) {
             g2d = (Graphics2D) g2d.create();
             final float edgeOffset = cardWidth / 2f;
-            g2d.rotate(getTappedAngle(), cardXOffset + edgeOffset, (cardYOffset + cardHeight)
+            g2d.rotate(presentedTappedAngle, cardXOffset + edgeOffset, (cardYOffset + cardHeight)
                     - edgeOffset);
         }
         super.paint(g2d);
@@ -644,11 +648,11 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
         // we must inverse-rotate the mouse point into the card's local frame.
         int localX = mouseX - getX();
         int localY = mouseY - getY();
-        if (tappedAngle > 0) {
+        if (presentedTappedAngle > 0) {
             float pivotX = cardXOffset + cardWidth / 2f;
             float pivotY = cardYOffset + cardHeight - cardWidth / 2f;
-            double cos = Math.cos(-tappedAngle);
-            double sin = Math.sin(-tappedAngle);
+            double cos = Math.cos(-presentedTappedAngle);
+            double sin = Math.sin(-presentedTappedAngle);
             float dx = localX - pivotX;
             float dy = localY - pivotY;
             localX = (int) Math.round(cos * dx - sin * dy + pivotX);
@@ -1089,6 +1093,7 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
 
     @Override
     public void dispose() {
+        stopTapAnimation();
         attachedToPanel = null;
         attachedPanels = null;
         stack = null;
@@ -1140,7 +1145,34 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
         return tappedAngle;
     }
     public final void setTappedAngle(final double tappedAngle0) {
+        stopTapAnimation();
         tappedAngle = tappedAngle0;
+        presentedTappedAngle = tappedAngle0;
+    }
+
+    /**
+     * Sets the tapped angle at once and eases the painted angle toward it.
+     * Setting the angle the card already has leaves a running turn alone.
+     */
+    public final void animateTappedAngle(final double tappedAngle0) {
+        if (tappedAngle0 == tappedAngle) {
+            return;
+        }
+        stopTapAnimation();
+        tappedAngle = tappedAngle0;
+        tapAnimation = Animation.tapCard(this, presentedTappedAngle, tappedAngle0);
+    }
+
+    /** Called by the tap animation on each frame. */
+    public final void setPresentedTappedAngle(final double presentedTappedAngle0) {
+        presentedTappedAngle = presentedTappedAngle0;
+    }
+
+    private void stopTapAnimation() {
+        if (tapAnimation != null) {
+            tapAnimation.stop();
+            tapAnimation = null;
+        }
     }
 
     private static boolean isPreferenceEnabled(final FPref preferenceName) {

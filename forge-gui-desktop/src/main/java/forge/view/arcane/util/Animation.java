@@ -48,6 +48,7 @@ public abstract class Animation {
     // A frame this late means paint or other EDT work is falling behind
     private static final long SLOW_FRAME_MILLIS = 50;
     private static final int MAX_SLOW_FRAMES = 3;
+    private static final long TAP_MILLIS = 100;
 
     private static final List<Animation> running = new ArrayList<>();
     private static final Timer timer = new Timer(FRAME_MILLIS, e -> tick());
@@ -154,6 +155,21 @@ public abstract class Animation {
         onEnd();
     }
 
+    /**
+     * Stops the animation where it is, without its end state. Used when a new
+     * animation takes over from the current values.
+     */
+    public final void stop() {
+        if (finished) {
+            return;
+        }
+        finished = true;
+        running.remove(this);
+        if (running.isEmpty()) {
+            timer.stop();
+        }
+    }
+
     /** Jumps every running animation to its end state. */
     public static void finishAll() {
         for (final Animation animation : new ArrayList<>(running)) {
@@ -188,34 +204,23 @@ public abstract class Animation {
     }
 
     /**
-     * <p>
-     * tapCardToggle.
-     * </p>
-     * 
-     * @param panel
-     *            a {@link forge.view.arcane.CardPanel} object.
+     * Eases the painted tap angle of a card. The panel's tapped angle is
+     * already final, so layout and clicks never wait for the turn.
+     *
+     * @return the running animation, so a change of target can stop it
      */
-    public static void tapCardToggle(final CardPanel panel) {
-        new Animation(200) {
-            @Override
-            protected void onStart() {
-                panel.setTapped(!panel.isTapped());
-            }
-
+    public static Animation tapCard(final CardPanel panel, final double fromAngle, final double toAngle) {
+        // A turn reversed part way only has part of the way to go
+        final long duration = Math.round(TAP_MILLIS * Math.abs(toAngle - fromAngle) / CardPanel.TAPPED_ANGLE);
+        final Animation animation = new Animation(duration, Easing.STANDARD) {
             @Override
             protected void update(final float percentage) {
-                panel.setTappedAngle(CardPanel.TAPPED_ANGLE * percentage);
-                if (!panel.isTapped()) {
-                    panel.setTappedAngle(CardPanel.TAPPED_ANGLE - panel.getTappedAngle());
-                }
+                panel.setPresentedTappedAngle(fromAngle + (toAngle - fromAngle) * percentage);
                 panel.repaint();
             }
-
-            @Override
-            protected void onEnd() {
-                panel.setTappedAngle(panel.isTapped() ? CardPanel.TAPPED_ANGLE : 0);
-            }
-        }.run();
+        };
+        animation.run();
+        return animation;
     }
 
     /**
