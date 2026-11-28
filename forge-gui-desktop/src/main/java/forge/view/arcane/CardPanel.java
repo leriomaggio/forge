@@ -315,6 +315,11 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
         presentationHidden = presentationHidden0;
     }
 
+    /** @return where the P/T badge is drawn, in this panel's coordinates, or null when it is hidden */
+    public final Rectangle getPowerToughnessBounds() {
+        return ptText != null && ptText.isVisible() ? ptText.getBounds() : null;
+    }
+
     /** @return the card image currently shown, or null if none is loaded */
     public final BufferedImage getDisplayedImage() {
         return imagePanel == null ? null : imagePanel.getSrcImage();

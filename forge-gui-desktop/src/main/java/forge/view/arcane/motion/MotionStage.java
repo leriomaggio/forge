@@ -1,6 +1,8 @@
 package forge.view.arcane.motion;
 
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.Rectangle;
 import java.awt.EventQueue;
 import java.awt.Point;
 import java.awt.geom.Rectangle2D;
@@ -9,11 +11,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 import javax.swing.SwingUtilities;
 
 import forge.game.GameView;
 import forge.game.card.CardView;
+import forge.game.card.CardView.CardStateView;
 import forge.game.player.PlayerView;
 import forge.game.zone.ZoneType;
 import forge.localinstance.properties.ForgePreferences.FPref;
@@ -44,6 +48,10 @@ public final class MotionStage {
     private static final long DRAW_STAGGER_MILLIS = 40;
     private static final double DRAW_START_SCALE = 0.15;
     private static final long PULSE_MILLIS = 600;
+    private static final long NUMBER_MILLIS = 1100;
+    private static final long IMPACT_MILLIS = 320;
+    private static final long CHIP_MILLIS = 800;
+    private static final double NUMBER_RISE = 24;
     private static final ZoneType[] DESTINATIONS = {
             ZoneType.Graveyard, ZoneType.Exile, ZoneType.Hand, ZoneType.Library, ZoneType.Battlefield };
     private static final long SETTLE_MILLIS = 180;
@@ -55,6 +63,8 @@ public final class MotionStage {
     private final CMatchUI matchUI;
     // Ghosts captured in this update and not started yet, so a hand can claim the one coming to it
     private final Map<Integer, Ghost> pendingGhosts = new HashMap<>();
+    // Damage, counters, power and toughness each panel last showed, so a change can be played
+    private final Map<CardPanel, int[]> shownStats = new WeakHashMap<>();
 
     public MotionStage(final CMatchUI matchUI) {
         this.matchUI = matchUI;
@@ -352,6 +362,151 @@ public final class MotionStage {
                 land(sprite, panel);
             }
         }.run();
+    }
+
+    /**
+     * Plays what changed on a battlefield card since its panel last showed it:
+     * damage dealt (M17), counters (M19) and power or toughness (M20). The first
+     * update of a panel only records its values.
+     */
+    public void cardUpdated(final CardPanel panel) {
+        final CardView card = panel.getCard();
+        if (card == null) {
+            return;
+        }
+        final CardStateView state = card.getCurrentState();
+        final int[] now = { card.getDamage(), counterTotal(card), state.getPower(), state.getToughness() };
+        final int[] before = shownStats.put(panel, now);
+        if (before == null || !isEnabled() || !matchUI.isCurrentScreen() || !panel.isShowing()
+                || !panel.isDisplayEnabled() || panel.isPresentationHidden() || panel.getVisibleRect().isEmpty()) {
+            return;
+        }
+        final Rectangle2D rect = cardRect(panel);
+        if (now[0] > before[0]) {
+            impact(rect, now[0] - before[0]);
+        }
+        if (now[1] != before[1]) {
+            final int delta = now[1] - before[1];
+            rise(signed(delta), 15f, accentColor(), rect.getCenterX(), rect.getY() + rect.getHeight() * 0.2,
+                    CHIP_MILLIS);
+        }
+        if (now[2] != before[2] || now[3] != before[3]) {
+            final boolean up = now[2] + now[3] > before[2] + before[3];
+            ring(ptRect(panel, rect), up ? accentColor() : damageColor(), PULSE_MILLIS);
+        }
+    }
+
+    /** M18: a player's life total changed; the number rises from it and the avatar rings. */
+    public void lifeChanged(final Component lifeLabel, final Component avatar, final int delta) {
+        if (delta == 0 || !isEnabled() || !matchUI.isCurrentScreen() || !lifeLabel.isShowing()) {
+            return;
+        }
+        final Rectangle2D label = componentRect(lifeLabel);
+        final Color color = delta < 0 ? damageColor() : accentColor();
+        rise(signed(delta), 20f, color, label.getCenterX(), label.getCenterY(), NUMBER_MILLIS);
+        if (avatar.isShowing()) {
+            ring(componentRect(avatar), color, PULSE_MILLIS);
+        }
+    }
+
+    // M17: a ring bursts from the card's centre and the damage rises off it
+    private void impact(final Rectangle2D rect, final int amount) {
+        final Ring ring = new Ring(rect.getCenterX(), rect.getCenterY(), damageColor());
+        final double reach = rect.getWidth() / 2;
+        MotionLayer.get().add(ring);
+        new Animation(IMPACT_MILLIS, Easing.EASE_OUT) {
+            @Override
+            protected void update(final float p) {
+                ring.radius = reach * lerp(0.35, 1.6, p);
+                ring.alpha = 1 - p;
+                MotionLayer.get().changed(ring);
+            }
+
+            @Override
+            protected void onEnd() {
+                MotionLayer.get().remove(ring);
+            }
+        }.run();
+        rise("\u2212" + amount, 22f, damageColor(), rect.getCenterX(), rect.getCenterY(), NUMBER_MILLIS);
+    }
+
+    private void rise(final String text, final float size, final Color color, final double x, final double y,
+            final long duration) {
+        final FloatText number = new FloatText(text, size, color);
+        number.centerX = x;
+        number.centerY = y;
+        MotionLayer.get().add(number);
+        new Animation(duration, Easing.EASE_OUT) {
+            @Override
+            protected void update(final float p) {
+                number.centerY = y - NUMBER_RISE * p;
+                // Fully visible for the first half, then fades
+                number.alpha = p < 0.5f ? 1 : 1 - (p - 0.5) * 2;
+                MotionLayer.get().changed(number);
+            }
+
+            @Override
+            protected void onEnd() {
+                MotionLayer.get().remove(number);
+            }
+        }.run();
+    }
+
+    private void ring(final Rectangle2D rect, final Color color, final long duration) {
+        final Pulse pulse = new Pulse(rect, color);
+        MotionLayer.get().add(pulse);
+        new Animation(duration, Easing.EASE_OUT) {
+            @Override
+            protected void update(final float p) {
+                pulse.scale = lerp(1.25, 1, p);
+                pulse.alpha = 1 - p;
+                MotionLayer.get().changed(pulse);
+            }
+
+            @Override
+            protected void onEnd() {
+                MotionLayer.get().remove(pulse);
+            }
+        }.run();
+    }
+
+    // The P/T badge when it is drawn upright; a turned card rings as a whole
+    private static Rectangle2D ptRect(final CardPanel panel, final Rectangle2D cardRect) {
+        final Rectangle pt = panel.getTappedAngle() == 0 ? panel.getPowerToughnessBounds() : null;
+        if (pt == null || pt.isEmpty()) {
+            return cardRect;
+        }
+        final Point at = SwingUtilities.convertPoint(panel, pt.getLocation(), MotionLayer.get());
+        return new Rectangle2D.Double(at.x, at.y, pt.width, pt.height);
+    }
+
+    private static int counterTotal(final CardView card) {
+        return card.getCounters() == null ? 0 : card.getCounters().size();
+    }
+
+    private static String signed(final int delta) {
+        return delta > 0 ? "+" + delta : "\u2212" + -delta;
+    }
+
+    // Damage and loss use the skin's combat arrow colour, gains and counters its normal arrow colour
+    private static Color damageColor() {
+        return opaque(FSkin.getColor(FSkin.Colors.CLR_COMBAT_TARGETING_ARROW).getColor(), new Color(220, 40, 40));
+    }
+
+    private static Color accentColor() {
+        return opaque(FSkin.getColor(FSkin.Colors.CLR_NORMAL_TARGETING_ARROW).getColor(),
+                FSkin.getColor(FSkin.Colors.CLR_ACTIVE).getColor());
+    }
+
+    // Skins without an arrow colour leave it transparent; the fallback stands in then
+    private static Color opaque(final Color color, final Color fallback) {
+        final Color c = color.getAlpha() == 0 ? fallback : color;
+        return new Color(c.getRed(), c.getGreen(), c.getBlue());
+    }
+
+    private static Rectangle2D componentRect(final Component component) {
+        final Point at = SwingUtilities.convertPoint(component.getParent(), component.getLocation(), MotionLayer.get());
+        return new Rectangle2D.Double(at.x, at.y, component.getWidth(), component.getHeight());
     }
 
     /** M15: rings a zone count that just changed. */

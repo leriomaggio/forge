@@ -80,6 +80,8 @@ public class VField implements IVDoc<CField> {
 
     // Other fields
     private final CMatchUI matchUI;
+    // The life total last shown, so a change can be played; null until the first update
+    private Integer shownLife;
     private final PlayerView player;
     private boolean commanderBracketTooltipCalculated = false;
     private String commanderBracketTooltipLine;
@@ -414,6 +416,10 @@ public class VField implements IVDoc<CField> {
     public void updateDetails() {
         // Update life total
         final int life = player.getLife();
+        if (shownLife != null && matchUI != null) {
+            matchUI.getMotionStage().lifeChanged(lblLife, avatarArea, life - shownLife);
+        }
+        shownLife = life;
         lblLife.setText(String.valueOf(life));
         if (life > LIFE_CRITICAL) {
             lblLife.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT));

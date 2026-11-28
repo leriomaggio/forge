@@ -1126,6 +1126,7 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
                 javax.swing.SwingUtilities.invokeLater(() -> { layoutPending = false; doLayout(); });
             }
         }
+        getMatchUI().getMotionStage().cardUpdated(toPanel);
         return needLayoutRefresh || tappedStateChanged;
     }
 
