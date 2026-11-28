@@ -20,6 +20,7 @@ import java.util.WeakHashMap;
 
 import javax.swing.SwingUtilities;
 
+import forge.game.GameEntityView;
 import forge.game.GameView;
 import forge.game.card.CardView;
 import forge.game.card.CardView.CardStateView;
@@ -72,12 +73,21 @@ public final class MotionStage {
     private final CMatchUI matchUI;
     // Ghosts captured in this update and not started yet, so a hand can claim the one coming to it
     private final Map<Integer, Ghost> pendingGhosts = new HashMap<>();
+    /** Cards lunging in combat, so a card that dies is put back before it leaves. */
+    private final Map<CardPanel, Animation> strikes = new IdentityHashMap<>();
     // Damage, counters, power and toughness each panel last showed, so a change can be played
     private final Map<CardPanel, int[]> shownStats = new WeakHashMap<>();
     // The phase label each player's field last showed as current
     private final Map<PlayerView, Component> shownPhase = new HashMap<>();
     private static final long PHASE_SLIDE_MILLIS = 200;
     private static final long CROSSFADE_MILLIS = 140;
+    private static final long WINDBACK_MILLIS = 90;
+    private static final long LUNGE_MILLIS = 100;
+    private static final long RETURN_MILLIS = 280;
+    private static final long STRIKE_STAGGER_MILLIS = 60;
+    private static final double WINDBACK_PX = 5;
+    private static final double LUNGE_AT_CARD_PX = 18;
+    private static final double LUNGE_AT_PLAYER_PX = 26;
     // A card that left the hand this long ago can still be met by its stack entry
     private static final long HAND_ORIGIN_NANOS = 2_000_000_000L;
     private final Map<Integer, Origin> handOrigins = new HashMap<>();
@@ -430,6 +440,10 @@ public final class MotionStage {
         }
         final List<Ghost> ghosts = new ArrayList<>();
         for (final CardPanel panel : panels) {
+            final Animation strike = strikes.get(panel);
+            if (strike != null) {
+                strike.finish();
+            }
             final Ghost ghost = captureGhost(panel);
             if (ghost != null) {
                 ghosts.add(ghost);
@@ -565,7 +579,8 @@ public final class MotionStage {
         final int[] now = { card.getDamage(), counterTotal(card), state.getPower(), state.getToughness() };
         final int[] before = shownStats.put(panel, now);
         if (before == null || !isEnabled() || !matchUI.isCurrentScreen() || !panel.isShowing()
-                || !panel.isDisplayEnabled() || panel.isPresentationHidden() || panel.getVisibleRect().isEmpty()) {
+                || !panel.isDisplayEnabled() || (panel.isPresentationHidden() && !strikes.containsKey(panel))
+                || panel.getVisibleRect().isEmpty()) {
             return;
         }
         final Rectangle2D rect = cardRect(panel);
@@ -876,6 +891,93 @@ public final class MotionStage {
                 MotionLayer.get().remove(sprite);
             }
         }.run();
+    }
+
+    /**
+     * M25: combat damage was dealt. Each card that dealt it pulls back, lunges
+     * toward the first card or player it hit, and returns, one after another.
+     * The real panel stays where it is and clickable. Call on the EDT before
+     * the zones update, so cards that die are still shown.
+     */
+    public void combatStrikes(final Map<CardView, GameEntityView> strikes) {
+        if (strikes.isEmpty() || !isEnabled() || !matchUI.isCurrentScreen()) {
+            return;
+        }
+        int order = 0;
+        for (final Map.Entry<CardView, GameEntityView> strike : strikes.entrySet()) {
+            final CardPanel panel = findBattlefieldPanel(strike.getKey().getId());
+            if (panel == null || !panel.isShowing() || panel.isPresentationHidden()) {
+                continue;
+            }
+            Rectangle2D target = null;
+            boolean atPlayer = false;
+            final GameEntityView hit = strike.getValue();
+            if (hit instanceof PlayerView) {
+                final VField field = matchUI.getFieldViewFor((PlayerView) hit);
+                if (field != null && field.getAvatarArea().isShowing()) {
+                    target = componentRect(field.getAvatarArea());
+                    atPlayer = true;
+                }
+            } else if (hit instanceof CardView) {
+                final CardPanel hitPanel = findBattlefieldPanel(hit.getId());
+                if (hitPanel != null && hitPanel.isShowing()) {
+                    target = cardRect(hitPanel);
+                }
+            }
+            if (target != null) {
+                lunge(panel, target, atPlayer ? LUNGE_AT_PLAYER_PX : LUNGE_AT_CARD_PX, order++ * STRIKE_STAGGER_MILLIS);
+            }
+        }
+    }
+
+    private void lunge(final CardPanel panel, final Rectangle2D target, final double reach, final long delay) {
+        final BufferedImage image = snapshot(panel);
+        if (image == null) {
+            return;
+        }
+        final Rectangle2D home = panelRect(panel);
+        final Rectangle2D card = cardRect(panel);
+        final double dx = target.getCenterX() - card.getCenterX();
+        final double dy = target.getCenterY() - card.getCenterY();
+        final double length = Math.hypot(dx, dy);
+        if (length < 1) {
+            return;
+        }
+        final double ux = dx / length, uy = dy / length;
+        final Sprite sprite = new Sprite(image);
+        sprite.setCardRect(home, 1);
+        final long total = delay + WINDBACK_MILLIS + LUNGE_MILLIS + RETURN_MILLIS;
+        panel.setPresentationHidden(true);
+        MotionLayer.get().add(sprite);
+        final Animation strike = new Animation(total, Easing.LINEAR) {
+            @Override
+            protected void update(final float t) {
+                final double elapsed = t * total - delay;
+                final double offset;
+                if (elapsed <= 0) {
+                    offset = 0;
+                } else if (elapsed < WINDBACK_MILLIS) {
+                    offset = -WINDBACK_PX * Easing.EASE_OUT.apply((float) (elapsed / WINDBACK_MILLIS));
+                } else if (elapsed < WINDBACK_MILLIS + LUNGE_MILLIS) {
+                    final float p = (float) ((elapsed - WINDBACK_MILLIS) / LUNGE_MILLIS);
+                    offset = lerp(-WINDBACK_PX, reach, Easing.EASE_OUT.apply(p));
+                } else {
+                    final float p = (float) ((elapsed - WINDBACK_MILLIS - LUNGE_MILLIS) / RETURN_MILLIS);
+                    offset = reach * (1 - Easing.EASE_OUT.apply(Math.min(1f, p)));
+                }
+                sprite.x = home.getX() + ux * offset;
+                sprite.y = home.getY() + uy * offset;
+                MotionLayer.get().changed(sprite);
+            }
+
+            @Override
+            protected void onEnd() {
+                strikes.remove(panel);
+                land(sprite, panel);
+            }
+        };
+        strikes.put(panel, strike);
+        strike.run();
     }
 
     /** M29: the turn passed to a player; their avatar rings. */

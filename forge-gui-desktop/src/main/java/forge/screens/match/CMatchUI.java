@@ -534,6 +534,11 @@ public final class CMatchUI
     }
 
     @Override
+    public void showCombatStrikes(final Map<CardView, GameEntityView> strikes) {
+        motionStage.combatStrikes(strikes);
+    }
+
+    @Override
     public void showCombat() {
         final CombatView combat = getGameView().getCombat();
         if (combat != null && combat.getNumAttackers() > 0 && getGameView().peekStack() == null) {

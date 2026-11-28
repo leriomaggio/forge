@@ -96,6 +96,8 @@ public interface IGuiGame {
     default void showCoinFlip(boolean heads, String caption, boolean waitForTap) {}
     default void showFlipOntoBattlefield(CardView flipped, CardView target, List<CardView> hit, List<CardView> battlefield, int timesFlipped) {}
     default void endFlipOntoBattlefield(CardView flipped) {}
+    /** Combat damage was just dealt, from each source to the first thing it hit. */
+    default void showCombatStrikes(Map<CardView, GameEntityView> strikes) {}
 
     void flashIncorrectAction();
     void alertUser();

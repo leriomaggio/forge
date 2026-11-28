@@ -4,9 +4,12 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Multimap;
 import com.google.common.eventbus.Subscribe;
+import forge.game.GameEntityView;
 import forge.game.GameView;
 import forge.game.card.CardView;
+import forge.game.combat.CombatView;
 import forge.game.event.*;
+import forge.game.phase.PhaseType;
 import forge.game.player.PlayerView;
 import forge.game.zone.ZoneType;
 import forge.gui.GuiBase;
@@ -33,6 +36,7 @@ public class FControlGameEventHandler extends IGameEventVisitor.Base<Void> {
     private final Set<PlayerView> shardsUpdate = new HashSet<>();
     private final Set<PlayerView> manaPoolUpdate = new HashSet<>();
     private final PlayerZoneUpdates zonesUpdate = new PlayerZoneUpdates();
+    private final Map<CardView, GameEntityView> combatStrikes = new LinkedHashMap<>();
     private final Map<PlayerView, Object> playersWithValidTargets = Maps.newHashMap();
 
     private boolean processEventsQueued, needPhaseUpdate, needCombatUpdate, needStackUpdate, needPlayerControlUpdate, refreshFieldUpdate, showExileUpdate;
@@ -57,6 +61,14 @@ public class FControlGameEventHandler extends IGameEventVisitor.Base<Void> {
             if (undoRestored) { // before any refresh below, so rows rebuild from a clean slate
                 undoRestored = false;
                 matchController.onSnapshotRestored();
+            }
+
+            // before cards and zones, so the cards that dealt and took damage are still shown
+            synchronized (combatStrikes) {
+                if (!combatStrikes.isEmpty()) {
+                    matchController.showCombatStrikes(new LinkedHashMap<>(combatStrikes));
+                    combatStrikes.clear();
+                }
             }
 
             synchronized (cardsUpdate) {
@@ -400,6 +412,7 @@ public class FControlGameEventHandler extends IGameEventVisitor.Base<Void> {
 
     @Override
     public Void visit(final GameEventCardDamaged event) {
+        recordStrike(event.source(), event.card(), true);
         processCard(event.card(), cardsUpdate);
         return processEvent();
     }
@@ -565,11 +578,32 @@ public class FControlGameEventHandler extends IGameEventVisitor.Base<Void> {
 
     @Override
     public Void visit(final GameEventPlayerDamaged event) {
+        recordStrike(event.source(), event.target(), event.combat());
         return processEvent();
     }
 
     @Override
     public Void visit(final GameEventPlayerCounters event) {
         return processPlayer(event.receiver(), livesUpdate);
+    }
+
+    // Combat damage is told apart by the step it is dealt in and the source being in combat
+    private void recordStrike(final CardView source, final GameEntityView target, final boolean combat) {
+        if (!combat || source == null || target == null) {
+            return;
+        }
+        final GameView gameView = matchController.getGameView();
+        if (gameView == null) {
+            return;
+        }
+        final PhaseType phase = gameView.getPhase();
+        final CombatView combatView = gameView.getCombat();
+        if ((phase != PhaseType.COMBAT_DAMAGE && phase != PhaseType.COMBAT_FIRST_STRIKE_DAMAGE)
+                || combatView == null || !(combatView.isAttacking(source) || combatView.isBlocking(source))) {
+            return;
+        }
+        synchronized (combatStrikes) {
+            combatStrikes.putIfAbsent(source, target);
+        }
     }
 }
