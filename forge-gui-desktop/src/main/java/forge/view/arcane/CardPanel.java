@@ -61,6 +61,7 @@ import forge.game.zone.ZoneType;
 import forge.gui.CardContainer;
 import forge.gui.FThreads;
 import forge.gui.GuiBase;
+import forge.gui.framework.SResizingUtil;
 import forge.item.PaperCard;
 import forge.localinstance.properties.ForgeConstants;
 import forge.localinstance.properties.ForgeConstants.CounterDisplayType;
@@ -137,6 +138,7 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
     // What the cached image was made for, so an update that changes neither can keep it
     private String cachedImageKey;
     private int cachedImageWidth, cachedImageHeight;
+    private boolean imageRefreshPending;
     private int groupCount;
     private int hotkeyDigit; // 1..9 paints a numbered badge for Ctrl+digit selection; 0 hides
     private Font badgeFont;
@@ -204,6 +206,18 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
             }
             @Override
             public void componentResized(final ComponentEvent e) {
+                // While a splitter or the window is dragged, the current image is drawn scaled
+                // and resampled once, at the size the resize settles on
+                if (SResizingUtil.isResizing()) {
+                    if (!imageRefreshPending) {
+                        imageRefreshPending = true;
+                        SResizingUtil.runAfterResize(() -> {
+                            imageRefreshPending = false;
+                            CardPanel.this.setCard(CardPanel.this.getCard());
+                        });
+                    }
+                    return;
+                }
                 CardPanel.this.setCard(CardPanel.this.getCard());
             }
         });

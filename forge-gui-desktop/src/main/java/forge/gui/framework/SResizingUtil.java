@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Set;
 
 import javax.swing.JPanel;
+import javax.swing.Timer;
 
 import forge.gui.MouseUtil;
 import forge.toolbox.FAbsolutePositioner;
@@ -44,6 +45,15 @@ public final class SResizingUtil {
     private static int evtX;
     private static int dY;
     private static int evtY;
+
+    // Work that should happen once at the size a resize settles on, not at every size it passes through
+    private static final List<Runnable> AFTER_RESIZE = new ArrayList<>();
+    private static final Timer RESIZE_SETTLED = new Timer(250, e -> settleResize());
+    private static boolean resizing;
+
+    static {
+        RESIZE_SETTLED.setRepeats(false);
+    }
 
     /** Minimum cell width. */
     public static final int W_MIN = 100;
@@ -111,6 +121,7 @@ public final class SResizingUtil {
     private static final ComponentListener CAD_RESIZE = new ComponentAdapter() {
         @Override
         public void componentResized(final ComponentEvent e) {
+            markResizing();
             resizeWindow();
             SRearrangingUtil.updateBorders();
         }
@@ -202,6 +213,7 @@ public final class SResizingUtil {
 
     /** @param e &emsp; {@link java.awt.event.MouseEvent} */
     public static void resizeX(final MouseEvent e) {
+        markResizing();
         dX = (int) e.getLocationOnScreen().getX() - evtX;
         evtX = (int) e.getLocationOnScreen().getX();
         boolean leftLock = false;
@@ -231,6 +243,7 @@ public final class SResizingUtil {
 
     /** @param e &emsp; {@link java.awt.event.MouseEvent} */
     public static void resizeY(final MouseEvent e) {
+        markResizing();
         dY = (int) e.getLocationOnScreen().getY() - evtY;
         evtY = (int) e.getLocationOnScreen().getY();
         boolean topLock = false;
@@ -396,6 +409,30 @@ public final class SResizingUtil {
     public static void endResize() {
         MouseUtil.unlockCursor();
         SLayoutIO.saveLayout(null);
+    }
+
+    /** @return true while a splitter or the window is being resized, until it has been still for a moment */
+    public static boolean isResizing() {
+        return resizing;
+    }
+
+    /** Runs the task on the EDT once the current resize settles. */
+    public static void runAfterResize(final Runnable task) {
+        AFTER_RESIZE.add(task);
+    }
+
+    private static void markResizing() {
+        resizing = true;
+        RESIZE_SETTLED.restart();
+    }
+
+    private static void settleResize() {
+        resizing = false;
+        final List<Runnable> tasks = new ArrayList<>(AFTER_RESIZE);
+        AFTER_RESIZE.clear();
+        for (final Runnable task : tasks) {
+            task.run();
+        }
     }
 
     /** @return {@link java.awt.event.MouseListener} */
