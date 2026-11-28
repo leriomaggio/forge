@@ -42,6 +42,7 @@ import forge.toolbox.FProgressBar;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinIcon;
 import forge.toolbox.FSkin.SkinnedLabel;
+import forge.toolbox.FSkinStyle;
 
 /**
  * Shows the splash frame as the application starts.
@@ -53,16 +54,25 @@ public class SplashFrame extends JFrame {
     private final MouseAdapter madClose = new MouseAdapter() {
         @Override
         public void mouseEntered(final java.awt.event.MouseEvent evt) {
-            ((JButton) evt.getSource()).setBorder(BorderFactory.createLineBorder(Color.white));
-            ((JButton) evt.getSource()).setForeground(Color.white);
+            ((JButton) evt.getSource()).setBorder(BorderFactory.createLineBorder(closeHoverColor()));
+            ((JButton) evt.getSource()).setForeground(closeHoverColor());
         }
 
         @Override
         public void mouseExited(final java.awt.event.MouseEvent evt) {
-            ((JButton) evt.getSource()).setBorder(BorderFactory.createLineBorder(new Color(215, 208, 188)));
-            ((JButton) evt.getSource()).setForeground(new Color(215, 208, 188));
+            ((JButton) evt.getSource()).setBorder(BorderFactory.createLineBorder(closeColor()));
+            ((JButton) evt.getSource()).setForeground(closeColor());
         }
     };
+
+    /** Default keeps its beige close button; modern skins use the splash text colour. */
+    private static Color closeColor() {
+        return FSkinStyle.isModern() ? UIManager.getColor("ProgressBar.selectionBackground") : new Color(215, 208, 188);
+    }
+
+    private static Color closeHoverColor() {
+        return FSkinStyle.isModern() ? UIManager.getColor("ProgressBar.foreground") : Color.white;
+    }
 
     private final Action actClose = new AbstractAction() {
         @Override
@@ -111,13 +121,13 @@ public class SplashFrame extends JFrame {
         lblDisclaimer.setBounds(0, 300, 450, 20);
         lblDisclaimer.setFont(new Font("Tahoma", Font.PLAIN, 9));
         lblDisclaimer.setHorizontalAlignment(SwingConstants.CENTER);
-        lblDisclaimer.setForeground(UIManager.getColor("ProgressBar.selectionForeground"));
+        lblDisclaimer.setForeground(UIManager.getColor("ProgressBar.selectionBackground"));
         pnlContent.add(lblDisclaimer);
 
         final JButton btnClose = new JButton("X");
         btnClose.setBounds(420, 15, 15, 15);
-        btnClose.setForeground(new Color(215, 208, 188));
-        btnClose.setBorder(BorderFactory.createLineBorder(new Color(215, 208, 188)));
+        btnClose.setForeground(closeColor());
+        btnClose.setBorder(BorderFactory.createLineBorder(closeColor()));
         btnClose.setOpaque(false);
         btnClose.setBackground(new Color(0, 0, 0));
         btnClose.setFocusPainted(false);
