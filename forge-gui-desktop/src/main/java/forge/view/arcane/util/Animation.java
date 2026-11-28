@@ -19,11 +19,16 @@ package forge.view.arcane.util;
 
 import java.awt.Container;
 import java.awt.EventQueue;
-import java.util.Timer;
-import java.util.TimerTask;
+import java.awt.Rectangle;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.JLayeredPane;
+import javax.swing.Timer;
 
+import forge.gui.FThreads;
+import forge.localinstance.properties.ForgePreferences.FPref;
+import forge.model.FModel;
 import forge.view.arcane.CardPanel;
 
 /**
@@ -31,86 +36,130 @@ import forge.view.arcane.CardPanel;
  * Animation class. Provides useful static methods for animating movement of
  * cards.
  * </p>
- * 
+ * All animations run on the EDT from one shared Swing timer, which only runs
+ * while an animation does. Progress follows the wall clock, so a busy EDT
+ * shortens an animation instead of stretching it.
+ *
  * @author Forge
  * @version $Id: Animation.java 24769 2014-02-09 13:56:04Z Hellfish $
  */
 public abstract class Animation {
-    /** Constant <code>TARGET_MILLIS_PER_FRAME=30</code>. */
-    private static final long TARGET_MILLIS_PER_FRAME = 30;
+    private static final int FRAME_MILLIS = 16;
+    // A frame this late means paint or other EDT work is falling behind
+    private static final long SLOW_FRAME_MILLIS = 50;
+    private static final int MAX_SLOW_FRAMES = 3;
 
-    /** Constant <code>timer</code>. */
-    private static final Timer timer = new Timer("Animation", true);
+    private static final List<Animation> running = new ArrayList<>();
+    private static final Timer timer = new Timer(FRAME_MILLIS, e -> tick());
+    private static long lastTickNanos;
+    private static int slowFrames;
 
-    private final long delay;
-
-    private final TimerTask timerTask;
-    private FrameTimer frameTimer;
-    private long elapsed;
+    private final long duration;
+    private final Easing easing;
+    private long startNanos;
+    private boolean finished;
 
     /**
-     * Constructor for Animation, with a default delay of zero.
-     * 
+     * Constructor for Animation, eased with {@link Easing#EASE_OUT}.
+     *
      * @param duration
      *            the duration, in milliseconds, for which the animation will
      *            run.
      */
     private Animation(final long duration) {
-        this(duration, 0);
+        this(duration, Easing.EASE_OUT);
+    }
+
+    private Animation(final long duration, final Easing easing) {
+        this.duration = Math.max(1, duration);
+        this.easing = easing;
+    }
+
+    /** Motion is off for screen readers, and every animation ends as soon as it starts. */
+    public static boolean isEnabled() {
+        return !FModel.getPreferences().getPrefBoolean(FPref.UI_SCREENREADER_OPTIMIZE);
     }
 
     /**
-     * Constructor for Animation.
-     * 
-     * @param duration
-     *            the duration, in milliseconds, for which the animation will
-     *            run.
-     * @param delay
-     *            the delay, in milliseconds, between subsequent
-     *            {@link #update(float)} calls while the animation is running.
-     */
-    private Animation(final long duration, final long delay) {
-        this.delay = delay;
-        timerTask = new TimerTask() {
-            @Override public void run() {
-                if (frameTimer == null) {
-                    onStart();
-                    frameTimer = new FrameTimer();
-                }
-                elapsed += frameTimer.getTimeSinceLastFrame();
-                if (elapsed >= duration) {
-                    cancel();
-                    elapsed = duration;
-                }
-                update(elapsed / (float) duration);
-                if (elapsed == duration) {
-                    onEnd();
-                }
-            }
-        };
-    }
-
-    /**
-     * Starts the animation.
+     * Starts the animation. Must be called on the EDT.
      */
     protected final void run() {
-        timer.scheduleAtFixedRate(timerTask, delay, TARGET_MILLIS_PER_FRAME);
+        FThreads.assertExecutedByEdt(true);
+        onStart();
+        if (!isEnabled()) {
+            finish();
+            return;
+        }
+        startNanos = System.nanoTime();
+        running.add(this);
+        if (!timer.isRunning()) {
+            lastTickNanos = startNanos;
+            slowFrames = 0;
+            timer.start();
+        }
+    }
+
+    private static void tick() {
+        final long now = System.nanoTime();
+        final long frameMillis = (now - lastTickNanos) / 1_000_000;
+        lastTickNanos = now;
+
+        // Paint budget: when frames keep arriving late, end all motion rather than add to the EDT's load
+        slowFrames = frameMillis > SLOW_FRAME_MILLIS ? slowFrames + 1 : 0;
+        if (slowFrames >= MAX_SLOW_FRAMES) {
+            finishAll();
+            return;
+        }
+
+        for (final Animation animation : new ArrayList<>(running)) {
+            animation.advance(now);
+        }
+    }
+
+    private void advance(final long now) {
+        if (finished) {
+            return;
+        }
+        final float progress = (now - startNanos) / 1_000_000f / duration;
+        if (progress >= 1f) {
+            finish();
+            return;
+        }
+        update(easing.apply(progress));
     }
 
     /**
-     * Called every {@link #delay} ms while the animation is running.
-     * 
+     * Called on every frame while the animation is running, and once with 1
+     * when it ends.
+     *
      * @param percentage
-     *            a float.
+     *            eased progress, from 0 to 1.
      */
     protected abstract void update(float percentage);
 
     /**
-     * Cancel the animation.
+     * Jumps the animation to its end state. Does nothing if it has already
+     * ended.
      */
-    protected final void cancel() {
-        timerTask.cancel();
+    public final void finish() {
+        if (finished) {
+            return;
+        }
+        finished = true;
+        running.remove(this);
+        if (running.isEmpty()) {
+            timer.stop();
+        }
+        update(1f);
         onEnd();
+    }
+
+    /** Jumps every running animation to its end state. */
+    public static void finishAll() {
+        for (final Animation animation : new ArrayList<>(running)) {
+            animation.finish();
+        }
+        timer.stop();
     }
 
     /**
@@ -120,7 +169,8 @@ public abstract class Animation {
     }
 
     /**
-     * Executed when the animation ends.
+     * Executed once when the animation ends, after the final
+     * {@link #update(float)}.
      */
     protected void onEnd() {
     }
@@ -135,52 +185,6 @@ public abstract class Animation {
      */
     private static void invokeLater(final Runnable runnable) {
         EventQueue.invokeLater(runnable);
-    }
-
-    /**
-     * Uses averaging of the time between the past few frames to provide smooth
-     * animation.
-     */
-    private static final class FrameTimer {
-        private static final int SAMPLES = 6;
-        private static final long MAX_FRAME = 100; // Max time for one frame, to
-                                                   // weed out spikes.
-
-        private long[] samples = new long[SAMPLES];
-        private int sampleIndex;
-
-        public FrameTimer() {
-            long currentTime = System.currentTimeMillis();
-            for (int i = SAMPLES - 1; i >= 0; i--) {
-                samples[i] = currentTime - (SAMPLES - i) * TARGET_MILLIS_PER_FRAME;
-            }
-        }
-
-        public long getTimeSinceLastFrame() {
-            long currentTime = System.currentTimeMillis();
-
-            int id = sampleIndex - 1;
-            if (id < 0) {
-                id += SAMPLES;
-            }
-
-            long timeSinceLastSample = currentTime - samples[id];
-
-            // If the slice was too big, advance all the previous times by the
-            // diff.
-            if (timeSinceLastSample > MAX_FRAME) {
-                long diff = timeSinceLastSample - MAX_FRAME;
-                for (int i = 0; i < SAMPLES; i++) {
-                    samples[i] += diff;
-                }
-            }
-
-            long timeSinceOldestSample = currentTime - samples[sampleIndex];
-            samples[sampleIndex] = currentTime;
-            sampleIndex = (sampleIndex + 1) % SAMPLES;
-
-            return timeSinceOldestSample / SAMPLES;
-        }
     }
 
     /**
@@ -265,18 +269,17 @@ public abstract class Animation {
 
                 @Override
                 protected void onEnd() {
-                    EventQueue.invokeLater(() -> {
-                        if (placeholder != null) {
-                            placeholder.setDisplayEnabled(true);
-                            placeholder.setCard(placeholder.getCard());
-                        }
-                        animationPanel.setVisible(false);
-                        animationPanel.repaint();
-                        layeredPane.remove(animationPanel);
-                        if (animationPanel != CardPanel.getDragAnimationPanel()) {
-                            animationPanel.dispose();
-                        }
-                    });
+                    if (placeholder != null) {
+                        placeholder.setDisplayEnabled(true);
+                        placeholder.setCard(placeholder.getCard());
+                    }
+                    final Rectangle lastBounds = animationPanel.getBounds();
+                    animationPanel.setVisible(false);
+                    layeredPane.remove(animationPanel);
+                    layeredPane.repaint(lastBounds);
+                    if (animationPanel != CardPanel.getDragAnimationPanel()) {
+                        animationPanel.dispose();
+                    }
                 }
             }.run();
         });
