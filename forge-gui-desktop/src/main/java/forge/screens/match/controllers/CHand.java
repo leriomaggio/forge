@@ -119,6 +119,11 @@ public class CHand implements ICDoc {
             cardPanels.add(cardPanel);
         }
 
+        // Cards leaving the hand are remembered, so one cast can glide from here to the stack
+        final List<CardPanel> leaving = new ArrayList<>(p.getCardPanels());
+        leaving.removeAll(cardPanels);
+        matchUI.getMotionStage().leaveHand(leaving);
+
         p.setCardPanels(cardPanels);
         view.updateTabLabel(ordering.size());
 

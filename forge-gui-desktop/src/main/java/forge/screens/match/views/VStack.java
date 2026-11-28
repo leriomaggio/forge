@@ -23,11 +23,14 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.BasicStroke;
 import java.awt.Stroke;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenuItem;
@@ -58,6 +61,8 @@ import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinnedTextArea;
 import forge.util.Localizer;
 import forge.util.collect.FCollectionView;
+import forge.view.arcane.motion.MotionStage;
+import forge.view.arcane.motion.StackEntry;
 import net.miginfocom.swing.MigLayout;
 
 /**
@@ -137,6 +142,9 @@ public class VStack implements IVDoc<CStack> {
         if (parentCell == null || !parentCell.getSelected().equals(this)) { return; }
 
         hoveredItem = null;
+        // The motion stage needs the entries as shown before the rebuild, then as rebuilt
+        final MotionStage stage = controller.getMatchUI().getMotionStage();
+        stage.stackChanging(currentEntries());
         scroller.removeAll();
 
         final Iterable<StackItemView> safeItems = controller.getMatchUI().isNetGame()
@@ -158,6 +166,22 @@ public class VStack implements IVDoc<CStack> {
         scroller.repaint();
 
         SwingUtilities.invokeLater(scroller::scrollToTop);
+        stage.stackChanged(currentEntries());
+    }
+
+    private List<StackEntry> currentEntries() {
+        final List<StackEntry> entries = new ArrayList<>();
+        for (final Component c : scroller.getComponents()) {
+            if (c instanceof StackInstanceTextArea) {
+                final StackItemView item = ((StackInstanceTextArea) c).getItem();
+                if (item != null && item.getSourceCard() != null) {
+                    entries.add(new StackEntry(item.getId(), item.getSourceCard().getId(), item.isTrigger(), c,
+                            new Rectangle(StackInstanceTextArea.PADDING, StackInstanceTextArea.PADDING,
+                                    StackInstanceTextArea.CARD_WIDTH, StackInstanceTextArea.CARD_HEIGHT)));
+                }
+            }
+        }
+        return entries;
     }
 
     /** Repaints the entries, for when a stack target was marked, picked or unmarked (the outline is painted per entry). */

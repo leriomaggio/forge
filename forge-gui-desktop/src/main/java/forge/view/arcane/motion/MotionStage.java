@@ -11,9 +11,11 @@ import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 import javax.swing.SwingUtilities;
@@ -76,6 +78,12 @@ public final class MotionStage {
     private final Map<PlayerView, Component> shownPhase = new HashMap<>();
     private static final long PHASE_SLIDE_MILLIS = 200;
     private static final long CROSSFADE_MILLIS = 140;
+    // A card that left the hand this long ago can still be met by its stack entry
+    private static final long HAND_ORIGIN_NANOS = 2_000_000_000L;
+    private final Map<Integer, Origin> handOrigins = new HashMap<>();
+    // Stack entries captured before the stack view rebuilt, by item ID, and the entries shown now
+    private final Map<Integer, Ghost> stackBefore = new HashMap<>();
+    private List<StackEntry> stackNow = new ArrayList<>();
 
     public MotionStage(final CMatchUI matchUI) {
         this.matchUI = matchUI;
@@ -105,7 +113,8 @@ public final class MotionStage {
         // Where each card came from must be read now: the hand is updated right after this
         final List<Origin> origins = new ArrayList<>(panels.size());
         for (final CardPanel panel : panels) {
-            origins.add(findHandOrigin(panel));
+            final Origin fromHand = findHandOrigin(panel);
+            origins.add(fromHand != null ? fromHand : findStackOrigin(panel));
         }
         // Like the plain reveal, start once the layout and scrolling of this update are done
         EventQueue.invokeLater(() -> {
@@ -132,12 +141,179 @@ public final class MotionStage {
         return image == null ? null : new Origin(cardRect(from), image);
     }
 
+    // M7: a resolving permanent spell starts from its stack entry, which the stack view still shows
+    private Origin findStackOrigin(final CardPanel panel) {
+        final CardView card = panel.getCard();
+        if (card == null) {
+            return null;
+        }
+        for (final StackEntry entry : stackNow) {
+            if (entry.cardId == card.getId() && entry.component.isShowing()) {
+                return new Origin(thumbnailRect(entry), null);
+            }
+        }
+        return null;
+    }
+
+    /** Remembers where cards leaving a hand were shown. Call on the EDT before the hand removes them. */
+    public void leaveHand(final List<CardPanel> panels) {
+        if (panels.isEmpty() || !isEnabled() || !matchUI.isCurrentScreen()) {
+            return;
+        }
+        for (final CardPanel panel : panels) {
+            final BufferedImage image = panel.getDisplayedImage();
+            if (panel.getCard() != null && panel.isShowing() && panel.isDisplayEnabled()
+                    && !panel.isPresentationHidden() && image != null) {
+                handOrigins.put(panel.getCard().getId(), new Origin(cardRect(panel), image));
+            }
+        }
+    }
+
+    /** Captures the stack entries as shown, before the stack view rebuilds them. */
+    public void stackChanging(final List<StackEntry> before) {
+        stackBefore.clear();
+        if (!isEnabled() || !matchUI.isCurrentScreen()) {
+            return;
+        }
+        for (final StackEntry entry : before) {
+            if (!entry.component.isShowing()) {
+                continue;
+            }
+            final BufferedImage thumb = snapshot(entry.component, entry.thumbnail);
+            if (thumb != null) {
+                final Sprite sprite = new Sprite(thumb);
+                sprite.setCardRect(thumbnailRect(entry), 1);
+                stackBefore.put(entry.itemId, new Ghost(entry.cardId, sprite));
+            }
+        }
+    }
+
+    /**
+     * Plays what changed on the stack once the rebuilt view is laid out: M6 for
+     * a spell cast from a hand, M21 for a trigger, and the departure of items
+     * that left. A permanent spell's arrival is played by the battlefield.
+     */
+    public void stackChanged(final List<StackEntry> after) {
+        stackNow = after;
+        if (stackBefore.isEmpty() && after.isEmpty()) {
+            return;
+        }
+        final Map<Integer, Ghost> before = new HashMap<>(stackBefore);
+        stackBefore.clear();
+        if (!isEnabled() || !matchUI.isCurrentScreen()) {
+            return;
+        }
+        EventQueue.invokeLater(() -> {
+            final Set<Integer> afterIds = new HashSet<>();
+            for (final StackEntry entry : after) {
+                afterIds.add(entry.itemId);
+                if (!before.containsKey(entry.itemId) && entry.component.isShowing()) {
+                    stackArrival(entry);
+                }
+            }
+            for (final Map.Entry<Integer, Ghost> left : before.entrySet()) {
+                if (!afterIds.contains(left.getKey())) {
+                    MotionLayer.get().add(left.getValue().sprite);
+                    stackDeparture(left.getValue());
+                }
+            }
+            final long now = System.nanoTime();
+            handOrigins.values().removeIf(o -> now - o.at > HAND_ORIGIN_NANOS);
+        });
+    }
+
+    private void stackArrival(final StackEntry entry) {
+        final Rectangle2D thumb = thumbnailRect(entry);
+        final Origin fromHand = handOrigins.remove(entry.cardId);
+        if (fromHand != null && System.nanoTime() - fromHand.at <= HAND_ORIGIN_NANOS) {
+            // M6: the spell glides from the hand slot it left into its stack entry
+            final Sprite sprite = new Sprite(fromHand.image);
+            sprite.setCardRect(fromHand.rect, 1);
+            MotionLayer.get().add(sprite);
+            new Animation(travelMillis(fromHand.rect, thumb), Easing.EASE_OUT) {
+                @Override
+                protected void update(final float p) {
+                    sprite.width = lerp(fromHand.rect.getWidth(), thumb.getWidth(), p);
+                    sprite.height = lerp(fromHand.rect.getHeight(), thumb.getHeight(), p);
+                    sprite.x = lerp(fromHand.rect.getCenterX(), thumb.getCenterX(), p) - sprite.width / 2;
+                    sprite.y = lerp(fromHand.rect.getCenterY(), thumb.getCenterY(), p) - sprite.height / 2;
+                    MotionLayer.get().changed(sprite);
+                }
+
+                @Override
+                protected void onEnd() {
+                    MotionLayer.get().remove(sprite);
+                }
+            }.run();
+            return;
+        }
+        if (entry.trigger) {
+            // M21: the card whose ability triggered rings where it is
+            final CardPanel source = findBattlefieldPanel(entry.cardId);
+            if (source != null) {
+                ring(cardRect(source), accentColor(), PULSE_MILLIS);
+            }
+        }
+        ring(thumb, accentColor(), PULSE_MILLIS);
+    }
+
+    private void stackDeparture(final Ghost ghost) {
+        final GameView game = matchUI.getGameView();
+        if (game != null) {
+            for (final PlayerView player : game.getPlayers()) {
+                for (final ZoneType zone : DESTINATIONS) {
+                    if (contains(player, zone, ghost.cardId)) {
+                        final Rectangle2D anchor = zone == ZoneType.Graveyard ? zoneLabelRect(player, zone) : null;
+                        if (anchor != null) {
+                            // A resolved spell goes to its graveyard without the dying effect
+                            flyInto(ghost, anchor, TO_GRAVEYARD_MILLIS, Easing.STANDARD, 0);
+                        } else {
+                            leaveFor(ghost, player, zone);
+                        }
+                        return;
+                    }
+                }
+            }
+        }
+        vanish(ghost); // an ability, which leaves nothing behind
+    }
+
+    private CardPanel findBattlefieldPanel(final int cardId) {
+        for (final VField field : matchUI.getFieldViews()) {
+            final CardPanel panel = field.getTabletop().getCardPanel(cardId);
+            if (panel != null && panel.isShowing() && panel.isDisplayEnabled()) {
+                return panel;
+            }
+        }
+        return null;
+    }
+
+    private static Rectangle2D thumbnailRect(final StackEntry entry) {
+        return SwingUtilities.convertRectangle(entry.component, entry.thumbnail, MotionLayer.get());
+    }
+
+    // Part of a component as it paints now
+    private static BufferedImage snapshot(final Component component, final Rectangle part) {
+        if (component.getWidth() <= 0 || component.getHeight() <= 0 || part.isEmpty()) {
+            return null;
+        }
+        final BufferedImage image = new BufferedImage(part.width, part.height, BufferedImage.TYPE_INT_ARGB);
+        final Graphics2D g = image.createGraphics();
+        try {
+            g.translate(-part.x, -part.y);
+            component.paint(g);
+        } finally {
+            g.dispose();
+        }
+        return image;
+    }
+
     private void startArrival(final CardPanel panel, final Origin origin) {
         reveal(panel);
         if (panel.getCard() == null || !panel.isShowing() || panel.getVisibleRect().isEmpty()) {
             return; // gone already, or scrolled out of sight
         }
-        final BufferedImage image = origin != null ? origin.image : panel.getDisplayedImage();
+        final BufferedImage image = origin != null && origin.image != null ? origin.image : panel.getDisplayedImage();
         if (image == null) {
             return;
         }
@@ -945,7 +1121,9 @@ public final class MotionStage {
 
     private static final class Origin {
         final Rectangle2D rect;
+        // Null when the arriving card's own image should be drawn
         final BufferedImage image;
+        final long at = System.nanoTime();
 
         Origin(final Rectangle2D rect, final BufferedImage image) {
             this.rect = rect;
