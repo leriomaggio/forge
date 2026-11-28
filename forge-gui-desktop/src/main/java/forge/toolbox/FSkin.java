@@ -1285,7 +1285,7 @@ public class FSkin {
         final File f19 = new File(defaultDir + ForgeConstants.SPRITE_COLORLESS_HYBRID_FILE);
         final File f20 = new File(defaultDir + ForgeConstants.SPRITE_DRAFTRANKS_FILE);
         final File f21 = new File(defaultDir + ForgeConstants.SPRITE_ATTRACTION_LIGHTS_FILE);
-        final File f22 = new File(defaultDir + ForgeConstants.SPRITE_ZONE_FILE);
+        final File f22 = new File(SkinFolders.fileOrDefault(preferredDir, defaultDir, ForgeConstants.SPRITE_ZONE_FILE));
 
         try {
             int p = 0;

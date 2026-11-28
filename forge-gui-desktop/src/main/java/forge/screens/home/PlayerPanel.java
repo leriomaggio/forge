@@ -50,6 +50,7 @@ import forge.toolbox.FRadioButton;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinColor;
 import forge.toolbox.FSkin.SkinImage;
+import forge.toolbox.FSkinStyle;
 import forge.toolbox.FTextField;
 import forge.util.Localizer;
 import forge.util.MyRandom;
@@ -61,6 +62,7 @@ public class PlayerPanel extends FPanel {
     final Localizer localizer = Localizer.getInstance();
     private final static ForgePreferences prefs = FModel.getPreferences();
     private static final SkinColor unfocusedPlayerOverlay = FSkin.getColor(FSkin.Colors.CLR_OVERLAY).alphaColor(120);
+    private static final SkinColor unfocusedPlayerOverlayModern = FSkin.getColor(FSkin.Colors.CLR_OVERLAY).alphaColor(60);
 
     private LobbySlotType type;
     private final int index;
@@ -398,7 +400,7 @@ public class PlayerPanel extends FPanel {
     public void paintComponent(final Graphics g) {
         super.paintComponent(g);
         if (!hasFocusInLobby()) {
-            FSkin.setGraphicsColor(g, unfocusedPlayerOverlay);
+            FSkin.setGraphicsColor(g, FSkinStyle.isModern() ? unfocusedPlayerOverlayModern : unfocusedPlayerOverlay);
             g.fillRect(0, 0, this.getWidth(), this.getHeight());
         }
     }

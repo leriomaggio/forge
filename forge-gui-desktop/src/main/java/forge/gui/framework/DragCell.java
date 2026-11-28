@@ -22,6 +22,7 @@ import forge.model.FModel;
 import forge.toolbox.FPanel;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinImage;
+import forge.toolbox.FSkinStyle;
 import forge.view.FView;
 import net.miginfocom.swing.MigLayout;
 
@@ -62,12 +63,12 @@ public final class DragCell extends JPanel implements ILocalRepaint {
 
         pnlHead.setBackground(Color.DARK_GRAY);
 
-        lblOverflow.setForeground(Color.white);
+        lblOverflow.setForeground(FSkinStyle.isModern() ? FSkin.getColor(FSkin.Colors.CLR_TEXT).getColor() : Color.white);
         lblOverflow.setHorizontalAlignment(SwingConstants.CENTER);
         lblOverflow.setHorizontalTextPosition(SwingConstants.CENTER);
         lblOverflow.setFont(new Font(Font.DIALOG, Font.PLAIN, 10));
         lblOverflow.setOpaque(true);
-        lblOverflow.setBackground(Color.black);
+        lblOverflow.setBackground(FSkinStyle.isModern() ? FSkin.getColor(FSkin.Colors.CLR_ACTIVE).getColor() : Color.black);
         lblOverflow.setToolTipText("Other tabs");
 
         pnlBorderRight.setOpaque(false);
