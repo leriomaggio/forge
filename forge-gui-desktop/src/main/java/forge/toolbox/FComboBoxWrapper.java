@@ -243,6 +243,7 @@ public class FComboBoxWrapper<E> implements IComboBox<E> {
         }
 
         newComboBox.setEnabled(comboBox.isEnabled());
+        newComboBox.setVisible(comboBox.isVisible());
         newComboBox.setRenderer(comboBox.getRenderer());
         newComboBox.setTextAlignment(comboBox.getTextAlignment());
         if (comboBox.getSkinFont() != null) {
