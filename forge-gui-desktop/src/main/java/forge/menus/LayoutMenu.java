@@ -37,6 +37,7 @@ import forge.toolbox.FOptionPane;
 import forge.toolbox.FScrollPane;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinnedMenuItem;
+import forge.toolbox.MatchBackgrounds;
 import forge.view.FDialog;
 import net.miginfocom.swing.MigLayout;
 import forge.util.Localizer;
@@ -73,6 +74,9 @@ public final class LayoutMenu {
         menu.add(getMenu_ThemeOptions());
         if (isMatch) {
             menu.add(getMenuItem_ShowBackgroundImage());
+            if (!MatchBackgrounds.getArtworks().isEmpty()) {
+                menu.add(getMenu_MatchBackground());
+            }
         }
 
         if (menu.getItemCount() > 0) {
@@ -138,20 +142,53 @@ public final class LayoutMenu {
         return e -> {
             final boolean isVisible = menuItem.getState();
             prefs.setPref(FPref.UI_MATCH_IMAGE_VISIBLE, isVisible);
-            if (isVisible) {
-                if (FControl.instance.getCurrentScreen().getDaytime() == null)
-                    FView.SINGLETON_INSTANCE.getPnlInsets().setForegroundImage(FSkin.getIcon(FSkinProp.BG_MATCH), true);
-                else {
-                    if ("Day".equals(FControl.instance.getCurrentScreen().getDaytime()))
-                        FView.SINGLETON_INSTANCE.getPnlInsets().setForegroundImage(FSkin.getIcon(FSkinProp.BG_DAY), true);
-                    else
-                        FView.SINGLETON_INSTANCE.getPnlInsets().setForegroundImage(FSkin.getIcon(FSkinProp.BG_NIGHT), true);
-                }
-            } else {
-                FView.SINGLETON_INSTANCE.getPnlInsets().setForegroundImage((Image) null);
-            }
-            FView.SINGLETON_INSTANCE.getPnlInsets().repaint();
+            showMatchBackground(isVisible);
         };
+    }
+
+    private static void showMatchBackground(final boolean isVisible) {
+        if (isVisible) {
+            if (FControl.instance.getCurrentScreen().getDaytime() == null)
+                FView.SINGLETON_INSTANCE.getPnlInsets().setForegroundImage(FSkin.getIcon(FSkinProp.BG_MATCH), true);
+            else {
+                if ("Day".equals(FControl.instance.getCurrentScreen().getDaytime()))
+                    FView.SINGLETON_INSTANCE.getPnlInsets().setForegroundImage(FSkin.getIcon(FSkinProp.BG_DAY), true);
+                else
+                    FView.SINGLETON_INSTANCE.getPnlInsets().setForegroundImage(FSkin.getIcon(FSkinProp.BG_NIGHT), true);
+            }
+        } else {
+            FView.SINGLETON_INSTANCE.getPnlInsets().setForegroundImage((Image) null);
+        }
+        FView.SINGLETON_INSTANCE.getPnlInsets().repaint();
+    }
+
+    /** Random, then each artwork the skin offers. Picking one shows it straight away. */
+    private static JMenu getMenu_MatchBackground() {
+        final JMenu menu = new JMenu(localizer.getMessage("lblMatchBackground"));
+        final ButtonGroup group = new ButtonGroup();
+        final String preferred = prefs.getPref(FPref.UI_MATCH_BACKGROUND);
+        final JRadioButtonMenuItem randomItem = addMatchBackgroundItem(menu, group, MatchBackgrounds.RANDOM, localizer.getMessage("lblRandom"));
+        randomItem.setSelected(true);
+        for (final MatchBackgrounds.Artwork artwork : MatchBackgrounds.getArtworks()) {
+            final JRadioButtonMenuItem item = addMatchBackgroundItem(menu, group, artwork.getId(), artwork.getLabel());
+            if (artwork.getId().equals(preferred)) {
+                item.setSelected(true);
+            }
+        }
+        return menu;
+    }
+
+    private static JRadioButtonMenuItem addMatchBackgroundItem(final JMenu menu, final ButtonGroup group, final String value, final String label) {
+        final JRadioButtonMenuItem item = MenuUtil.createStayOpenRadioButton(label);
+        item.addActionListener(e -> {
+            prefs.setPref(FPref.UI_MATCH_BACKGROUND, value);
+            prefs.save();
+            MatchBackgrounds.pick();
+            showMatchBackground(prefs.getPrefBoolean(FPref.UI_MATCH_IMAGE_VISIBLE));
+        });
+        group.add(item);
+        menu.add(item);
+        return item;
     }
 
     private static JMenu getMenu_HandOptions() {
