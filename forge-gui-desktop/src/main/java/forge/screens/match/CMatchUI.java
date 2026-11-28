@@ -534,6 +534,13 @@ public final class CMatchUI
     }
 
     @Override
+    public void awaitNextInput() {
+        super.awaitNextInput();
+        // M33: the game runs on its own until the next prompt, so its changes are paced
+        FThreads.invokeInEdtNowOrLater(() -> motionStage.setPlayerActing(false));
+    }
+
+    @Override
     public void showCombatStrikes(final Map<CardView, GameEntityView> strikes) {
         motionStage.combatStrikes(strikes);
     }
@@ -946,6 +953,10 @@ public final class CMatchUI
             // M28: the prompt rings once when its buttons come back, which is when the player gets to act
             if (!btn1.isEnabled() && !btn2.isEnabled() && (actualEnable1 || actualEnable2)) {
                 motionStage.promptReady(getCPrompt().getView().getParentCell());
+            }
+            // M33: a yield's Cancel button doesn't mean the player is acting
+            if ((actualEnable1 || actualEnable2) && currentYieldMessage() == null) {
+                motionStage.setPlayerActing(true);
             }
             // The only button that is focusable is the enabled default button
             // This prevents the user from somehow focusing on on some other button

@@ -10,15 +10,18 @@ import java.awt.Rectangle;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 import forge.game.GameEntityView;
 import forge.game.GameView;
@@ -88,6 +91,20 @@ public final class MotionStage {
     private static final double WINDBACK_PX = 5;
     private static final double LUNGE_AT_CARD_PX = 18;
     private static final double LUNGE_AT_PLAYER_PX = 26;
+    private static final long BEAT_MILLIS = 260;
+    private static final long MAX_LAG_MILLIS = 1500;
+
+    /** M33: what a paced batch plays, one beat each, in this order. */
+    private enum Beat { ARRIVE, STACK, COMBAT, LEAVE, DRAW }
+    // False while the game runs without waiting on the player, which is when batches are paced
+    private boolean playerActing = true;
+    private final Map<Beat, List<Runnable>> batch = new EnumMap<>(Beat.class);
+    private boolean batchQueued;
+    private long nextBeatNanos;
+    // When the first lunge of the latest strike lands, so damage shows on the hit
+    private long hitAtNanos;
+    // Beats waiting for their time, started at once when the player can act
+    private final Map<Timer, Runnable> waitingBeats = new LinkedHashMap<>();
     // A card that left the hand this long ago can still be met by its stack entry
     private static final long HAND_ORIGIN_NANOS = 2_000_000_000L;
     private final Map<Integer, Origin> handOrigins = new HashMap<>();
@@ -127,11 +144,11 @@ public final class MotionStage {
             origins.add(fromHand != null ? fromHand : findStackOrigin(panel));
         }
         // Like the plain reveal, start once the layout and scrolling of this update are done
-        EventQueue.invokeLater(() -> {
+        EventQueue.invokeLater(() -> beat(Beat.ARRIVE, () -> {
             for (int i = 0; i < panels.size(); i++) {
                 startArrival(panels.get(i), origins.get(i));
             }
-        });
+        }));
     }
 
     private Origin findHandOrigin(final CardPanel panel) {
@@ -213,7 +230,7 @@ public final class MotionStage {
         if (!isEnabled() || !matchUI.isCurrentScreen()) {
             return;
         }
-        EventQueue.invokeLater(() -> {
+        EventQueue.invokeLater(() -> beat(Beat.STACK, () -> {
             final Set<Integer> afterIds = new HashSet<>();
             for (final StackEntry entry : after) {
                 afterIds.add(entry.itemId);
@@ -229,7 +246,7 @@ public final class MotionStage {
             }
             final long now = System.nanoTime();
             handOrigins.values().removeIf(o -> now - o.at > HAND_ORIGIN_NANOS);
-        });
+        }));
     }
 
     private void stackArrival(final StackEntry entry) {
@@ -453,11 +470,11 @@ public final class MotionStage {
             }
         }
         if (!ghosts.isEmpty()) {
-            EventQueue.invokeLater(() -> {
+            EventQueue.invokeLater(() -> beat(Beat.LEAVE, () -> {
                 for (final Ghost ghost : ghosts) {
                     startDeparture(ghost);
                 }
-            });
+            }));
         }
     }
 
@@ -518,11 +535,11 @@ public final class MotionStage {
             }
         }
         if (!drawn.isEmpty()) {
-            EventQueue.invokeLater(() -> {
+            EventQueue.invokeLater(() -> beat(Beat.DRAW, () -> {
                 for (int i = 0; i < drawn.size(); i++) {
                     startDraw(drawn.get(i), library, i * DRAW_STAGGER_MILLIS);
                 }
-            });
+            }));
         }
     }
 
@@ -584,18 +601,21 @@ public final class MotionStage {
             return;
         }
         final Rectangle2D rect = cardRect(panel);
-        if (now[0] > before[0]) {
-            impact(rect, now[0] - before[0]);
-        }
-        if (now[1] != before[1]) {
-            final int delta = now[1] - before[1];
-            rise(signed(delta), 15f, accentColor(), rect.getCenterX(), rect.getY() + rect.getHeight() * 0.2,
-                    CHIP_MILLIS);
-        }
-        if (now[2] != before[2] || now[3] != before[3]) {
-            final boolean up = now[2] + now[3] > before[2] + before[3];
-            ring(ptRect(panel, rect), up ? accentColor() : damageColor(), PULSE_MILLIS);
-        }
+        final Rectangle2D pt = ptRect(panel, rect);
+        beat(Beat.COMBAT, () -> atHit(() -> {
+            if (now[0] > before[0]) {
+                impact(rect, now[0] - before[0]);
+            }
+            if (now[1] != before[1]) {
+                final int delta = now[1] - before[1];
+                rise(signed(delta), 15f, accentColor(), rect.getCenterX(), rect.getY() + rect.getHeight() * 0.2,
+                        CHIP_MILLIS);
+            }
+            if (now[2] != before[2] || now[3] != before[3]) {
+                final boolean up = now[2] + now[3] > before[2] + before[3];
+                ring(pt, up ? accentColor() : damageColor(), PULSE_MILLIS);
+            }
+        }));
     }
 
     /** M18: a player's life total changed; the number rises from it and the avatar rings. */
@@ -604,11 +624,14 @@ public final class MotionStage {
             return;
         }
         final Rectangle2D label = componentRect(lifeLabel);
+        final Rectangle2D ringRect = avatar.isShowing() ? componentRect(avatar) : null;
         final Color color = delta < 0 ? damageColor() : accentColor();
-        rise(signed(delta), 20f, color, label.getCenterX(), label.getCenterY(), NUMBER_MILLIS);
-        if (avatar.isShowing()) {
-            ring(componentRect(avatar), color, PULSE_MILLIS);
-        }
+        beat(Beat.COMBAT, () -> atHit(() -> {
+            rise(signed(delta), 20f, color, label.getCenterX(), label.getCenterY(), NUMBER_MILLIS);
+            if (ringRect != null) {
+                ring(ringRect, color, PULSE_MILLIS);
+            }
+        }));
     }
 
     // M17: a ring bursts from the card's centre and the damage rises off it
@@ -845,6 +868,72 @@ public final class MotionStage {
         }.run();
     }
 
+    /**
+     * Tells whether the player can act now. While they can't, the game runs on
+     * its own and each batch is paced (M33). When they can, every waiting beat
+     * starts at once, so the board they act on is shown as it is.
+     */
+    public void setPlayerActing(final boolean acting) {
+        playerActing = acting;
+        if (acting) {
+            final List<Runnable> starts = new ArrayList<>(waitingBeats.values());
+            for (final Timer timer : waitingBeats.keySet()) {
+                timer.stop();
+            }
+            waitingBeats.clear();
+            nextBeatNanos = 0;
+            for (final Runnable start : starts) {
+                start.run();
+            }
+        }
+    }
+
+    // Starts a change at once, or, while the game runs on its own, at its beat in this batch
+    private void beat(final Beat kind, final Runnable start) {
+        if (playerActing) {
+            start.run();
+            return;
+        }
+        batch.computeIfAbsent(kind, k -> new ArrayList<>()).add(start);
+        if (!batchQueued) {
+            batchQueued = true;
+            // two hops, so the parts of this update that start after layout join the batch too
+            EventQueue.invokeLater(() -> EventQueue.invokeLater(this::playBatch));
+        }
+    }
+
+    private void playBatch() {
+        batchQueued = false;
+        final long now = System.nanoTime();
+        long at = Math.max(now, nextBeatNanos);
+        if (at - now > MAX_LAG_MILLIS * 1_000_000L) {
+            at = now; // too far behind: catch up rather than lag the game
+        }
+        for (final List<Runnable> starts : batch.values()) {
+            final long delay = (at - now) / 1_000_000L;
+            final Runnable startAll = () -> {
+                for (final Runnable start : starts) {
+                    start.run();
+                }
+            };
+            if (playerActing || delay <= 0) {
+                startAll.run();
+            } else {
+                final Timer timer = new Timer((int) delay, null);
+                timer.addActionListener(e -> {
+                    waitingBeats.remove(timer);
+                    startAll.run();
+                });
+                timer.setRepeats(false);
+                waitingBeats.put(timer, startAll);
+                timer.start();
+            }
+            at += BEAT_MILLIS * 1_000_000L;
+        }
+        batch.clear();
+        nextBeatNanos = at;
+    }
+
     /** M28: the prompt's buttons came back, so the player can act; the prompt rings once. */
     public void promptReady(final Component prompt) {
         if (prompt == null || !isEnabled() || !matchUI.isCurrentScreen() || !prompt.isShowing()) {
@@ -977,7 +1066,27 @@ public final class MotionStage {
             }
         };
         strikes.put(panel, strike);
-        strike.run();
+        // a card that left before its beat was already put back
+        beat(Beat.COMBAT, () -> {
+            if (strikes.get(panel) == strike) {
+                if (delay == 0) {
+                    hitAtNanos = System.nanoTime() + (WINDBACK_MILLIS + LUNGE_MILLIS) * 1_000_000L;
+                }
+                strike.run();
+            }
+        });
+    }
+
+    // Feedback started right after a lunge waits until it lands
+    private void atHit(final Runnable feedback) {
+        final long wait = (hitAtNanos - System.nanoTime()) / 1_000_000L;
+        if (wait <= 0) {
+            feedback.run();
+            return;
+        }
+        final Timer timer = new Timer((int) wait, e -> feedback.run());
+        timer.setRepeats(false);
+        timer.start();
     }
 
     /** M29: the turn passed to a player; their avatar rings. */
