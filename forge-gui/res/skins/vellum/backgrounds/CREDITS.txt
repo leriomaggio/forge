@@ -1,0 +1,21 @@
+Match backgrounds for the Vellum skin
+
+All four works are in the public domain: each artist died more than 140 years ago.
+Each image was cropped to 16:9, regraded to the skin's palette, and given a credit line.
+The sources are faithful reproductions on Wikimedia Commons.
+
+camelot
+  Gustave Doré (1832-1883), Camelot. Wood engraving for Tennyson's "Idylls of the King", 1868.
+  https://commons.wikimedia.org/wiki/File:Idylls_of_the_King_3.jpg
+
+the_bard
+  John Martin (1789-1854), The Bard, c. 1817. Oil on canvas. Yale Center for British Art.
+  https://commons.wikimedia.org/wiki/File:John_Martin_-_The_Bard_-_Google_Art_Project.jpg
+
+titans_goblet
+  Thomas Cole (1801-1848), The Titan's Goblet, 1833. Oil on canvas. The Metropolitan Museum of Art.
+  https://commons.wikimedia.org/wiki/File:Cole,_Thomas_-_Der_Pokal_des_Riesen_-_hi_res_-_1833.JPG
+
+abbey_oakwood
+  Caspar David Friedrich (1774-1840), The Abbey in the Oakwood, 1809-10. Oil on canvas. Alte Nationalgalerie, Berlin.
+  https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Abtei_im_Eichwald_-_Google_Art_Project.jpg
