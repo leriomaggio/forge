@@ -69,6 +69,16 @@ public class SkinFoldersTest {
         assertTrue(SkinFolders.list(bundled, cache).isEmpty());
     }
 
+    @Test
+    public void skinFileIsUsedWhenPresentAndDefaultOtherwise() throws IOException {
+        final String ink = mkdir(Path.of(bundled, "ink")) + File.separator;
+        final String def = mkdir(Path.of(bundled, "default")) + File.separator;
+        Files.createFile(Path.of(ink, "bg_day.jpg"));
+
+        assertEquals(SkinFolders.fileOrDefault(ink, def, "bg_day.jpg"), ink + "bg_day.jpg");
+        assertEquals(SkinFolders.fileOrDefault(ink, def, "bg_night.jpg"), def + "bg_night.jpg");
+    }
+
     private static String mkdir(final Path dir) throws IOException {
         Files.createDirectories(dir);
         return dir.toString();

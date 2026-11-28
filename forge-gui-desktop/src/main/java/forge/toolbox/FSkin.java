@@ -1341,8 +1341,8 @@ public class FSkin {
         SkinIcon.setIcon(FSkinProp.BG_TEXTURE, preferredDir + ForgeConstants.TEXTURE_BG_FILE);
         SkinIcon.setIcon(FSkinProp.BG_MATCH, preferredDir + ForgeConstants.MATCH_BG_FILE);
         //daynight bg
-        SkinIcon.setIcon(FSkinProp.BG_DAY, defaultDir + ForgeConstants.MATCH_BG_DAY_FILE);
-        SkinIcon.setIcon(FSkinProp.BG_NIGHT, defaultDir + ForgeConstants.MATCH_BG_NIGHT_FILE);
+        SkinIcon.setIcon(FSkinProp.BG_DAY, SkinFolders.fileOrDefault(preferredDir, defaultDir, ForgeConstants.MATCH_BG_DAY_FILE));
+        SkinIcon.setIcon(FSkinProp.BG_NIGHT, SkinFolders.fileOrDefault(preferredDir, defaultDir, ForgeConstants.MATCH_BG_NIGHT_FILE));
 
         // Run through enums and load their coords.
         Colors.updateAll();

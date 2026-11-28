@@ -32,6 +32,11 @@ final class SkinFolders {
         return cacheDir + folderName + "/";
     }
 
+    /** Path of a file in the skin folder when the skin has it, otherwise of Default's copy. */
+    static String fileOrDefault(final String skinDir, final String defaultDir, final String fileName) {
+        return (new File(skinDir + fileName).isFile() ? skinDir : defaultDir) + fileName;
+    }
+
     private static void addFolders(final Map<String, String> names, final String dir) {
         final File[] children = new File(dir).listFiles(File::isDirectory);
         if (children == null) {
