@@ -1185,6 +1185,7 @@ public class FSkin {
         // Non-default (preferred) skin name and dir.
         preferredName = skinName.toLowerCase().replace(' ', '_');
         preferredDir = preferredName.equalsIgnoreCase("default") || preferredName.isEmpty() ? ForgeConstants.DEFAULT_SKINS_DIR : SkinFolders.resolve(preferredName, ForgeConstants.BASE_SKINS_DIR, ForgeConstants.CACHE_SKINS_DIR);
+        FSkinStyle.load(preferredDir);
 
         if (onInit) {
             final File f = new File(preferredDir + ForgeConstants.SPLASH_BG_FILE);
@@ -1194,6 +1195,10 @@ public class FSkin {
                 }
                 loadLight("default", true);
                 return;
+            }
+
+            if (FSkinStyle.isModern()) {
+                ModernLookAndFeel.installBase();
             }
 
             final BufferedImage img;
@@ -1683,7 +1688,12 @@ public class FSkin {
          * Sets the look and feel of the GUI based on the selected Forge theme.
          */
         private void setForgeLookAndFeel(final JFrame appFrame) {
-            if (setMetalLookAndFeel(appFrame)) {
+            if (ModernLookAndFeel.isInstalled()) {
+                final SkinColor arrow = getColor(Colors.CLR_NORMAL_TARGETING_ARROW);
+                final Color accent = arrow.color.getAlpha() > 0 ? arrow.alphaColor(255).color : MENU_HIGHLIGHT_COLOR;
+                ModernLookAndFeel.applySkin(FORE_COLOR, BACK_COLOR, MENU_HIGHLIGHT_COLOR, accent, getDefaultFont("Label.font"), onInit);
+                setTextEditLookAndFeel();
+            } else if (setMetalLookAndFeel(appFrame)) {
                 setMenusLookAndFeel();
                 setComboBoxLookAndFeel();
                 setTabbedPaneLookAndFeel();
