@@ -979,6 +979,7 @@ public final class CMatchUI
                 if (lbl != null) {
                     lbl.setActive(true);
                 }
+                motionStage.phaseChanged(p, lbl);
             }
         }
 
@@ -991,6 +992,7 @@ public final class CMatchUI
     public void updateTurn(final PlayerView player) {
         final VField nextField = getFieldViewFor(player);
         SDisplayUtil.showTab(nextField);
+        motionStage.turnPassed(nextField.getAvatarArea());
         cPrompt.updateText();
         repaintCardOverlays();
     }

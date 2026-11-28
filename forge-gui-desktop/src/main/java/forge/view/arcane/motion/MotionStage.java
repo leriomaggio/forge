@@ -71,6 +71,9 @@ public final class MotionStage {
     private final Map<Integer, Ghost> pendingGhosts = new HashMap<>();
     // Damage, counters, power and toughness each panel last showed, so a change can be played
     private final Map<CardPanel, int[]> shownStats = new WeakHashMap<>();
+    // The phase label each player's field last showed as current
+    private final Map<PlayerView, Component> shownPhase = new HashMap<>();
+    private static final long PHASE_SLIDE_MILLIS = 200;
 
     public MotionStage(final CMatchUI matchUI) {
         this.matchUI = matchUI;
@@ -612,6 +615,50 @@ public final class MotionStage {
     /** The whole panel's rectangle in layer coordinates, including the room it keeps for turning. */
     private static Rectangle2D panelRect(final CardPanel panel) {
         return SwingUtilities.convertRectangle(panel.getParent(), panel.getBounds(), MotionLayer.get());
+    }
+
+    /**
+     * M27: a player's field shows a new current step. A highlight slides from
+     * the step it showed before, or rings the step when there was none.
+     */
+    public void phaseChanged(final PlayerView player, final Component label) {
+        final Component before = label == null ? shownPhase.remove(player) : shownPhase.put(player, label);
+        if (label == null || label == before || !isEnabled() || !matchUI.isCurrentScreen() || !label.isShowing()) {
+            return;
+        }
+        final Color color = opaque(FSkin.getColor(FSkin.Colors.CLR_PHASE_ACTIVE_ENABLED).getColor(), accentColor());
+        final Rectangle2D to = componentRect(label);
+        if (before == null || !before.isShowing()) {
+            ring(to, color, PULSE_MILLIS);
+            return;
+        }
+        final Rectangle2D from = componentRect(before);
+        final Pulse slide = new Pulse(from, color);
+        MotionLayer.get().add(slide);
+        new Animation(PHASE_SLIDE_MILLIS, Easing.EASE_OUT) {
+            @Override
+            protected void update(final float p) {
+                slide.rect = new Rectangle2D.Double(lerp(from.getX(), to.getX(), p), lerp(from.getY(), to.getY(), p),
+                        lerp(from.getWidth(), to.getWidth(), p), lerp(from.getHeight(), to.getHeight(), p));
+                // Visible while it travels, gone as the label's own highlight takes over
+                slide.alpha = p < 0.7f ? 0.9 : 0.9 * (1 - p) / 0.3;
+                MotionLayer.get().changed(slide);
+            }
+
+            @Override
+            protected void onEnd() {
+                MotionLayer.get().remove(slide);
+            }
+        }.run();
+    }
+
+    /** M29: the turn passed to a player; their avatar rings. */
+    public void turnPassed(final Component avatar) {
+        if (!isEnabled() || !matchUI.isCurrentScreen() || !avatar.isShowing()) {
+            return;
+        }
+        ring(componentRect(avatar),
+                opaque(FSkin.getColor(FSkin.Colors.CLR_PHASE_ACTIVE_ENABLED).getColor(), accentColor()), PULSE_MILLIS);
     }
 
     /** M15: rings a zone count that just changed. */

@@ -11,7 +11,7 @@ import java.awt.geom.RoundRectangle2D;
 
 /** A ring drawn around a component, such as a zone count that just changed. */
 final class Pulse implements Drawn {
-    private final Rectangle2D rect;
+    Rectangle2D rect;
     private final Color color;
 
     double scale = 1;
