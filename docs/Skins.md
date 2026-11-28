@@ -1,3 +1,5 @@
+Forge Desktop ships with the Default, Grimoire and Vellum skins. Pick one from Layout > Theme.
+
 Download more skins here:
 https://github.com/Card-Forge/forge-extras/releases/tag/themes
 

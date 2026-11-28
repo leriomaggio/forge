@@ -35,6 +35,8 @@ import forge.toolbox.FDigitalClock;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinColor;
 import forge.toolbox.FSkin.SkinnedLabel;
+import forge.toolbox.FSkinStyle;
+import forge.toolbox.ModernPaint;
 import forge.util.Localizer;
 import forge.util.ReflectionUtil;
 
@@ -474,6 +476,14 @@ public class FNavigationBar extends FTitleBarBase {
             final int height = visibleHeight - 1;
             final int radius = 6;
             backColor = this.selected ? bottomEdgeColor : (this.hovered ? buttonHoverColor : buttonHoverColor.alphaColor(unhoveredAlpha));
+            if (FSkinStyle.isModern()) {
+                ModernPaint.fill(g2d, backColor.getColor(), 0, 0, width, height);
+                if (this.selected) {
+                    ModernPaint.accentBar(g2d, 6, height - 2, width - 12, 2);
+                }
+                super.paintComponent(g);
+                return;
+            }
             FSkin.setGraphicsGradientPaint(g2d, 0, 0, backColor.stepColor(30), 0, height, backColor);
             g.fillRoundRect(0, 0, width, height, radius, radius);
             FSkin.setGraphicsColor(g, buttonBorderColor);

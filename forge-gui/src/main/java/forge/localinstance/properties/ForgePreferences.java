@@ -125,6 +125,7 @@ public class ForgePreferences extends AbstractPreferences<ForgePreferences.FPref
         UI_TIMED_TARGETING_OVERLAY_UPDATES ("true"),
         UI_CLONE_MODE_SOURCE ("false"),
         UI_MATCH_IMAGE_VISIBLE ("true"),
+        UI_MATCH_BACKGROUND ("random"),
         UI_LOCK_TITLE_BAR ("false"),
         UI_HIDE_GAME_TABS ("false"),
         UI_MULTIPLAYER_FIELD_LAYOUT ("OFF"),

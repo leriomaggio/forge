@@ -1027,6 +1027,7 @@ public class FSkin {
 
     public static class SkinFont {
         private static Font baseFont;
+        private static Font boldFont;
         private static Map<String, SkinFont> fonts = new HashMap<>();
 
         private static SkinFont get(final int style0, final int size0) {
@@ -1039,8 +1040,9 @@ public class FSkin {
             return skinFont;
         }
 
-        private static void setBaseFont(final Font baseFont0) {
+        private static void setBaseFont(final Font baseFont0, final Font boldFont0) {
             baseFont = baseFont0;
+            boldFont = boldFont0;
 
             //update all cached skin fonts
             for (final SkinFont skinFont : fonts.values()) {
@@ -1075,7 +1077,10 @@ public class FSkin {
 
         private void updateFont() {
             try {
-                this.font = baseFont.deriveFont(this.style, this.size);
+                // A skin's own bold face replaces synthetic bold; it keeps any italic.
+                this.font = boldFont != null && (this.style & Font.BOLD) != 0
+                        ? boldFont.deriveFont(this.style & ~Font.BOLD, this.size)
+                        : baseFont.deriveFont(this.style, this.size);
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -1184,7 +1189,8 @@ public class FSkin {
 
         // Non-default (preferred) skin name and dir.
         preferredName = skinName.toLowerCase().replace(' ', '_');
-        preferredDir = preferredName.equalsIgnoreCase("default") || preferredName.isEmpty() ? ForgeConstants.DEFAULT_SKINS_DIR : ForgeConstants.CACHE_SKINS_DIR + preferredName + "/";
+        preferredDir = preferredName.equalsIgnoreCase("default") || preferredName.isEmpty() ? ForgeConstants.DEFAULT_SKINS_DIR : SkinFolders.resolve(preferredName, ForgeConstants.BASE_SKINS_DIR, ForgeConstants.CACHE_SKINS_DIR);
+        FSkinStyle.load(preferredDir);
 
         if (onInit) {
             final File f = new File(preferredDir + ForgeConstants.SPLASH_BG_FILE);
@@ -1194,6 +1200,10 @@ public class FSkin {
                 }
                 loadLight("default", true);
                 return;
+            }
+
+            if (FSkinStyle.isModern()) {
+                ModernLookAndFeel.installBase();
             }
 
             final BufferedImage img;
@@ -1216,6 +1226,13 @@ public class FSkin {
             }
             loaded = true;
         }
+    }
+
+    /** Points the match, day and night backgrounds at the given image files. */
+    static void setMatchBackgrounds(final String match, final String day, final String night) {
+        SkinIcon.setIcon(FSkinProp.BG_MATCH, match);
+        SkinIcon.setIcon(FSkinProp.BG_DAY, day);
+        SkinIcon.setIcon(FSkinProp.BG_NIGHT, night);
     }
 
     /**
@@ -1273,7 +1290,7 @@ public class FSkin {
         final File f19 = new File(defaultDir + ForgeConstants.SPRITE_COLORLESS_HYBRID_FILE);
         final File f20 = new File(defaultDir + ForgeConstants.SPRITE_DRAFTRANKS_FILE);
         final File f21 = new File(defaultDir + ForgeConstants.SPRITE_ATTRACTION_LIGHTS_FILE);
-        final File f22 = new File(defaultDir + ForgeConstants.SPRITE_ZONE_FILE);
+        final File f22 = new File(SkinFolders.fileOrDefault(preferredDir, defaultDir, ForgeConstants.SPRITE_ZONE_FILE));
 
         try {
             int p = 0;
@@ -1334,15 +1351,16 @@ public class FSkin {
         if (onInit) { //set default font size only once onInit
             defaultFontSize = FModel.getPreferences().getPrefInt(FPref.UI_DEFAULT_FONT_SIZE);
         }
-        SkinFont.setBaseFont(GuiUtils.newFont(preferredDir + ForgeConstants.FONT_FILE));
+        SkinFont.setBaseFont(GuiUtils.newFont(preferredDir + ForgeConstants.FONT_FILE), FSkinStyle.loadBoldFont(preferredDir));
 
         // Put various images into map (except sprite and splash).
         // Exceptions handled inside method.
         SkinIcon.setIcon(FSkinProp.BG_TEXTURE, preferredDir + ForgeConstants.TEXTURE_BG_FILE);
         SkinIcon.setIcon(FSkinProp.BG_MATCH, preferredDir + ForgeConstants.MATCH_BG_FILE);
         //daynight bg
-        SkinIcon.setIcon(FSkinProp.BG_DAY, defaultDir + ForgeConstants.MATCH_BG_DAY_FILE);
-        SkinIcon.setIcon(FSkinProp.BG_NIGHT, defaultDir + ForgeConstants.MATCH_BG_NIGHT_FILE);
+        SkinIcon.setIcon(FSkinProp.BG_DAY, SkinFolders.fileOrDefault(preferredDir, defaultDir, ForgeConstants.MATCH_BG_DAY_FILE));
+        SkinIcon.setIcon(FSkinProp.BG_NIGHT, SkinFolders.fileOrDefault(preferredDir, defaultDir, ForgeConstants.MATCH_BG_NIGHT_FILE));
+        MatchBackgrounds.load(preferredDir, defaultDir);
 
         // Run through enums and load their coords.
         Colors.updateAll();
@@ -1485,25 +1503,7 @@ public class FSkin {
      * @return the skins
      */
     public static List<String> getSkinDirectoryNames() {
-        final List<String> mySkins = new ArrayList<>();
-
-        final File dir = new File(ForgeConstants.CACHE_SKINS_DIR);
-        final String[] children = dir.list();
-        if (children == null) {
-            System.err.println("FSkin > can't find skins directory!");
-        } else {
-            for (String aChildren : children) {
-                if (aChildren.equalsIgnoreCase(".svn")) {
-                    continue;
-                }
-                if (aChildren.equalsIgnoreCase(".DS_Store")) {
-                    continue;
-                }
-                mySkins.add(aChildren);
-            }
-        }
-
-        return mySkins;
+        return SkinFolders.list(ForgeConstants.BASE_SKINS_DIR, ForgeConstants.CACHE_SKINS_DIR);
     }
 
     public static List<String> getAllSkins() {
@@ -1693,7 +1693,12 @@ public class FSkin {
          * Sets the look and feel of the GUI based on the selected Forge theme.
          */
         private void setForgeLookAndFeel(final JFrame appFrame) {
-            if (setMetalLookAndFeel(appFrame)) {
+            if (ModernLookAndFeel.isInstalled()) {
+                final SkinColor arrow = getColor(Colors.CLR_NORMAL_TARGETING_ARROW);
+                final Color accent = arrow.color.getAlpha() > 0 ? arrow.alphaColor(255).color : MENU_HIGHLIGHT_COLOR;
+                ModernLookAndFeel.applySkin(FORE_COLOR, BACK_COLOR, MENU_HIGHLIGHT_COLOR, accent, getDefaultFont("Label.font"), onInit);
+                setTextEditLookAndFeel();
+            } else if (setMetalLookAndFeel(appFrame)) {
                 setMenusLookAndFeel();
                 setComboBoxLookAndFeel();
                 setTabbedPaneLookAndFeel();

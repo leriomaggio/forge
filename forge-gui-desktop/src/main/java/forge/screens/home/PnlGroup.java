@@ -8,6 +8,7 @@ import javax.swing.JLabel;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinColor;
 import forge.toolbox.FSkin.SkinnedPanel;
+import forge.toolbox.FSkinStyle;
 import net.miginfocom.swing.MigLayout;
 
 /** 
@@ -43,6 +44,13 @@ public class PnlGroup extends SkinnedPanel {
         final int h = getHeight();
 
         FSkin.setGraphicsColor(g2d, d20);
+
+        // Modern skins mark the selected label with a pill, so the group fills behind it.
+        if (FSkinStyle.isModern()) {
+            g2d.fillRect(0, 0, w, h);
+            g2d.dispose();
+            return;
+        }
 
         // Selected in this group, don't draw background under selected label.
         if (lbl != null && lbl.getParent() == this) {

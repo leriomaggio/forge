@@ -8,6 +8,8 @@ import javax.swing.border.EmptyBorder;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinColor;
 import forge.toolbox.FSkin.SkinnedLabel;
+import forge.toolbox.FSkinStyle;
+import forge.toolbox.ModernPaint;
 
 /** 
  * Standardized header label for top of menu display panel.
@@ -36,14 +38,21 @@ public class LblHeader extends SkinnedLabel {
         int w = getWidth();
         int h = getHeight();
 
-        FSkin.setGraphicsColor(g2d, d80);
-        g2d.fillRect(0, 5, w, h - 5);
+        if (FSkinStyle.isModern()) {
+            ModernPaint.shadow(g2d, 5, 0, w - 7, h - 6);
+            ModernPaint.fill(g2d, clr.getColor(), 5, 0, w - 7, h - 6);
+            ModernPaint.accentBar(g2d, 13, 8, 4, h - 22);
+        }
+        else {
+            FSkin.setGraphicsColor(g2d, d80);
+            g2d.fillRect(0, 5, w, h - 5);
 
-        FSkin.setGraphicsColor(g2d, a100);
-        g2d.fillRect(5, 0, w - 5, h - 5);
+            FSkin.setGraphicsColor(g2d, a100);
+            g2d.fillRect(5, 0, w - 5, h - 5);
 
-        FSkin.setGraphicsColor(g2d, d40);
-        g2d.drawRect(5, 0, w - 6, h - 6);
+            FSkin.setGraphicsColor(g2d, d40);
+            g2d.drawRect(5, 0, w - 6, h - 6);
+        }
 
         super.paintComponent(g);
         g2d.dispose();
