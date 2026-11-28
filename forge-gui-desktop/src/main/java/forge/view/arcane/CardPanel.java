@@ -72,9 +72,13 @@ import forge.screens.match.CMatchUI;
 import forge.toolbox.CardFaceSymbols;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinnedPanel;
+import forge.toolbox.FSkinStyle;
 import forge.toolbox.IDisposable;
+import forge.toolbox.ModernPaint;
 import forge.util.CardTranslation;
+import forge.view.arcane.motion.MotionStage;
 import forge.view.arcane.util.Animation;
+import forge.view.arcane.util.Easing;
 import forge.view.arcane.util.OutlinedLabel;
 
 /**
@@ -95,6 +99,8 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
     public static final float TARGET_ORIGIN_FACTOR_Y = 0.5f;
     private static CardPanel dragAnimationPanel;
     public static final float ROUNDED_CORNER_SIZE = 0.1f;
+    private static final long HOVER_MILLIS = 140;
+    private static final long STATE_FADE_MILLIS = 220;
     public static final float SELECTED_BORDER_SIZE = 0.01f;
     public static final float BLACK_BORDER_SIZE = 0.03f;
     private static final float ROT_CENTER_TO_TOP_CORNER = 1.0295630140987000315797369464196f;
@@ -131,6 +137,14 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
     private boolean isAnimationPanel;
     private int cardXOffset, cardYOffset, cardWidth, cardHeight;
     private boolean isSelected;
+    // How strongly the hover frame is drawn, eased when the mouse enters or leaves
+    private float hoverAmount;
+    private Animation hoverAnimation;
+    // The inner highlight the card should show, the one it is drawing and how strongly
+    private Color innerTarget;
+    private Color innerShown;
+    private float innerAmount;
+    private Animation innerAnimation;
     private boolean hasFlash;
     private String zoneBannerText;
     private Color zoneBannerColor;
@@ -340,8 +354,92 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
         return isSelected;
     }
     public final void setSelected(final boolean isSelected0) {
-        isSelected = isSelected0;
+        if (isSelected != isSelected0) {
+            isSelected = isSelected0;
+            fadeHover(isSelected0 ? 1f : 0f);
+        }
         repaint();
+    }
+
+    // M31: the hover frame fades in and out instead of switching
+    private void fadeHover(final float target) {
+        if (hoverAnimation != null) {
+            hoverAnimation.stop();
+            hoverAnimation = null;
+        }
+        if (!MotionStage.isEnabled()) {
+            hoverAmount = target;
+            return;
+        }
+        final float from = hoverAmount;
+        hoverAnimation = new Animation(HOVER_MILLIS, Easing.EASE_OUT) {
+            @Override
+            protected void update(final float p) {
+                hoverAmount = from + (target - from) * p;
+                repaint();
+            }
+        };
+        hoverAnimation.run();
+    }
+
+    // M32: the selectable or actionable highlight fades when the card's state changes
+    private void fadeInnerHighlight() {
+        final Color target = innerBorderTarget();
+        if (Objects.equals(target, innerTarget)) {
+            return;
+        }
+        innerTarget = target;
+        if (innerAnimation != null) {
+            innerAnimation.stop();
+            innerAnimation = null;
+        }
+        if (target != null) {
+            innerShown = target;
+        }
+        if (!MotionStage.isEnabled() || !isShowing()) {
+            innerAmount = target == null ? 0f : 1f;
+            return;
+        }
+        final float from = innerAmount;
+        final float to = target == null ? 0f : 1f;
+        innerAnimation = new Animation(STATE_FADE_MILLIS, Easing.STANDARD) {
+            @Override
+            protected void update(final float p) {
+                innerAmount = from + (to - from) * p;
+                repaint();
+            }
+        };
+        innerAnimation.run();
+    }
+
+    // White for fully selectable cards, the configured colour for actionable ones
+    private Color innerBorderTarget() {
+        if (card == null || matchUI == null) {
+            return null;
+        }
+        if (matchUI.isSelectable(card)) {
+            return Color.WHITE;
+        }
+        if (isPreferenceEnabled(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS) && matchUI.isActionable(card)) {
+            return parseActionableHighlightColor();
+        }
+        return null;
+    }
+
+    // Modern skins take frame colours from the skin; classic skins keep their fixed colours
+    private static Color frameColor(final Color classic, final FSkin.Colors skinSlot) {
+        if (!FSkinStyle.isModern()) {
+            return classic;
+        }
+        if (skinSlot == null) {
+            return ModernPaint.accent();
+        }
+        final Color c = FSkin.getColor(skinSlot).getColor();
+        return c.getAlpha() == 0 ? classic : new Color(c.getRed(), c.getGreen(), c.getBlue());
+    }
+
+    private static Color withAlpha(final Color c, final float amount) {
+        return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.round(c.getAlpha() * Math.max(0f, Math.min(1f, amount))));
     }
 
     @Override
@@ -385,24 +483,29 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
 
         // Magenta outline for when card is chosen
         if (matchUI.isHighlighted(getCard())) {
-            g2d.setColor(Color.magenta);
+            g2d.setColor(frameColor(Color.magenta, FSkin.Colors.CLR_PWATTK_TARGETING_ARROW));
             final int n2 = Math.max(1, Math.round(2 * cardWidth * CardPanel.SELECTED_BORDER_SIZE));
             g2d.fillRoundRect(cardXOffset - n2, (cardYOffset - n2) + offset, cardWidth + (n2 * 2), cardHeight + (n2 * 2), cornerSize + n2, cornerSize + n2);
         }
 
-        // Green outline for hover
-        if (isSelected) {
-            g2d.setColor(Color.green);
+        // Green outline for hover, drawn over any other frame while it fades
+        if (isSelected && hoverAmount >= 1f) {
+            g2d.setColor(frameColor(Color.green, null));
             final int n = Math.max(1, Math.round(cardWidth * CardPanel.SELECTED_BORDER_SIZE));
             g2d.fillRoundRect(cardXOffset - n, (cardYOffset - n) + offset, cardWidth + (n * 2), cardHeight + (n * 2), cornerSize + n , cornerSize + n);
         } else if (hasFlash && (getCard() != null && matchUI.mayView(getCard()))) {
-            g2d.setColor(Color.cyan);
+            g2d.setColor(frameColor(Color.cyan, FSkin.Colors.CLR_NORMAL_TARGETING_ARROW));
             final int n = Math.max(1, Math.round(cardWidth * CardPanel.SELECTED_BORDER_SIZE));
             g2d.fillRoundRect(cardXOffset - n, (cardYOffset - n) + offset, cardWidth + (n * 2), cardHeight + (n * 2), cornerSize + n , cornerSize + n);
         } else if (zoneBannerColor != null) {
             g2d.setColor(zoneBannerColor);
             final int n = Math.max(1, Math.round(cardWidth * CardPanel.SELECTED_BORDER_SIZE));
             g2d.fillRoundRect(cardXOffset - n, (cardYOffset - n) + offset, cardWidth + (n * 2), cardHeight + (n * 2), cornerSize + n, cornerSize + n);
+        }
+        if (hoverAmount > 0f && hoverAmount < 1f) {
+            g2d.setColor(withAlpha(frameColor(Color.green, null), hoverAmount));
+            final int n = Math.max(1, Math.round(cardWidth * CardPanel.SELECTED_BORDER_SIZE));
+            g2d.fillRoundRect(cardXOffset - n, (cardYOffset - n) + offset, cardWidth + (n * 2), cardHeight + (n * 2), cornerSize + n , cornerSize + n);
         }
 
         // Black fill - (will become an outline for white bordered cards)
@@ -444,12 +547,18 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
         // actionable ones. With black borders enabled this sits in the
         // border gap as a 1px inset; with borders disabled the card image fills the whole
         // panel and would cover an inset, so draw it as an outset (like the frames above).
-        Color innerBorder = null;
-        if (matchUI.isSelectable(getCard())) {
-            innerBorder = Color.WHITE;
-        } else if (isPreferenceEnabled(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS) && matchUI.isActionable(getCard())) {
-            innerBorder = parseActionableHighlightColor();
+        // A state change that no card update reported is shown at once
+        final Color desired = innerBorderTarget();
+        if (!Objects.equals(desired, innerTarget)) {
+            if (innerAnimation != null) {
+                innerAnimation.stop();
+                innerAnimation = null;
+            }
+            innerTarget = desired;
+            innerShown = desired;
+            innerAmount = desired == null ? 0f : 1f;
         }
+        final Color innerBorder = innerShown == null || innerAmount <= 0f ? null : withAlpha(innerShown, innerAmount);
         if (innerBorder != null) {
             g2d.setColor(innerBorder);
             if (noBorderPref && !isSelected) {
@@ -1136,12 +1245,19 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
         updateText();
         updatePTOverlay();
         updateImage();
+        fadeInnerHighlight();
         repaint();
     }
 
     @Override
     public void dispose() {
         stopTapAnimation();
+        if (hoverAnimation != null) {
+            hoverAnimation.stop();
+        }
+        if (innerAnimation != null) {
+            innerAnimation.stop();
+        }
         attachedToPanel = null;
         attachedPanels = null;
         stack = null;
