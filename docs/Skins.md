@@ -1,3 +1,5 @@
+Forge Desktop ships with the Default and Grimoire skins. Pick one from Layout > Theme.
+
 Download more skins here:
 https://github.com/Card-Forge/forge-extras/releases/tag/themes
 
