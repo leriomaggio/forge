@@ -1,13 +1,16 @@
 package forge.gui.framework;
 
 import java.awt.Container;
+import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.awt.event.MouseMotionAdapter;
 import java.awt.event.MouseMotionListener;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 import javax.swing.JPanel;
 
@@ -17,6 +20,9 @@ import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinCursor;
 import forge.toolbox.FSkin.SkinnedLayeredPane;
 import forge.view.FView;
+import forge.view.arcane.motion.MotionStage;
+import forge.view.arcane.util.Animation;
+import forge.view.arcane.util.Easing;
 
 /**
  * Package-private utilities for rearranging drag behavior using
@@ -42,6 +48,8 @@ public final class SRearrangingUtil {
     private static int tempY;
     private static int tempW;
     private static int tempH;
+    private static final long EASE_MILLIS = 200;
+    private static final List<Animation> easing = new ArrayList<>();
 
     private static JPanel pnlPreview                       = FView.SINGLETON_INSTANCE.getPnlPreview();
     private static SkinnedLayeredPane pnlDocument          = FView.SINGLETON_INSTANCE.getLpnDocument();
@@ -84,6 +92,9 @@ public final class SRearrangingUtil {
      * - Resets preview panel
      */
     private static void startRearrange(final MouseEvent e) {
+        for (final Animation animation : new ArrayList<>(easing)) {
+            animation.finish();
+        }
         cellSrc = (DragCell) ((Container) e.getSource()).getParent().getParent();
         docsToMove.clear();
         dropzone = Dropzone.NONE;
@@ -232,11 +243,17 @@ public final class SRearrangingUtil {
             return;
         }
 
+        final Map<DragCell, Rectangle> before = new IdentityHashMap<>();
+        for (final DragCell cell : FView.SINGLETON_INSTANCE.getDragCells()) {
+            before.put(cell, cell.getBounds());
+        }
+
         // Prep vals for possible resize
         tempX = cellTarget.getX();
         tempY = cellTarget.getY();
         tempW = cellTarget.getW();
         tempH = cellTarget.getH();
+        final Rectangle newCellFrom = splitFrom(new Rectangle(tempX, tempY, tempW, tempH));
         cellNew = new DragCell();
 
         // Insert a new cell if necessary, change bounds on target as appropriate.
@@ -308,6 +325,58 @@ public final class SRearrangingUtil {
         updateBorders();
 
         SLayoutIO.saveLayout(null);
+        easeCells(before, newCellFrom);
+    }
+
+    // A new cell grows out of the edge of the cell it was split from
+    private static Rectangle splitFrom(final Rectangle target) {
+        switch (dropzone) {
+            case LEFT: return new Rectangle(target.x, target.y, 1, target.height);
+            case RIGHT: return new Rectangle(target.x + target.width - 1, target.y, 1, target.height);
+            case TOP: return new Rectangle(target.x, target.y, target.width, 1);
+            case BOTTOM: return new Rectangle(target.x, target.y + target.height - 1, target.width, 1);
+            default: return null;
+        }
+    }
+
+    /**
+     * M34: each cell eases from where it was to where the drop put them. The
+     * layout is already final; only the drawn bounds move. Cards inside are
+     * laid out as in any resize, with their images rescaled once it settles.
+     */
+    private static void easeCells(final Map<DragCell, Rectangle> before, final Rectangle newCellFrom) {
+        if (!MotionStage.isEnabled()) {
+            return;
+        }
+        for (final DragCell cell : FView.SINGLETON_INSTANCE.getDragCells()) {
+            final Rectangle from = before.containsKey(cell) ? before.get(cell) : newCellFrom;
+            final Rectangle to = cell.getBounds();
+            if (from == null || from.equals(to)) {
+                continue;
+            }
+            cell.setBounds(from);
+            final Animation animation = new Animation(EASE_MILLIS, Easing.EASE_OUT) {
+                @Override
+                protected void update(final float p) {
+                    cell.setBounds(
+                            Math.round(from.x + (to.x - from.x) * p),
+                            Math.round(from.y + (to.y - from.y) * p),
+                            Math.round(from.width + (to.width - from.width) * p),
+                            Math.round(from.height + (to.height - from.height) * p));
+                    cell.validate();
+                    SResizingUtil.markResizing();
+                }
+
+                @Override
+                protected void onEnd() {
+                    easing.remove(this);
+                    cell.setBounds(to);
+                    cell.validate();
+                }
+            };
+            easing.add(animation);
+            animation.run();
+        }
     }
 
     /** The gap created by displaced panels must be filled.

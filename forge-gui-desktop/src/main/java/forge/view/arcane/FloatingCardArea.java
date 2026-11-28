@@ -18,6 +18,8 @@
 package forge.view.arcane;
 
 import java.awt.Component;
+import java.awt.GraphicsDevice.WindowTranslucency;
+import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -31,6 +33,7 @@ import javax.swing.Timer;
 
 import forge.Singletons;
 import forge.game.card.CardView;
+import forge.gui.FThreads;
 import forge.gui.framework.SDisplayUtil;
 import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
@@ -41,6 +44,9 @@ import forge.toolbox.FScrollPane;
 import forge.toolbox.MouseTriggerEvent;
 import forge.view.FDialog;
 import forge.view.FFrame;
+import forge.view.arcane.motion.MotionStage;
+import forge.view.arcane.util.Animation;
+import forge.view.arcane.util.Easing;
 
 //import forge.util.collect.FCollectionView;
 
@@ -63,17 +69,69 @@ public abstract class FloatingCardArea extends CardArea {
         super(matchUI, scrollPane);
     }
 
+    private static final long FADE_MILLIS = 160;
+    private Animation windowFade;
+
     protected void showWindow() {
         onShow();
         getWindow().setFocusableWindowState(false); // should probably do this earlier
+        finishFade();
+        final boolean fade = !getWindow().isVisible() && canFade();
+        if (fade) {
+            getWindow().setOpacity(0f);
+        }
         getWindow().setVisible(true);
+        if (fade) {
+            // M35: the window fades in where it was last placed
+            fadeWindow(0f, 1f, Easing.EASE_OUT, null);
+        }
     }
 
     protected void hideWindow() {
         onShow();
         getWindow().setFocusableWindowState(false); // should probably do this earlier
-        getWindow().setVisible(false);
-        getWindow().dispose(); //pfps so that old content does not show up
+        finishFade();
+        final Runnable hide = () -> {
+            getWindow().setVisible(false);
+            getWindow().setOpacity(1f);
+            getWindow().dispose(); //pfps so that old content does not show up
+        };
+        if (getWindow().isVisible() && canFade()) {
+            fadeWindow(1f, 0f, Easing.STANDARD, hide); // M35: and fades out as it closes
+        } else {
+            hide.run();
+        }
+    }
+
+    // Only the opacity changes: resizing the window would lay its cards out again on every frame
+    private void fadeWindow(final float from, final float to, final Easing curve, final Runnable after) {
+        windowFade = new Animation(FADE_MILLIS, curve) {
+            @Override
+            protected void update(final float p) {
+                getWindow().setOpacity(Math.max(0f, Math.min(1f, from + (to - from) * p)));
+            }
+
+            @Override
+            protected void onEnd() {
+                windowFade = null;
+                if (after != null) {
+                    after.run();
+                }
+            }
+        };
+        windowFade.run();
+    }
+
+    private void finishFade() {
+        if (windowFade != null) {
+            windowFade.finish();
+        }
+    }
+
+    private static boolean canFade() {
+        return MotionStage.isEnabled() && FThreads.isGuiThread()
+                && GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice()
+                        .isWindowTranslucencySupported(WindowTranslucency.TRANSLUCENT);
     }
 
     protected void showOrHideWindow() {

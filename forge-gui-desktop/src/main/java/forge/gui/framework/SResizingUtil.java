@@ -421,7 +421,7 @@ public final class SResizingUtil {
         AFTER_RESIZE.add(task);
     }
 
-    private static void markResizing() {
+    static void markResizing() {
         resizing = true;
         RESIZE_SETTLED.restart();
     }
