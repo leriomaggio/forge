@@ -423,6 +423,9 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
 
     @Override
     public final void doLayout() {
+        // Where cards are before this layout, so a rearrangement can glide; a resize never does
+        final Map<CardPanel, Rectangle> shownBounds = getMatchUI().getMotionStage().beforeReflow(this);
+        final int widthBefore = this.playAreaWidth, heightBefore = this.playAreaHeight;
         this.makeTokenRow = FModel.getPreferences().getPrefBoolean(FPref.UI_TOKENS_IN_SEPARATE_ROW);
         updateGroupScope();
         combatAssignments = buildCombatAssignments();
@@ -517,6 +520,9 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
         repaint();
 
         super.doLayout();
+        if (this.playAreaWidth == widthBefore && this.playAreaHeight == heightBefore) {
+            getMatchUI().getMotionStage().reflow(this, shownBounds);
+        }
     }
 
     // Position all card panels

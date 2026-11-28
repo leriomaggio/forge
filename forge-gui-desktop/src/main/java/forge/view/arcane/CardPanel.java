@@ -1216,6 +1216,11 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
         presentedTappedAngle = presentedTappedAngle0;
     }
 
+    /** @return true while the painted tap angle is still easing toward the tapped angle */
+    public final boolean isTurning() {
+        return presentedTappedAngle != tappedAngle;
+    }
+
     private void stopTapAnimation() {
         if (tapAnimation != null) {
             tapAnimation.stop();

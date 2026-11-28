@@ -2,13 +2,16 @@ package forge.view.arcane.motion;
 
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Rectangle;
+import java.awt.Container;
 import java.awt.EventQueue;
+import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -48,6 +51,9 @@ public final class MotionStage {
     private static final long DRAW_STAGGER_MILLIS = 40;
     private static final double DRAW_START_SCALE = 0.15;
     private static final long PULSE_MILLIS = 600;
+    private static final long REFLOW_MILLIS = 220;
+    // Above this many moving cards the layout just jumps, as painting the snapshots would cost too much
+    private static final int MAX_REFLOW = 40;
     private static final long NUMBER_MILLIS = 1100;
     private static final long IMPACT_MILLIS = 320;
     private static final long CHIP_MILLIS = 800;
@@ -507,6 +513,105 @@ public final class MotionStage {
     private static Rectangle2D componentRect(final Component component) {
         final Point at = SwingUtilities.convertPoint(component.getParent(), component.getLocation(), MotionLayer.get());
         return new Rectangle2D.Double(at.x, at.y, component.getWidth(), component.getHeight());
+    }
+
+    /**
+     * Records where a container's cards are shown before it lays them out.
+     *
+     * @return the bounds to pass to {@link #reflow}, or null when there is nothing to animate
+     */
+    public Map<CardPanel, Rectangle> beforeReflow(final Container container) {
+        if (!isEnabled() || !matchUI.isCurrentScreen() || !container.isShowing()) {
+            return null;
+        }
+        final Map<CardPanel, Rectangle> bounds = new IdentityHashMap<>();
+        for (final Component child : container.getComponents()) {
+            if (child instanceof CardPanel) {
+                final CardPanel panel = (CardPanel) child;
+                if (panel.isDisplayEnabled() && !panel.isPresentationHidden() && !panel.isTurning()
+                        && panel.getWidth() > 0) {
+                    bounds.put(panel, panel.getBounds());
+                }
+            }
+        }
+        return bounds;
+    }
+
+    /**
+     * M16: cards a layout moved glide from where they were shown. Each moving
+     * card is painted once into a snapshot, overlays and turn included, and the
+     * real panel is hidden until its snapshot arrives. The panel is clickable in
+     * its new place throughout. Call after the layout, unless it was a resize.
+     */
+    public void reflow(final Container container, final Map<CardPanel, Rectangle> shownBounds) {
+        if (shownBounds == null || shownBounds.isEmpty()) {
+            return;
+        }
+        final List<CardPanel> moved = new ArrayList<>();
+        for (final Map.Entry<CardPanel, Rectangle> entry : shownBounds.entrySet()) {
+            final CardPanel panel = entry.getKey();
+            if (panel.getParent() == container && panel.isDisplayEnabled() && !panel.isPresentationHidden()
+                    && !panel.getBounds().equals(entry.getValue())) {
+                moved.add(panel);
+            }
+        }
+        if (moved.isEmpty() || moved.size() > MAX_REFLOW) {
+            return;
+        }
+        for (final CardPanel panel : moved) {
+            glideToSlot(panel, SwingUtilities.convertRectangle(container, shownBounds.get(panel), MotionLayer.get()));
+        }
+    }
+
+    private void glideToSlot(final CardPanel panel, final Rectangle2D from) {
+        final BufferedImage snapshot = snapshot(panel);
+        if (snapshot == null) {
+            return;
+        }
+        final Sprite sprite = new Sprite(snapshot);
+        sprite.x = from.getX();
+        sprite.y = from.getY();
+        sprite.width = from.getWidth();
+        sprite.height = from.getHeight();
+        panel.setPresentationHidden(true);
+        MotionLayer.get().add(sprite);
+        final Rectangle2D firstTarget = panelRect(panel);
+        new Animation(REFLOW_MILLIS, Easing.EASE_OUT) {
+            @Override
+            protected void update(final float p) {
+                final Rectangle2D to = panel.isShowing() ? panelRect(panel) : firstTarget;
+                sprite.x = lerp(from.getX(), to.getX(), p);
+                sprite.y = lerp(from.getY(), to.getY(), p);
+                sprite.width = lerp(from.getWidth(), to.getWidth(), p);
+                sprite.height = lerp(from.getHeight(), to.getHeight(), p);
+                MotionLayer.get().changed(sprite);
+            }
+
+            @Override
+            protected void onEnd() {
+                land(sprite, panel);
+            }
+        }.run();
+    }
+
+    // The panel as it paints now, at its current size
+    private static BufferedImage snapshot(final CardPanel panel) {
+        if (panel.getWidth() <= 0 || panel.getHeight() <= 0) {
+            return null;
+        }
+        final BufferedImage image = new BufferedImage(panel.getWidth(), panel.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        final Graphics2D g = image.createGraphics();
+        try {
+            panel.paint(g);
+        } finally {
+            g.dispose();
+        }
+        return image;
+    }
+
+    /** The whole panel's rectangle in layer coordinates, including the room it keeps for turning. */
+    private static Rectangle2D panelRect(final CardPanel panel) {
+        return SwingUtilities.convertRectangle(panel.getParent(), panel.getBounds(), MotionLayer.get());
     }
 
     /** M15: rings a zone count that just changed. */
