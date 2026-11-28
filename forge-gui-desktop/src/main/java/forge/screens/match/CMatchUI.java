@@ -563,14 +563,18 @@ public final class CMatchUI
     @Override
     public void updateDayTime(String daytime) {
         super.updateDayTime(daytime);
-        if ("Day".equals(daytime)) {
-            FView.SINGLETON_INSTANCE.getPnlInsets().setForegroundImage(FSkin.getIcon(FSkinProp.BG_DAY), true);
-            getScreen().setDaytime("Day");
-        } else {
-            FView.SINGLETON_INSTANCE.getPnlInsets().setForegroundImage(FSkin.getIcon(FSkinProp.BG_NIGHT), true);
-            getScreen().setDaytime("Night");
-        }
-        FView.SINGLETON_INSTANCE.getPnlInsets().repaint();
+        // Called from the game thread; null means the game ended and day/night no longer applies
+        FThreads.invokeInEdtNowOrLater(() -> {
+            getScreen().setDaytime(daytime);
+            // FControl applies the background when this screen becomes current
+            if (!isCurrentScreen() || !FModel.getPreferences().getPrefBoolean(FPref.UI_MATCH_IMAGE_VISIBLE)) {
+                return;
+            }
+            final FSkinProp background = daytime == null ? FSkinProp.BG_MATCH
+                    : "Day".equals(daytime) ? FSkinProp.BG_DAY : FSkinProp.BG_NIGHT;
+            FView.SINGLETON_INSTANCE.getPnlInsets().setForegroundImage(FSkin.getIcon(background), true);
+            FView.SINGLETON_INSTANCE.getPnlInsets().repaint();
+        });
     }
 
     @Override
