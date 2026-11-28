@@ -40,6 +40,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
@@ -133,6 +134,9 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
     private String zoneBannerText;
     private Color zoneBannerColor;
     private CachedCardImage cachedImage;
+    // What the cached image was made for, so an update that changes neither can keep it
+    private String cachedImageKey;
+    private int cachedImageWidth, cachedImageHeight;
     private int groupCount;
     private int hotkeyDigit; // 1..9 paints a numbered badge for Ctrl+digit selection; 0 hides
     private Font badgeFont;
@@ -251,6 +255,16 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
         final float screenScale = GuiBase.getInterface().getScreenScale();
         int imageWidth = Math.round(imagePanel.getWidth() * screenScale);
         int imageHeight = Math.round(imagePanel.getHeight() * screenScale);
+        // Every game update refreshes many cards. When the image and its size are unchanged,
+        // the image already shown (or a fetch already pending) is still right.
+        final String imageKey = card.getCurrentState().getImageKey(matchUI.getLocalPlayers());
+        if (cachedImage != null && imageWidth == cachedImageWidth && imageHeight == cachedImageHeight
+                && Objects.equals(imageKey, cachedImageKey)) {
+            return;
+        }
+        cachedImageKey = imageKey;
+        cachedImageWidth = imageWidth;
+        cachedImageHeight = imageHeight;
         cachedImage = new CachedCardImage(card, matchUI.getLocalPlayers(), imageWidth, imageHeight) {
             @Override
             public void onImageFetched() {
