@@ -1218,6 +1218,13 @@ public class FSkin {
         }
     }
 
+    /** Points the match, day and night backgrounds at the given image files. */
+    static void setMatchBackgrounds(final String match, final String day, final String night) {
+        SkinIcon.setIcon(FSkinProp.BG_MATCH, match);
+        SkinIcon.setIcon(FSkinProp.BG_DAY, day);
+        SkinIcon.setIcon(FSkinProp.BG_NIGHT, night);
+    }
+
     /**
      * Loads two sprites: the default (which should be a complete
      * collection of all symbols) and the preferred (which may be
@@ -1343,6 +1350,7 @@ public class FSkin {
         //daynight bg
         SkinIcon.setIcon(FSkinProp.BG_DAY, SkinFolders.fileOrDefault(preferredDir, defaultDir, ForgeConstants.MATCH_BG_DAY_FILE));
         SkinIcon.setIcon(FSkinProp.BG_NIGHT, SkinFolders.fileOrDefault(preferredDir, defaultDir, ForgeConstants.MATCH_BG_NIGHT_FILE));
+        MatchBackgrounds.load(preferredDir, defaultDir);
 
         // Run through enums and load their coords.
         Colors.updateAll();

@@ -62,6 +62,7 @@ import forge.screens.deckeditor.CDeckEditorUI;
 import forge.screens.home.welcome.WelcomeWizardDialog;
 import forge.toolbox.FOptionPane;
 import forge.toolbox.FSkin;
+import forge.toolbox.MatchBackgrounds;
 import forge.util.BuildInfo;
 import forge.util.Localizer;
 import forge.util.RestartUtil;
@@ -355,6 +356,7 @@ public enum FControl implements KeyEventDispatcher {
         screen.getView().populate();
 
         if (screen.isMatchScreen()) {
+            MatchBackgrounds.pickFor(screen);
             if (isMatchBackgroundImageVisible()) {
                 if (screen.getDaytime() == null)
                     FView.SINGLETON_INSTANCE.getPnlInsets().setForegroundImage(FSkin.getIcon(FSkinProp.BG_MATCH), true);
