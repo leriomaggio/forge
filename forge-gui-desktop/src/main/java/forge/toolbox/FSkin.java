@@ -1027,6 +1027,7 @@ public class FSkin {
 
     public static class SkinFont {
         private static Font baseFont;
+        private static Font boldFont;
         private static Map<String, SkinFont> fonts = new HashMap<>();
 
         private static SkinFont get(final int style0, final int size0) {
@@ -1039,8 +1040,9 @@ public class FSkin {
             return skinFont;
         }
 
-        private static void setBaseFont(final Font baseFont0) {
+        private static void setBaseFont(final Font baseFont0, final Font boldFont0) {
             baseFont = baseFont0;
+            boldFont = boldFont0;
 
             //update all cached skin fonts
             for (final SkinFont skinFont : fonts.values()) {
@@ -1075,7 +1077,10 @@ public class FSkin {
 
         private void updateFont() {
             try {
-                this.font = baseFont.deriveFont(this.style, this.size);
+                // A skin's own bold face replaces synthetic bold; it keeps any italic.
+                this.font = boldFont != null && (this.style & Font.BOLD) != 0
+                        ? boldFont.deriveFont(this.style & ~Font.BOLD, this.size)
+                        : baseFont.deriveFont(this.style, this.size);
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -1346,7 +1351,7 @@ public class FSkin {
         if (onInit) { //set default font size only once onInit
             defaultFontSize = FModel.getPreferences().getPrefInt(FPref.UI_DEFAULT_FONT_SIZE);
         }
-        SkinFont.setBaseFont(GuiUtils.newFont(preferredDir + ForgeConstants.FONT_FILE));
+        SkinFont.setBaseFont(GuiUtils.newFont(preferredDir + ForgeConstants.FONT_FILE), FSkinStyle.loadBoldFont(preferredDir));
 
         // Put various images into map (except sprite and splash).
         // Exceptions handled inside method.

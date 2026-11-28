@@ -2,6 +2,7 @@ package forge.toolbox;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 
 import java.io.File;
@@ -59,6 +60,16 @@ public class FSkinStyleTest {
 
         assertTrue(FSkinStyle.isDark());
         assertEquals(FSkinStyle.getRadius(20), 8);
+    }
+
+    @Test
+    public void boldFontIsSyntheticWhenNotNamedOrMissing() throws IOException {
+        FSkinStyle.load(skin);
+        assertNull(FSkinStyle.loadBoldFont(skin));
+
+        write("style=modern", "boldFont=font1-bold.ttf");
+        FSkinStyle.load(skin);
+        assertNull(FSkinStyle.loadBoldFont(skin));
     }
 
     private void write(final String... lines) throws IOException {
