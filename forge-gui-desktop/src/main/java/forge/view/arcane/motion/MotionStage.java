@@ -1,5 +1,6 @@
 package forge.view.arcane.motion;
 
+import java.awt.Component;
 import java.awt.EventQueue;
 import java.awt.Point;
 import java.awt.geom.Rectangle2D;
@@ -9,10 +10,14 @@ import java.util.List;
 
 import javax.swing.SwingUtilities;
 
+import forge.game.GameView;
 import forge.game.card.CardView;
+import forge.game.player.PlayerView;
+import forge.game.zone.ZoneType;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import forge.screens.match.CMatchUI;
+import forge.screens.match.views.VField;
 import forge.screens.match.views.VHand;
 import forge.view.arcane.CardPanel;
 import forge.view.arcane.util.Animation;
@@ -26,6 +31,14 @@ import forge.view.arcane.util.Easing;
 public final class MotionStage {
     // More arrivals than this at once (a new game, an undo, a resync) appear without motion
     private static final int MAX_ARRIVALS = 6;
+    // A board wipe still animates; anything larger is a new game, an undo or a resync
+    private static final int MAX_DEPARTURES = 12;
+    private static final long DYING_MILLIS = 420;
+    private static final long TO_GRAVEYARD_MILLIS = 300;
+    private static final long EXILE_MILLIS = 360;
+    private static final long VANISH_MILLIS = 220;
+    private static final ZoneType[] DESTINATIONS = {
+            ZoneType.Graveyard, ZoneType.Exile, ZoneType.Hand, ZoneType.Library, ZoneType.Battlefield };
     private static final long SETTLE_MILLIS = 180;
     private static final long REVEAL_MILLIS = 300;
     private static final long TOKEN_MILLIS = 360;
@@ -200,6 +213,197 @@ public final class MotionStage {
         }.run();
     }
 
+    /**
+     * Plays cards leaving a battlefield. Call on the EDT before the panels are
+     * removed. Each card leaves a ghost where it was, which then plays the
+     * effect of the zone its ID is found in once the update is done.
+     */
+    public void depart(final List<CardPanel> panels) {
+        if (panels.isEmpty() || !isEnabled() || !matchUI.isCurrentScreen() || panels.size() > MAX_DEPARTURES) {
+            return;
+        }
+        final List<Ghost> ghosts = new ArrayList<>();
+        for (final CardPanel panel : panels) {
+            final Ghost ghost = captureGhost(panel);
+            if (ghost != null) {
+                ghosts.add(ghost);
+                // Shown at once, so the card doesn't blink out before its effect starts
+                MotionLayer.get().add(ghost.sprite);
+            }
+        }
+        if (!ghosts.isEmpty()) {
+            EventQueue.invokeLater(() -> {
+                for (final Ghost ghost : ghosts) {
+                    startDeparture(ghost);
+                }
+            });
+        }
+    }
+
+    private static Ghost captureGhost(final CardPanel panel) {
+        final CardView card = panel.getCard();
+        if (card == null || !panel.isShowing() || !panel.isDisplayEnabled() || panel.isPresentationHidden()
+                || panel.getVisibleRect().isEmpty()) {
+            return null;
+        }
+        final BufferedImage image = panel.getDisplayedImage();
+        if (image == null) {
+            return null;
+        }
+        final Sprite sprite = new Sprite(image);
+        sprite.setCardRect(cardRect(panel), 1);
+        sprite.angle = panel.getTappedAngle();
+        return new Ghost(card.getId(), sprite);
+    }
+
+    private void startDeparture(final Ghost ghost) {
+        final GameView game = matchUI.getGameView();
+        if (game != null) {
+            for (final PlayerView player : game.getPlayers()) {
+                for (final ZoneType zone : DESTINATIONS) {
+                    if (contains(player, zone, ghost.cardId)) {
+                        leaveFor(ghost, player, zone);
+                        return;
+                    }
+                }
+            }
+        }
+        vanish(ghost); // M14: gone from the game, such as a token
+    }
+
+    private void leaveFor(final Ghost ghost, final PlayerView player, final ZoneType zone) {
+        if (zone == ZoneType.Battlefield) {
+            MotionLayer.get().remove(ghost.sprite); // changed control: its arrival plays instead
+            return;
+        }
+        final Rectangle2D anchor = zoneLabelRect(player, zone);
+        if (anchor == null) {
+            vanish(ghost);
+        } else if (zone == ZoneType.Graveyard) {
+            dieInto(ghost, anchor);
+        } else if (zone == ZoneType.Exile) {
+            exileInto(ghost, anchor);
+        } else {
+            // M12: back to a hand or a library
+            flyInto(ghost, anchor, travelMillis(ghost.sprite, anchor), Easing.EASE_OUT, 0);
+        }
+    }
+
+    // M10: the card darkens and sinks a little in place, then drops into the graveyard count
+    private void dieInto(final Ghost ghost, final Rectangle2D anchor) {
+        final Sprite sprite = ghost.sprite;
+        final double startY = sprite.y;
+        new Animation(DYING_MILLIS, Easing.STANDARD) {
+            @Override
+            protected void update(final float p) {
+                sprite.shade = 0.55 * p;
+                sprite.y = startY + 6 * p;
+                sprite.alpha = 1 - 0.3 * p;
+                MotionLayer.get().changed(sprite);
+            }
+
+            @Override
+            protected void onEnd() {
+                flyInto(ghost, anchor, TO_GRAVEYARD_MILLIS, Easing.STANDARD, sprite.glow);
+            }
+        }.run();
+    }
+
+    // M11: the card flares and is drawn into the exile count
+    private void exileInto(final Ghost ghost, final Rectangle2D anchor) {
+        ghost.sprite.glow = 0.6;
+        flyInto(ghost, anchor, EXILE_MILLIS, Easing.STANDARD, 0.6);
+    }
+
+    // Shrinks the ghost into a zone count on the player panel, fading on the way
+    private void flyInto(final Ghost ghost, final Rectangle2D anchor, final long duration, final Easing easing,
+            final double startGlow) {
+        final Sprite sprite = ghost.sprite;
+        final Rectangle2D from = new Rectangle2D.Double(sprite.x, sprite.y, sprite.width, sprite.height);
+        final double startAngle = sprite.angle;
+        final double startAlpha = sprite.alpha;
+        // The ghost ends about as tall as the count label
+        final double endScale = Math.min(1, anchor.getHeight() / from.getHeight());
+        new Animation(duration, easing) {
+            @Override
+            protected void update(final float p) {
+                final double w = from.getWidth() * lerp(1, endScale, p);
+                final double h = from.getHeight() * lerp(1, endScale, p);
+                sprite.width = w;
+                sprite.height = h;
+                sprite.x = lerp(from.getCenterX(), anchor.getCenterX(), p) - w / 2;
+                sprite.y = lerp(from.getCenterY(), anchor.getCenterY(), p) - h / 2;
+                sprite.angle = startAngle * (1 - p);
+                sprite.alpha = startAlpha * (1 - p * p);
+                sprite.glow = startGlow * (1 - p);
+                MotionLayer.get().changed(sprite);
+            }
+
+            @Override
+            protected void onEnd() {
+                MotionLayer.get().remove(sprite);
+            }
+        }.run();
+    }
+
+    private void vanish(final Ghost ghost) {
+        final Sprite sprite = ghost.sprite;
+        final Rectangle2D from = new Rectangle2D.Double(sprite.x, sprite.y, sprite.width, sprite.height);
+        new Animation(VANISH_MILLIS, Easing.STANDARD) {
+            @Override
+            protected void update(final float p) {
+                sprite.setCardRect(from, lerp(1, 0.9, p));
+                sprite.alpha = 1 - p;
+                MotionLayer.get().changed(sprite);
+            }
+
+            @Override
+            protected void onEnd() {
+                MotionLayer.get().remove(sprite);
+            }
+        }.run();
+    }
+
+    private static boolean contains(final PlayerView player, final ZoneType zone, final int cardId) {
+        // Views are written by the game thread; this copy is the same read the zone updates make
+        final List<CardView> cards;
+        synchronized (player) {
+            final Iterable<CardView> zoneCards = player.getCards(zone);
+            if (zoneCards == null) {
+                return false;
+            }
+            cards = new ArrayList<>();
+            for (final CardView c : zoneCards) {
+                cards.add(c);
+            }
+        }
+        for (final CardView c : cards) {
+            if (c.getId() == cardId) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Rectangle2D zoneLabelRect(final PlayerView player, final ZoneType zone) {
+        final VField field = matchUI.getFieldViewFor(player);
+        if (field == null) {
+            return null;
+        }
+        final Component label = field.getDetailsPanel().getZoneLabel(zone);
+        if (label == null || !label.isShowing()) {
+            return null;
+        }
+        final Point p = SwingUtilities.convertPoint(label.getParent(), label.getLocation(), MotionLayer.get());
+        return new Rectangle2D.Double(p.x, p.y, label.getWidth(), label.getHeight());
+    }
+
+    private static long travelMillis(final Sprite sprite, final Rectangle2D to) {
+        final double distance = Math.hypot(to.getCenterX() - (sprite.x + sprite.width / 2),
+                to.getCenterY() - (sprite.y + sprite.height / 2));
+        return Math.round(Math.max(180, Math.min(480, 160 + 0.12 * distance)));
+    }
+
     private static void land(final Sprite sprite, final CardPanel panel) {
         MotionLayer.get().remove(sprite);
         panel.setPresentationHidden(false);
@@ -224,6 +428,16 @@ public final class MotionStage {
 
     private static double lerp(final double from, final double to, final double p) {
         return from + (to - from) * p;
+    }
+
+    private static final class Ghost {
+        final int cardId;
+        final Sprite sprite;
+
+        Ghost(final int cardId, final Sprite sprite) {
+            this.cardId = cardId;
+            this.sprite = sprite;
+        }
     }
 
     private static final class Origin {

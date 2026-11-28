@@ -128,6 +128,11 @@ public class PlayerDetailsPanel extends JPanel {
         return zoneLabels.get(ZoneType.Library);
     }
 
+    /** @return the count label of a zone, or null if the panel has none for it */
+    public Component getZoneLabel(final ZoneType zone) {
+        return zoneLabels.get(zone);
+    }
+
     /**
      * Handles observer update of player Zones - hand, graveyard, etc.
      */

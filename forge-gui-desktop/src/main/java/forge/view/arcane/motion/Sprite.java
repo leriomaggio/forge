@@ -25,6 +25,8 @@ final class Sprite {
     double alpha = 1;
     /** Strength of a white wash over the card, from 0 to 1, for brightness. */
     double glow;
+    /** Strength of a black wash over the card, from 0 to 1, for darkness. */
+    double shade;
 
     Sprite(final BufferedImage image) {
         this.image = image;
@@ -58,15 +60,21 @@ final class Sprite {
             }
             g2d.drawImage(image, (int) Math.round(x), (int) Math.round(y),
                     (int) Math.round(width), (int) Math.round(height), null);
-            if (glow > 0) {
-                final double arc = width * CardPanel.ROUNDED_CORNER_SIZE;
-                g2d.setComposite(AlphaComposite.SrcOver.derive((float) (alpha * Math.min(1, glow))));
-                g2d.setColor(Color.WHITE);
-                g2d.fill(new RoundRectangle2D.Double(x, y, width, height, arc, arc));
-            }
+            wash(g2d, Color.WHITE, glow);
+            wash(g2d, Color.BLACK, shade);
         } finally {
             g2d.dispose();
         }
+    }
+
+    private void wash(final Graphics2D g2d, final Color color, final double strength) {
+        if (strength <= 0) {
+            return;
+        }
+        final double arc = width * CardPanel.ROUNDED_CORNER_SIZE;
+        g2d.setComposite(AlphaComposite.SrcOver.derive((float) (alpha * Math.min(1, strength))));
+        g2d.setColor(color);
+        g2d.fill(new RoundRectangle2D.Double(x, y, width, height, arc, arc));
     }
 
     private AffineTransform transform() {

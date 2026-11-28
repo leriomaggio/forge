@@ -985,6 +985,15 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
         }
         toDelete.removeAll(notToDelete);
 
+        final List<CardPanel> leaving = new ArrayList<>();
+        for (final CardView card : toDelete) {
+            final CardPanel panel = getCardPanel(card.getId());
+            if (panel != null) {
+                leaving.add(panel);
+            }
+        }
+        getMatchUI().getMotionStage().depart(leaving);
+
         if (toDelete.size() == getCardPanels().size()) {
             clear(false);
         } else {
