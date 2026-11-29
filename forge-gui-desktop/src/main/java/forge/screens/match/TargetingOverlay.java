@@ -34,6 +34,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import javax.swing.JPanel;
@@ -54,7 +55,10 @@ import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinnedPanel;
 import forge.view.arcane.CardPanel;
 import forge.view.arcane.CardPanelContainer;
+import forge.view.arcane.motion.MotionStage;
+import forge.view.arcane.util.Animation;
 import forge.view.arcane.util.CardPanelMouseListener;
+import forge.view.arcane.util.Easing;
 
 /**
  * Semi-transparent overlay panel. Should be used with layered panes.
@@ -92,7 +96,17 @@ public class TargetingOverlay {
         	Arc arc = (Arc)obj;
         	return ((arc.x1 == x1) && (arc.x2 == x2) && (arc.y1 == y1) && (arc.y2 == y2));
         }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(x1, y1, x2, y2);
+        }
     }
+
+    // M22: when each arrow on screen first appeared, while it still grows toward its target
+    private static final long GROW_MILLIS = 200;
+    private final Map<Arc, Long> growing = new HashMap<>();
+    private Animation growTicker;
 
     private final Set<CardView> cardsVisualized = new HashSet<>();
     private CardPanel activePanel = null;
@@ -537,6 +551,62 @@ public class TargetingOverlay {
         return a.union(b);
     }
 
+    // Arrows that weren't on screen at the last paint start growing from their source
+    private void noteNewArcs() {
+        final Set<Arc> now = new HashSet<>();
+        now.addAll(arcsFriend);
+        now.addAll(arcsFoeAtk);
+        now.addAll(arcsFoeDef);
+        growing.keySet().retainAll(now);
+        if (!MotionStage.isEnabled()) {
+            return;
+        }
+        final Set<Arc> before = new HashSet<>();
+        before.addAll(paintedFriend);
+        before.addAll(paintedFoeAtk);
+        before.addAll(paintedFoeDef);
+        final long start = System.nanoTime();
+        boolean added = false;
+        for (final Arc arc : now) {
+            if (!before.contains(arc) && !growing.containsKey(arc)) {
+                growing.put(arc, start);
+                added = true;
+            }
+        }
+        if (added && growTicker == null) {
+            growTicker = new Animation(GROW_MILLIS, Easing.LINEAR) {
+                @Override
+                protected void update(final float p) {
+                    Rectangle dirty = null;
+                    for (final Arc arc : growing.keySet()) {
+                        dirty = union(dirty, pnl.getArrowBounds(arc));
+                    }
+                    if (dirty != null) {
+                        pnl.repaint(dirty);
+                    }
+                }
+
+                @Override
+                protected void onEnd() {
+                    growTicker = null;
+                    growing.clear();
+                    repaintArcs();
+                }
+            };
+            growTicker.run();
+        }
+    }
+
+    // How far an arrow has grown toward its target, eased, from 0 to 1
+    private float growth(final Arc arc) {
+        final Long start = growing.get(arc);
+        if (start == null) {
+            return 1f;
+        }
+        final float t = (System.nanoTime() - start) / 1_000_000f / Math.max(1, Animation.scaled(GROW_MILLIS));
+        return t >= 1f ? 1f : Easing.EASE_OUT.apply(Math.max(0.05f, t));
+    }
+
     private class OverlayPanel extends SkinnedPanel {
         private final boolean useThrottling = FModel.getPreferences().getPrefBoolean(FPref.UI_TIMED_TARGETING_OVERLAY_UPDATES);
 
@@ -619,7 +689,9 @@ public class TargetingOverlay {
 
         private void drawArcs(Graphics2D g2d, Color color, List<Arc> arcs) {
             for (Arc arc : arcs) {
-                drawArrow(g2d, arc.x1, arc.y1, arc.x2, arc.y2, color);
+                final float p = growth(arc);
+                drawArrow(g2d, arc.x1, arc.y1, Math.round(arc.x1 + (arc.x2 - arc.x1) * p),
+                        Math.round(arc.y1 + (arc.y2 - arc.y1) * p), color);
             }
         }
 
@@ -698,6 +770,7 @@ public class TargetingOverlay {
             if (!arcsChangedSincePaint()) {
                 return;
             }
+            noteNewArcs();
             final Rectangle oldBounds = paintedBounds;
             rememberPaintedArcs();
             final Rectangle dirty = union(oldBounds, paintedBounds);
