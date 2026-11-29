@@ -48,7 +48,9 @@ import forge.gui.framework.DragCell;
 import forge.gui.framework.DragTab;
 import forge.gui.framework.EDocID;
 import forge.gui.framework.IVDoc;
+import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.localinstance.skin.FSkinProp;
+import forge.model.FModel;
 import forge.screens.match.CMatchUI;
 import forge.screens.match.controllers.CField;
 import forge.toolbox.FLabel;
@@ -236,8 +238,12 @@ public class VField implements IVDoc<CField> {
         pnl.setLayout(new MigLayout("insets 0, gap 0"));
 
         pnl.add(avatarArea, "w 10%!, h 35%!");
-        pnl.add(phaseIndicator, "w 5%!, h 100%!, span 1 2");
-        pnl.add(scroller, "w 85%!, h 100%!, span 1 2, wrap");
+        // the strip's labels still hold the stops when it is hidden, for the Phases panel
+        final boolean showStrip = FModel.getPreferences().getPrefBoolean(FPref.UI_SHOW_PHASE_STRIPS);
+        if (showStrip) {
+            pnl.add(phaseIndicator, "w 5%!, h 100%!, span 1 2");
+        }
+        pnl.add(scroller, (showStrip ? "w 85%!" : "w 90%!") + ", h 100%!, span 1 2, wrap");
         pnl.add(detailsPanel, "w 10%!, h 64%!, gapleft 1px");
     }
 
