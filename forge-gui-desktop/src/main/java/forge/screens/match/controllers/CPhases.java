@@ -62,6 +62,36 @@ public class CPhases implements ICDoc {
         view.refresh();
     }
 
+    /** Whether a yield marker is on this step, on your turns or on an opponent's. */
+    public boolean isYieldMarked(final PhaseType phase, final boolean yours) {
+        for (final PlayerView player : players()) {
+            if (matchUI.isLocalPlayer(player) == yours) {
+                final PhaseLabel label = labelFor(player, phase);
+                if (label != null && label.isYieldMarked()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Sets or clears a yield marker as a right-click on the field's phase strip
+     * does: on your turn, or on the first opponent's.
+     */
+    public void toggleYieldMarker(final PhaseType phase, final boolean yours) {
+        for (final PlayerView player : players()) {
+            if (matchUI.isLocalPlayer(player) == yours) {
+                final PhaseLabel label = labelFor(player, phase);
+                if (label != null) {
+                    label.rightClick();
+                }
+                break;
+            }
+        }
+        view.refresh();
+    }
+
     private Iterable<PlayerView> players() {
         final GameView game = matchUI.getGameView();
         return game == null ? Collections.emptyList() : game.getPlayers();

@@ -121,6 +121,18 @@ public class PhaseLabel extends JLabel {
         return this.enabled;
     }
 
+    /** Sets or clears a yield marker as a right-click does, for another control showing the same step. */
+    public void rightClick() {
+        if (this.onRightClick != null) {
+            this.onRightClick.run();
+        }
+    }
+
+    /** The colour a yield marker is drawn in. */
+    public static Color yieldMarkerColor() {
+        return YIELD_MARKER_COLOR;
+    }
+
     /** Toggles the stop as a click does, for another control showing the same stop. */
     public void toggle() {
         this.enabled = !this.enabled;

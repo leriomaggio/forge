@@ -1,5 +1,6 @@
 package forge.screens.match.views;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Font;
@@ -10,9 +11,11 @@ import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 
 import forge.game.phase.PhaseType;
 import forge.gui.framework.DragCell;
@@ -21,6 +24,7 @@ import forge.gui.framework.EDocID;
 import forge.gui.framework.IVDoc;
 import forge.screens.match.controllers.CPhases;
 import forge.toolbox.FSkin;
+import forge.toolbox.special.PhaseLabel;
 import forge.util.Localizer;
 import net.miginfocom.swing.MigLayout;
 
@@ -28,7 +32,8 @@ import net.miginfocom.swing.MigLayout;
  * A dockable ladder of the turn's steps. The current step is filled in the
  * active phase colour. The dots beside each step are the stops: the left one
  * for opponents' turns, the right one for yours. Clicking a dot toggles the
- * same stop as the phase strip on the player's field.
+ * same stop as the phase strip on the player's field, and right-clicking it
+ * sets or clears a yield marker there, drawn as a chevron.
  */
 public class VPhases implements IVDoc<CPhases> {
     /** The steps with stops, in turn order, as on the field's phase strip. */
@@ -99,10 +104,19 @@ public class VPhases implements IVDoc<CPhases> {
                     if (row < 0) {
                         return;
                     }
+                    final boolean right = SwingUtilities.isRightMouseButton(e);
                     if (e.getX() < DOT_ZONE) {
-                        controller.toggleStop(STEPS[row], false);
+                        if (right) {
+                            controller.toggleYieldMarker(STEPS[row], false);
+                        } else {
+                            controller.toggleStop(STEPS[row], false);
+                        }
                     } else if (e.getX() > getWidth() - DOT_ZONE) {
-                        controller.toggleStop(STEPS[row], true);
+                        if (right) {
+                            controller.toggleYieldMarker(STEPS[row], true);
+                        } else {
+                            controller.toggleStop(STEPS[row], true);
+                        }
                     }
                 }
 
@@ -115,6 +129,13 @@ public class VPhases implements IVDoc<CPhases> {
             };
             addMouseListener(mouse);
             addMouseMotionListener(mouse);
+            setToolTipText(""); // tooltips come per row
+        }
+
+        @Override
+        public String getToolTipText(final MouseEvent e) {
+            final int row = rowAt(e.getY());
+            return row < 0 ? null : Localizer.getInstance().getMessage("htmlPhaseTooltipFmt", STEPS[row].nameForUi);
         }
 
         private int headerHeight() {
@@ -170,8 +191,16 @@ public class VPhases implements IVDoc<CPhases> {
                     g2.fill(new RoundRectangle2D.Float(0, y + 1, w - 1, rowH - 2, 8, 8));
                 }
                 final Color fg = isNow ? FSkin.getHighContrastColor(current) : i < nowIndex ? muted : text;
-                drawDot(g2, DOT_ZONE / 2f, y + rowH / 2f, controller.isStop(STEPS[i], false), isNow ? fg : oppOn, muted);
-                drawDot(g2, w - DOT_ZONE / 2f, y + rowH / 2f, controller.isStop(STEPS[i], true), isNow ? fg : current, muted);
+                if (controller.isYieldMarked(STEPS[i], false)) {
+                    drawMarker(g2, DOT_ZONE / 2f, y + rowH / 2f);
+                } else {
+                    drawDot(g2, DOT_ZONE / 2f, y + rowH / 2f, controller.isStop(STEPS[i], false), isNow ? fg : oppOn, muted);
+                }
+                if (controller.isYieldMarked(STEPS[i], true)) {
+                    drawMarker(g2, w - DOT_ZONE / 2f, y + rowH / 2f);
+                } else {
+                    drawDot(g2, w - DOT_ZONE / 2f, y + rowH / 2f, controller.isStop(STEPS[i], true), isNow ? fg : current, muted);
+                }
 
                 g2.setFont(isNow ? rowFont.deriveFont(Font.BOLD) : rowFont);
                 fm = g2.getFontMetrics();
@@ -180,6 +209,21 @@ public class VPhases implements IVDoc<CPhases> {
                 g2.drawString(name, (w - fm.stringWidth(name)) / 2, y + (rowH - fm.getHeight()) / 2 + fm.getAscent());
             }
             g2.dispose();
+        }
+
+        // A yield marker: a chevron in the strip's marker colour, pointing at the step it passes to
+        private void drawMarker(final Graphics2D g2, final float cx, final float cy) {
+            final Path2D chevron = new Path2D.Float();
+            chevron.moveTo(cx - DOT / 2f, cy - DOT / 2f);
+            chevron.lineTo(cx, cy);
+            chevron.lineTo(cx + DOT / 2f, cy - DOT / 2f);
+            g2.setColor(PhaseLabel.yieldMarkerColor());
+            g2.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.draw(chevron);
+            g2.translate(0, DOT / 2f - 1);
+            g2.draw(chevron);
+            g2.translate(0, -(DOT / 2f - 1));
+            g2.setStroke(new BasicStroke(1f));
         }
 
         private void drawDot(final Graphics2D g2, final float cx, final float cy, final boolean on,

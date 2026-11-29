@@ -316,6 +316,7 @@ public final class CMatchUI
             if (target != null) {
                 target.setYieldMarked(true);
             }
+            cPhases.update();
         });
     }
 
