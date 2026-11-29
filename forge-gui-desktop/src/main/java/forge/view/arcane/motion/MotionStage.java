@@ -31,6 +31,7 @@ import forge.game.GameView;
 import forge.game.card.CardView;
 import forge.game.card.CardView.CardStateView;
 import forge.game.player.PlayerView;
+import forge.game.spellability.StackItemView;
 import forge.game.zone.ZoneType;
 import forge.gui.FThreads;
 import forge.screens.match.CMatchUI;
@@ -284,6 +285,9 @@ public final class MotionStage {
             }.run();
             return;
         }
+        if (!entry.trigger && fromOpponentHandToStack(entry, thumb)) {
+            return;
+        }
         if (entry.trigger) {
             // M21: the card whose ability triggered rings where it is
             final CardPanel source = findBattlefieldPanel(entry.cardId);
@@ -292,6 +296,41 @@ public final class MotionStage {
             }
         }
         ring(thumb, accentColor(), PULSE_MILLIS);
+    }
+
+    /**
+     * M6: an opponent cast a spell. A face-down mini card flies from their hand
+     * count into the stack entry, which then rings. Abilities and the local
+     * player's spells are played elsewhere. Returns false when there is
+     * nothing to fly from.
+     */
+    private boolean fromOpponentHandToStack(final StackEntry entry, final Rectangle2D thumb) {
+        final GameView game = matchUI.getGameView();
+        if (game == null) {
+            return false;
+        }
+        StackItemView item = null;
+        final Iterable<StackItemView> stack = matchUI.isNetGame()
+                ? game.getStack().threadSafeIterable() : game.getStack();
+        for (final StackItemView candidate : stack) {
+            if (candidate.getId() == entry.itemId) {
+                item = candidate;
+                break;
+            }
+        }
+        if (item == null || item.isAbility() || item.getActivatingPlayer() == null
+                || matchUI.isLocalPlayer(item.getActivatingPlayer())) {
+            return false;
+        }
+        final Rectangle2D hand = zoneLabelRect(item.getActivatingPlayer(), ZoneType.Hand);
+        final BufferedImage back = cardBack();
+        if (hand == null || back == null) {
+            return false;
+        }
+        final Rectangle2D from = miniRect(hand);
+        miniFlight(back, from, thumb, 0, travelMillis(from, thumb),
+                () -> ring(thumb, accentColor(), PULSE_MILLIS));
+        return true;
     }
 
     private void stackDeparture(final Ghost ghost) {
@@ -1304,7 +1343,13 @@ public final class MotionStage {
         } else if (zone == ZoneType.Exile) {
             exileInto(ghost, anchor);
         } else {
-            // M12: back to a hand or a library
+            // M12: back to a hand or a library; into a library it goes face down
+            if (zone == ZoneType.Library) {
+                final BufferedImage back = cardBack();
+                if (back != null) {
+                    ghost.sprite.setImage(back);
+                }
+            }
             flyInto(ghost, anchor, travelMillis(ghost.sprite, anchor), Easing.EASE_OUT, 0);
         }
     }

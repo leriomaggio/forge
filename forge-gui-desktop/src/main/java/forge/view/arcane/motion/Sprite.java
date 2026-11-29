@@ -17,7 +17,7 @@ import forge.view.arcane.CardPanel;
  * values are set by an animation and read only by paint.
  */
 final class Sprite implements Drawn {
-    private final BufferedImage image;
+    private BufferedImage image;
 
     double x, y, width, height;
     /** Rotation about the same pivot a tapped card uses. */
@@ -33,6 +33,12 @@ final class Sprite implements Drawn {
 
     Sprite(final BufferedImage image) {
         this.image = image;
+    }
+
+    /** Shows another image in the same place, such as a card turning face down. */
+    void setImage(final BufferedImage image0) {
+        image = image0;
+        grayImage = null;
     }
 
     void setCardRect(final Rectangle2D rect, final double scale) {
