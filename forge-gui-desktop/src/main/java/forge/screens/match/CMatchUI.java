@@ -1116,6 +1116,7 @@ public final class CMatchUI
     @Override
     public void finishGame() {
         FloatingZone.closeAll(); //ensure floating card areas cleared and closed after the game
+        cStack.getView().dock(); // and a popped-out stack docked again
         selectionZonesShown.clear();
         revealZonesShown.clear();
         if (isNetGame()) {

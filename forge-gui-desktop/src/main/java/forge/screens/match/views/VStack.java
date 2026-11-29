@@ -38,17 +38,20 @@ import java.util.List;
 
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenuItem;
+import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 
 import forge.CachedCardImage;
+import forge.Singletons;
 import forge.game.GameView;
 import forge.game.card.CardView.CardStateView;
 import forge.game.player.PlayerView;
 import forge.game.spellability.StackItemView;
 import forge.gamemodes.match.YieldUpdate;
+import forge.gui.UiCommand;
 import forge.gui.card.CardDetailUtil;
 import forge.gui.card.CardDetailUtil.DetailColors;
 import forge.gui.framework.DragCell;
@@ -59,14 +62,17 @@ import forge.interfaces.IGameController;
 import forge.player.AutoYieldStore.TriggerDecision;
 import forge.screens.match.controllers.CDock.ArcState;
 import forge.screens.match.controllers.CStack;
+import forge.toolbox.FLabel;
 import forge.toolbox.FMouseAdapter;
-import forge.toolbox.FSkinStyle;
-import forge.toolbox.ModernPaint;
 import forge.toolbox.FScrollPanel;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinnedTextArea;
+import forge.toolbox.FSkinStyle;
+import forge.toolbox.ModernPaint;
 import forge.util.Localizer;
 import forge.util.collect.FCollectionView;
+import forge.view.FDialog;
+import forge.view.FFrame;
 import forge.view.arcane.motion.MotionStage;
 import forge.view.arcane.motion.StackEntry;
 import net.miginfocom.swing.MigLayout;
@@ -94,6 +100,15 @@ public class VStack implements IVDoc<CStack> {
 
     private StackInstanceTextArea hoveredItem;
 
+    // The stack can live in a window of its own; its cell then offers to dock it back
+    private FDialog popOut;
+    private final FLabel btnPopOut = new FLabel.Builder().text("\u2197").fontSize(13).hoverable()
+            .tooltip(Localizer.getInstance().getMessage("lblStackPopOut"))
+            .cmdClick((UiCommand) this::togglePopOut).build();
+    private final FLabel lblPoppedOut = new FLabel.Builder().fontSize(12).hoverable()
+            .text("<html><center>" + Localizer.getInstance().getMessage("lblStackPoppedOut") + "</center></html>")
+            .cmdClick((UiCommand) this::dock).build();
+
     public StackInstanceTextArea getHoveredItem() {
         return hoveredItem;
     }
@@ -105,8 +120,79 @@ public class VStack implements IVDoc<CStack> {
 
     @Override
     public void populate() {
-        parentCell.getBody().setLayout(new MigLayout("insets 3px, gap 0"));
-        parentCell.getBody().add(scroller, "grow, push");
+        final JPanel body = parentCell.getBody();
+        body.setLayout(new MigLayout("insets 3px, gap 0, wrap"));
+        body.add(btnPopOut, "align right, w 22px!, h 18px!");
+        if (popOut == null) {
+            body.add(scroller, "grow, push");
+        } else {
+            body.add(lblPoppedOut, "grow, push");
+        }
+    }
+
+    private void togglePopOut() {
+        if (popOut == null) {
+            popOutStack();
+        } else {
+            dock();
+        }
+    }
+
+    /**
+     * Moves the stack into a window of its own, which keeps its place while the
+     * match lasts. It opens at the right of the match window, away from the
+     * centre where prompts and dialogs open, and shares their owner so a modal
+     * dialog can always come in front of it.
+     */
+    private void popOutStack() {
+        final FFrame frame = Singletons.getView().getFrame();
+        popOut = new FDialog(false, true, "0") {
+            @Override
+            public void setLocationRelativeTo(final Component c) {
+                // placed once, below; showing it again keeps where it was moved to
+            }
+
+            @Override
+            public void setVisible(final boolean visible) {
+                super.setVisible(visible);
+                if (!visible && popOut == this) {
+                    dock(); // closed from its title bar
+                }
+            }
+        };
+        popOut.setTitle(Localizer.getInstance().getMessage("lblStack"));
+        popOut.setFocusableWindowState(false);
+        popOut.add(scroller, "w 100%!, h 100%!");
+        final int width = Math.max(260, frame.getWidth() / 5);
+        popOut.setSize(width, Math.max(320, frame.getHeight() / 2));
+        popOut.setLocation(frame.getX() + frame.getWidth() - width - 24, frame.getY() + 80);
+        repopulate();
+        popOut.setVisible(true);
+        updateStack();
+    }
+
+    /** Puts a popped-out stack back in its cell and closes its window. */
+    public void dock() {
+        if (popOut == null) {
+            return;
+        }
+        final FDialog window = popOut;
+        popOut = null;
+        window.remove(scroller);
+        window.setVisible(false);
+        window.dispose();
+        repopulate();
+        updateStack();
+    }
+
+    private void repopulate() {
+        if (parentCell == null) {
+            return;
+        }
+        parentCell.getBody().removeAll();
+        populate();
+        parentCell.getBody().revalidate();
+        parentCell.getBody().repaint();
     }
 
     @Override
@@ -144,13 +230,14 @@ public class VStack implements IVDoc<CStack> {
         final FCollectionView<StackItemView> items = model.getStack();
         tab.setText(Localizer.getInstance().getMessage("lblStack") + " : " + items.size());
 
-        // No need to update the rest unless it's showing
-        if (parentCell == null || !parentCell.getSelected().equals(this)) { return; }
+        // No need to update the rest unless it's showing, in its cell or its own window
+        if (popOut == null && (parentCell == null || !parentCell.getSelected().equals(this))) { return; }
 
         hoveredItem = null;
-        // The motion stage needs the entries as shown before the rebuild, then as rebuilt
+        // The motion stage needs the entries as shown before the rebuild, then as rebuilt.
+        // A popped-out stack is in another window, where the motion layer can't draw.
         final MotionStage stage = controller.getMatchUI().getMotionStage();
-        stage.stackChanging(currentEntries());
+        stage.stackChanging(popOut == null ? currentEntries() : new ArrayList<>());
         scroller.removeAll();
 
         final Iterable<StackItemView> safeItems = controller.getMatchUI().isNetGame()
@@ -172,7 +259,7 @@ public class VStack implements IVDoc<CStack> {
         scroller.repaint();
 
         SwingUtilities.invokeLater(scroller::scrollToTop);
-        stage.stackChanged(currentEntries());
+        stage.stackChanged(popOut == null ? currentEntries() : new ArrayList<>());
     }
 
     private List<StackEntry> currentEntries() {
