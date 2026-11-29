@@ -20,10 +20,14 @@ package forge.screens.match.views;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.BasicStroke;
 import java.awt.Stroke;
 import java.awt.event.MouseAdapter;
@@ -56,6 +60,8 @@ import forge.player.AutoYieldStore.TriggerDecision;
 import forge.screens.match.controllers.CDock.ArcState;
 import forge.screens.match.controllers.CStack;
 import forge.toolbox.FMouseAdapter;
+import forge.toolbox.FSkinStyle;
+import forge.toolbox.ModernPaint;
 import forge.toolbox.FScrollPanel;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinnedTextArea;
@@ -197,6 +203,10 @@ public class VStack implements IVDoc<CStack> {
 
         private final StackItemView item;
         private final CachedCardImage cachedImage;
+        // What the entry is and whose it is, painted above its text
+        private final String kind;
+        private final boolean mine;
+        private final Font kindFont = FSkin.getRelativeFont(10).getBaseFont();
 
         public StackItemView getItem() {
             return item;
@@ -222,8 +232,12 @@ public class VStack implements IVDoc<CStack> {
                     ? "(OPTIONAL) " : "") + item.getText();
 
             setText(txt);
-            setOpaque(true);
-            setBorder(new EmptyBorder(PADDING, CARD_WIDTH + 2 * PADDING, PADDING, PADDING));
+            mine = controller.getMatchUI().isLocalPlayer(item.getActivatingPlayer());
+            kind = kindOf(item, mine);
+            // modern skins paint their own rounded background
+            setOpaque(!FSkinStyle.isModern());
+            final int kindHeight = getFontMetrics(kindFont).getHeight();
+            setBorder(new EmptyBorder(PADDING + kindHeight, CARD_WIDTH + 2 * PADDING, PADDING, PADDING));
             setFocusable(false);
             setEditable(false);
             setLineWrap(true);
@@ -306,8 +320,13 @@ public class VStack implements IVDoc<CStack> {
             final CardStateView curState = item.getSourceCard().getCurrentState();
             final boolean isFaceDown = item.getSourceCard().isFaceDown();
             final DetailColors color = isFaceDown ? CardDetailUtil.DetailColors.FACE_DOWN : CardDetailUtil.getBorderColor(curState, true); // otherwise doesn't work correctly for face down Morphs
-            setBackground(new Color(color.r, color.g, color.b));
-            setForeground(FSkin.getHighContrastColor(getBackground()));
+            if (FSkinStyle.isModern()) {
+                setBackground(FSkin.getColor(mine ? FSkin.Colors.CLR_THEME2 : FSkin.Colors.CLR_INACTIVE).getColor());
+                setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT).getColor());
+            } else {
+                setBackground(new Color(color.r, color.g, color.b));
+                setForeground(FSkin.getHighContrastColor(getBackground()));
+            }
             
             this.cachedImage = new CachedCardImage(item.getSourceCard(), controller.getMatchUI().getLocalPlayers(), CARD_WIDTH, CARD_HEIGHT) {
                 @Override
@@ -319,6 +338,17 @@ public class VStack implements IVDoc<CStack> {
 
         @Override
         public void paintComponent(final Graphics g) {
+            if (FSkinStyle.isModern()) {
+                // a rounded card: your entries tinted and outlined in the accent colour
+                ModernPaint.fill(g, getBackground(), 0, 0, getWidth(), getHeight());
+                if (mine) {
+                    final Color accent = ModernPaint.accent();
+                    ModernPaint.fill(g, new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 26),
+                            0, 0, getWidth(), getHeight());
+                }
+                ModernPaint.outline(g, mine ? ModernPaint.accent() : FSkin.getColor(FSkin.Colors.CLR_BORDERS).getColor(),
+                        getWidth(), getHeight());
+            }
             super.paintComponent(g);
 
             final Graphics2D g2d = (Graphics2D) g;
@@ -326,8 +356,27 @@ public class VStack implements IVDoc<CStack> {
             //draw image for source card
             final BufferedImage img = cachedImage.getImage();
             if (img != null) {
-                g2d.drawImage(img, null, PADDING, PADDING);
+                if (FSkinStyle.isModern()) {
+                    final Graphics2D clip = (Graphics2D) g2d.create();
+                    clip.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    clip.clip(new RoundRectangle2D.Float(PADDING, PADDING, CARD_WIDTH, CARD_HEIGHT, 6, 6));
+                    clip.drawImage(img, null, PADDING, PADDING);
+                    clip.dispose();
+                } else {
+                    g2d.drawImage(img, null, PADDING, PADDING);
+                }
             }
+
+            //what the entry is and whose it is, above the text
+            final Graphics2D label = (Graphics2D) g2d.create();
+            label.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            label.setFont(kindFont);
+            final Color fg = getForeground();
+            label.setColor(new Color(fg.getRed(), fg.getGreen(), fg.getBlue(), 170));
+            final FontMetrics fm = label.getFontMetrics();
+            final int x = CARD_WIDTH + 2 * PADDING;
+            label.drawString(clipText(kind, fm, getWidth() - x - PADDING), x, PADDING + fm.getAscent());
+            label.dispose();
 
             //outline the entry while it can be picked as a target, and once it is picked
             final boolean picked = controller.getMatchUI().isHighlighted(item);
@@ -340,6 +389,37 @@ public class VStack implements IVDoc<CStack> {
                 g2d.setStroke(oldStroke);
             }
         }
+    }
+
+    // "Instant · You", "Trigger · Fenrir": the spell's type line, or the kind of ability, and its controller
+    private static String kindOf(final StackItemView item, final boolean mine) {
+        final Localizer localizer = Localizer.getInstance();
+        final String what;
+        if (item.isTrigger()) {
+            what = localizer.getMessage("lblStackTrigger");
+        } else if (item.isAbility()) {
+            what = localizer.getMessage("lblStackAbility");
+        } else {
+            final CardStateView state = item.getSourceCard().getCurrentState();
+            what = item.getSourceCard().isFaceDown() ? "" : CardDetailUtil.formatCardType(state, true);
+        }
+        final String who = mine ? localizer.getMessage("lblStackYou")
+                : item.getActivatingPlayer() == null ? "" : item.getActivatingPlayer().getName();
+        if (what.isEmpty()) {
+            return who;
+        }
+        return who.isEmpty() ? what : what + " \u00b7 " + who;
+    }
+
+    private static String clipText(final String text, final FontMetrics fm, final int width) {
+        if (fm.stringWidth(text) <= width) {
+            return text;
+        }
+        String clipped = text;
+        while (!clipped.isEmpty() && fm.stringWidth(clipped + "\u2026") > width) {
+            clipped = clipped.substring(0, clipped.length() - 1);
+        }
+        return clipped + "\u2026";
     }
 
     //========= Custom class handling
