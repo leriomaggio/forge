@@ -22,6 +22,7 @@ import forge.model.FModel;
 import forge.screens.match.views.VDev;
 import forge.screens.match.views.VField;
 import forge.screens.match.views.VHand;
+import forge.screens.match.views.VPhases;
 import forge.sound.MusicPlaylist;
 import forge.sound.SoundSystem;
 import forge.toolbox.FButton;
@@ -167,6 +168,17 @@ public class VMatchUI implements IVTopLevelUI {
         } else if (vDev.getParentCell() == null) {
             // Dev mode enabled? May already by added, or put in message cell by default.
             getControl().getCPrompt().getView().getParentCell().addDoc(vDev);
+        }
+
+        // The Phases ladder starts as a tab beside the stack until it is docked somewhere
+        final VPhases vPhases = getControl().getCPhases().getView();
+        if (vPhases.getParentCell() == null) {
+            final DragCell home = getControl().getCStack().getView().getParentCell() != null
+                    ? getControl().getCStack().getView().getParentCell()
+                    : getControl().getCPrompt().getView().getParentCell();
+            if (home != null) {
+                home.addDoc(vPhases);
+            }
         }
 
         //focus first enabled Prompt button if returning to match screen

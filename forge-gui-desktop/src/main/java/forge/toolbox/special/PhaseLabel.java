@@ -121,6 +121,15 @@ public class PhaseLabel extends JLabel {
         return this.enabled;
     }
 
+    /** Toggles the stop as a click does, for another control showing the same stop. */
+    public void toggle() {
+        this.enabled = !this.enabled;
+        if (this.onToggled != null) {
+            this.onToggled.run();
+        }
+        this.repaintOnlyThisLabel();
+    }
+
     /** Fires after the user toggles this label by clicking. */
     public void setOnToggled(final Runnable r) {
         this.onToggled = r;

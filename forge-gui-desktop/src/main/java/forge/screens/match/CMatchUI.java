@@ -108,6 +108,7 @@ import forge.screens.match.controllers.CDetailPicture;
 import forge.screens.match.controllers.CDev;
 import forge.screens.match.controllers.CDock;
 import forge.screens.match.controllers.CLog;
+import forge.screens.match.controllers.CPhases;
 import forge.screens.match.controllers.CPrompt;
 import forge.screens.match.controllers.CStack;
 import forge.screens.match.menus.CMatchUIMenus;
@@ -182,6 +183,7 @@ public final class CMatchUI
 
     private final CCombat cCombat = new CCombat();
     private final CDependencies cDependencies = new CDependencies(this);
+    private final CPhases cPhases = new CPhases(this);
     private final CDetailPicture cDetailPicture = new CDetailPicture(this);
     private final CDev cDev = new CDev(this);
     private final CDock cDock = new CDock(this);
@@ -201,6 +203,7 @@ public final class CMatchUI
         this.myDocs.put(EDocID.REPORT_STACK, getCStack().getView());
         this.myDocs.put(EDocID.REPORT_COMBAT, cCombat.getView());
         this.myDocs.put(EDocID.REPORT_DEPENDENCIES, cDependencies.getView());
+        this.myDocs.put(EDocID.REPORT_PHASES, cPhases.getView());
         this.myDocs.put(EDocID.REPORT_LOG, cLog.getView());
         this.myDocs.put(EDocID.DEV_MODE, getCDev().getView());
         this.myDocs.put(EDocID.BUTTON_DOCK, getCDock().getView());
@@ -354,6 +357,9 @@ public final class CMatchUI
     }
     public CStack getCStack() {
         return cStack;
+    }
+    public CPhases getCPhases() {
+        return cPhases;
     }
     /** Presses the prompt's OK button when it is enabled, as the pass-priority shortcut does. */
     public void pressOK() {
@@ -1032,6 +1038,7 @@ public final class CMatchUI
                 motionStage.phaseChanged(p, lbl);
             }
             cPrompt.updateText();
+            cPhases.update();
         }
 
         if (openAbilityMenu != null) { //ensure ability menu can't remain open between phases
@@ -1531,11 +1538,15 @@ public final class CMatchUI
                 final PhaseType phase = phases[p];
                 final PhaseLabel label = pi.getLabelFor(phase);
                 label.setEnabled(prefs.getPrefBoolean(keys[p - 1]));
-                label.setOnToggled(() -> pushSkipPhaseToControllers(player, phase));
+                label.setOnToggled(() -> {
+                    pushSkipPhaseToControllers(player, phase);
+                    cPhases.update();
+                });
                 label.setOnRightClick(() -> handleYieldMarkerToggle(player, phase, () -> {
                     label.setEnabled(true);
                     label.repaintOnlyThisLabel();
                     pushSkipPhaseToControllers(player, phase);
+                    cPhases.update();
                 }));
             }
         }
