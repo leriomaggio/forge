@@ -1,6 +1,7 @@
 package forge.screens.match.controllers;
 
-import java.util.Collections;
+import java.util.ArrayList;
+import java.util.List;
 
 import forge.game.GameView;
 import forge.game.phase.PhaseType;
@@ -12,8 +13,8 @@ import forge.screens.match.views.VPhases;
 import forge.toolbox.special.PhaseLabel;
 
 /**
- * Controls the Phases ladder. Its stops are the phase labels on the players'
- * fields, so both always show the same state.
+ * Controls the Phases ladder. Its stops and yield markers are the phase labels
+ * on the players' fields, so both always show the same state.
  */
 public class CPhases implements ICDoc {
     private final CMatchUI matchUI;
@@ -34,70 +35,67 @@ public class CPhases implements ICDoc {
         return game == null ? null : game.getPhase();
     }
 
-    /**
-     * Whether play stops at a step, on your turns or on opponents' turns.
-     * Opponents count as stopping when the first of them does.
-     */
-    public boolean isStop(final PhaseType phase, final boolean yours) {
-        for (final PlayerView player : players()) {
-            if (matchUI.isLocalPlayer(player) == yours) {
-                final PhaseLabel label = labelFor(player, phase);
-                return label != null && label.getEnabled();
-            }
-        }
-        return false;
-    }
-
-    /** Toggles a stop for you, or for every opponent at once. */
-    public void toggleStop(final PhaseType phase, final boolean yours) {
-        final boolean target = !isStop(phase, yours);
-        for (final PlayerView player : players()) {
-            if (matchUI.isLocalPlayer(player) == yours) {
-                final PhaseLabel label = labelFor(player, phase);
-                if (label != null && label.getEnabled() != target) {
-                    label.toggle();
-                }
-            }
-        }
-        view.refresh();
-    }
-
-    /** Whether a yield marker is on this step, on your turns or on an opponent's. */
-    public boolean isYieldMarked(final PhaseType phase, final boolean yours) {
-        for (final PlayerView player : players()) {
-            if (matchUI.isLocalPlayer(player) == yours) {
-                final PhaseLabel label = labelFor(player, phase);
-                if (label != null && label.isYieldMarked()) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Sets or clears a yield marker as a right-click on the field's phase strip
-     * does: on your turn, or on the first opponent's.
-     */
-    public void toggleYieldMarker(final PhaseType phase, final boolean yours) {
-        for (final PlayerView player : players()) {
-            if (matchUI.isLocalPlayer(player) == yours) {
-                final PhaseLabel label = labelFor(player, phase);
-                if (label != null) {
-                    label.rightClick();
-                }
-                break;
-            }
-        }
-        view.refresh();
-    }
-
-    private Iterable<PlayerView> players() {
+    /** The other players, in turn order, each with a column of stops. */
+    public List<PlayerView> getOpponents() {
+        final List<PlayerView> opponents = new ArrayList<>();
         final GameView game = matchUI.getGameView();
-        return game == null ? Collections.emptyList() : game.getPlayers();
+        if (game != null) {
+            for (final PlayerView player : game.getPlayers()) {
+                if (!matchUI.isLocalPlayer(player)) {
+                    opponents.add(player);
+                }
+            }
+        }
+        return opponents;
+    }
+
+    /** The player whose turns the right-hand column covers. */
+    public PlayerView getYou() {
+        final GameView game = matchUI.getGameView();
+        if (game != null) {
+            for (final PlayerView player : game.getPlayers()) {
+                if (matchUI.isLocalPlayer(player)) {
+                    return player;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Whether play stops at a step on this player's turns. */
+    public boolean isStop(final PhaseType phase, final PlayerView player) {
+        final PhaseLabel label = labelFor(player, phase);
+        return label != null && label.getEnabled();
+    }
+
+    /** Whether a yield marker is on this step of this player's turn. */
+    public boolean isYieldMarked(final PhaseType phase, final PlayerView player) {
+        final PhaseLabel label = labelFor(player, phase);
+        return label != null && label.isYieldMarked();
+    }
+
+    /** Toggles a stop, as a click on the player's phase strip does. */
+    public void toggleStop(final PhaseType phase, final PlayerView player) {
+        final PhaseLabel label = labelFor(player, phase);
+        if (label != null) {
+            label.toggle();
+        }
+        view.refresh();
+    }
+
+    /** Sets or clears a yield marker, as a right-click on the player's phase strip does. */
+    public void toggleYieldMarker(final PhaseType phase, final PlayerView player) {
+        final PhaseLabel label = labelFor(player, phase);
+        if (label != null) {
+            label.rightClick();
+        }
+        view.refresh();
     }
 
     private PhaseLabel labelFor(final PlayerView player, final PhaseType phase) {
+        if (player == null) {
+            return null;
+        }
         final VField field = matchUI.getFieldViewFor(player);
         return field == null ? null : field.getPhaseIndicator().getLabelFor(phase);
     }

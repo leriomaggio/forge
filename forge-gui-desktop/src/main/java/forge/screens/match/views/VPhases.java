@@ -14,10 +14,13 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 
+import java.util.List;
+
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 import forge.game.phase.PhaseType;
+import forge.game.player.PlayerView;
 import forge.gui.framework.DragCell;
 import forge.gui.framework.DragTab;
 import forge.gui.framework.EDocID;
@@ -30,8 +33,8 @@ import net.miginfocom.swing.MigLayout;
 
 /**
  * A dockable ladder of the turn's steps. The current step is filled in the
- * active phase colour. The dots beside each step are the stops: the left one
- * for opponents' turns, the right one for yours. Clicking a dot toggles the
+ * active phase colour. The dots beside each step are the stops: on the left
+ * one column per opponent, on the right one for your turns. Clicking a dot toggles the
  * same stop as the phase strip on the player's field, and right-clicking it
  * sets or clears a yield marker there, drawn as a chevron.
  */
@@ -46,6 +49,8 @@ public class VPhases implements IVDoc<CPhases> {
     private static final int MAX_ROW = 26;
     private static final int DOT = 10;
     private static final int DOT_ZONE = 24;
+    // the width of each opponent's column when there is more than one
+    private static final int OPP_COLUMN = 14;
 
     private DragCell parentCell;
     private final DragTab tab = new DragTab(Localizer.getInstance().getMessage("lblPhasesTab"));
@@ -104,26 +109,20 @@ public class VPhases implements IVDoc<CPhases> {
                     if (row < 0) {
                         return;
                     }
-                    final boolean right = SwingUtilities.isRightMouseButton(e);
-                    if (e.getX() < DOT_ZONE) {
-                        if (right) {
-                            controller.toggleYieldMarker(STEPS[row], false);
-                        } else {
-                            controller.toggleStop(STEPS[row], false);
-                        }
-                    } else if (e.getX() > getWidth() - DOT_ZONE) {
-                        if (right) {
-                            controller.toggleYieldMarker(STEPS[row], true);
-                        } else {
-                            controller.toggleStop(STEPS[row], true);
-                        }
+                    final PlayerView player = playerAt(e.getX());
+                    if (player == null) {
+                        return;
+                    }
+                    if (SwingUtilities.isRightMouseButton(e)) {
+                        controller.toggleYieldMarker(STEPS[row], player);
+                    } else {
+                        controller.toggleStop(STEPS[row], player);
                     }
                 }
 
                 @Override
                 public void mouseMoved(final MouseEvent e) {
-                    final boolean onDot = rowAt(e.getY()) >= 0
-                            && (e.getX() < DOT_ZONE || e.getX() > getWidth() - DOT_ZONE);
+                    final boolean onDot = rowAt(e.getY()) >= 0 && playerAt(e.getX()) != null;
                     setCursor(Cursor.getPredefinedCursor(onDot ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
                 }
             };
@@ -135,7 +134,37 @@ public class VPhases implements IVDoc<CPhases> {
         @Override
         public String getToolTipText(final MouseEvent e) {
             final int row = rowAt(e.getY());
-            return row < 0 ? null : Localizer.getInstance().getMessage("htmlPhaseTooltipFmt", STEPS[row].nameForUi);
+            if (row < 0) {
+                return null;
+            }
+            final PlayerView player = playerAt(e.getX());
+            final String step = player == null ? STEPS[row].nameForUi : STEPS[row].nameForUi + " \u00b7 " + player.getName();
+            return Localizer.getInstance().getMessage("htmlPhaseTooltipFmt", step);
+        }
+
+        // The left zone holds one column per opponent, or a single dot for one opponent
+        private int leftZone(final int opponents) {
+            return opponents <= 1 ? DOT_ZONE : opponents * OPP_COLUMN + 6;
+        }
+
+        private float opponentX(final int index, final int opponents) {
+            return opponents <= 1 ? DOT_ZONE / 2f : 4 + OPP_COLUMN * index + OPP_COLUMN / 2f;
+        }
+
+        // Whose stop a click at this x toggles, or null between the columns
+        private PlayerView playerAt(final int x) {
+            final List<PlayerView> opponents = controller.getOpponents();
+            if (x > getWidth() - DOT_ZONE) {
+                return controller.getYou();
+            }
+            if (x >= leftZone(opponents.size()) || opponents.isEmpty()) {
+                return null;
+            }
+            if (opponents.size() == 1) {
+                return opponents.get(0);
+            }
+            final int index = (x - 4) / OPP_COLUMN;
+            return index >= 0 && index < opponents.size() ? opponents.get(index) : null;
         }
 
         private int headerHeight() {
@@ -167,17 +196,28 @@ public class VPhases implements IVDoc<CPhases> {
             final Color current = FSkin.getColor(FSkin.Colors.CLR_PHASE_ACTIVE_ENABLED).getColor();
             final Color oppOn = FSkin.getColor(FSkin.Colors.CLR_PHASE_INACTIVE_ENABLED).getColor();
             final int w = getWidth();
+            final List<PlayerView> opponents = controller.getOpponents();
+            final PlayerView you = controller.getYou();
+            final int left = leftZone(opponents.size());
 
-            // header: whose stops each column holds
+            // header: whose stops each column holds, by initial when there are several opponents
             g2.setFont(smallFont());
             FontMetrics fm = g2.getFontMetrics();
             g2.setColor(muted);
             final int headerBase = fm.getAscent() + 1;
-            g2.drawString(localizer.getMessage("lblPhasesOpp"), 2, headerBase);
+            if (opponents.size() <= 1) {
+                g2.drawString(localizer.getMessage("lblPhasesOpp"), 2, headerBase);
+            } else {
+                for (int o = 0; o < opponents.size(); o++) {
+                    final String name = opponents.get(o).getName();
+                    final String initial = name == null || name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
+                    g2.drawString(initial, opponentX(o, opponents.size()) - fm.stringWidth(initial) / 2f, headerBase);
+                }
+            }
             final String stops = localizer.getMessage("lblPhasesStops");
             g2.drawString(stops, (w - fm.stringWidth(stops)) / 2, headerBase);
-            final String you = localizer.getMessage("lblPhasesYou");
-            g2.drawString(you, w - fm.stringWidth(you) - 2, headerBase);
+            final String youLabel = localizer.getMessage("lblPhasesYou");
+            g2.drawString(youLabel, w - fm.stringWidth(youLabel) - 2, headerBase);
 
             final PhaseType now = controller.getCurrentPhase();
             final int nowIndex = indexOf(now);
@@ -191,22 +231,25 @@ public class VPhases implements IVDoc<CPhases> {
                     g2.fill(new RoundRectangle2D.Float(0, y + 1, w - 1, rowH - 2, 8, 8));
                 }
                 final Color fg = isNow ? FSkin.getHighContrastColor(current) : i < nowIndex ? muted : text;
-                if (controller.isYieldMarked(STEPS[i], false)) {
-                    drawMarker(g2, DOT_ZONE / 2f, y + rowH / 2f);
-                } else {
-                    drawDot(g2, DOT_ZONE / 2f, y + rowH / 2f, controller.isStop(STEPS[i], false), isNow ? fg : oppOn, muted);
+                for (int o = 0; o < opponents.size(); o++) {
+                    final float cx = opponentX(o, opponents.size());
+                    if (controller.isYieldMarked(STEPS[i], opponents.get(o))) {
+                        drawMarker(g2, cx, y + rowH / 2f);
+                    } else {
+                        drawDot(g2, cx, y + rowH / 2f, controller.isStop(STEPS[i], opponents.get(o)), isNow ? fg : oppOn, muted);
+                    }
                 }
-                if (controller.isYieldMarked(STEPS[i], true)) {
+                if (controller.isYieldMarked(STEPS[i], you)) {
                     drawMarker(g2, w - DOT_ZONE / 2f, y + rowH / 2f);
                 } else {
-                    drawDot(g2, w - DOT_ZONE / 2f, y + rowH / 2f, controller.isStop(STEPS[i], true), isNow ? fg : current, muted);
+                    drawDot(g2, w - DOT_ZONE / 2f, y + rowH / 2f, controller.isStop(STEPS[i], you), isNow ? fg : current, muted);
                 }
 
                 g2.setFont(isNow ? rowFont.deriveFont(Font.BOLD) : rowFont);
                 fm = g2.getFontMetrics();
-                final String name = clip(STEPS[i].nameForUi, fm, w - 2 * DOT_ZONE - 4);
+                final String name = clip(STEPS[i].nameForUi, fm, w - left - DOT_ZONE - 4);
                 g2.setColor(fg);
-                g2.drawString(name, (w - fm.stringWidth(name)) / 2, y + (rowH - fm.getHeight()) / 2 + fm.getAscent());
+                g2.drawString(name, left + (w - left - DOT_ZONE - fm.stringWidth(name)) / 2, y + (rowH - fm.getHeight()) / 2 + fm.getAscent());
             }
             g2.dispose();
         }
