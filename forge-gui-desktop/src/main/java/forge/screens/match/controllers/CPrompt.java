@@ -34,6 +34,7 @@ import javax.swing.JButton;
 import forge.game.GameView;
 import forge.game.card.CardView;
 import forge.gui.FThreads;
+import forge.gui.UiCommand;
 import forge.gui.framework.ICDoc;
 import forge.gui.framework.SDisplayUtil;
 import forge.localinstance.properties.ForgePreferences;
@@ -41,6 +42,7 @@ import forge.model.FModel;
 import forge.screens.match.CMatchUI;
 import forge.screens.match.views.VPrompt;
 import forge.toolbox.FSkin;
+import forge.util.Localizer;
 
 /**
  * Controls the prompt panel in the match UI.
@@ -121,6 +123,9 @@ public class CPrompt implements ICDoc {
     public void initialize() {
         _initButton(view.getBtnCancel(), actCancel);
         _initButton(view.getBtnOK(), actOK);
+        view.getBtnRespond().setCommand((UiCommand) matchUI::passUntilStackResolves);
+        view.getBtnPassTurn().setCommand((UiCommand) matchUI::passTurn);
+        view.getBtnClearYields().setCommand((UiCommand) matchUI::clearYields);
     }
 
     private static Dialog getActiveDialog(boolean modalOnly)
@@ -182,8 +187,19 @@ public class CPrompt implements ICDoc {
         if (game == null) {
             return;
         }
-        final String text = String.format("T:%d G:%d/%d [%s]", game.getTurn(), game.getNumPlayedGamesInMatch() + 1, game.getNumGamesInMatch(), game.getGameType());
-        view.getLblGames().setText(text);
+        // The decision panel's title: whose turn and which step
+        final Localizer localizer = Localizer.getInstance();
+        final StringBuilder text = new StringBuilder(localizer.getMessage("lblTurn")).append(' ').append(game.getTurn());
+        if (game.getPlayerTurn() != null) {
+            text.append(" \u00b7 ").append(game.getPlayerTurn().getName());
+        }
+        if (game.getPhase() != null) {
+            text.append(" \u00b7 ").append(game.getPhase().nameForUi);
+        }
+        if (game.getNumGamesInMatch() > 1) {
+            text.append(String.format("  [%d/%d]", game.getNumPlayedGamesInMatch() + 1, game.getNumGamesInMatch()));
+        }
+        view.getLblGames().setText(text.toString());
         view.getLblGames().setToolTipText(String.format("%s: Game #%d of %d, turn %d", game.getGameType(), game.getNumPlayedGamesInMatch() + 1, game.getNumGamesInMatch(), game.getTurn()));
     }
 }

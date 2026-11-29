@@ -29,6 +29,7 @@ import javax.swing.JPanel;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
 
+import forge.control.KeyboardShortcuts;
 import forge.game.card.CardView;
 import forge.gui.framework.DragCell;
 import forge.gui.framework.DragTab;
@@ -61,6 +62,10 @@ public class VPrompt implements IVDoc<CPrompt> {
     // Various components
     private final FButton btnOK = new FButton(localizer.getMessage("lblOK"));
     private final FButton btnCancel = new FButton(localizer.getMessage("lblCancel"));
+    // The decision panel's intents, each with the key that also does it
+    private final FButton btnRespond = intentButton();
+    private final FButton btnPassTurn = intentButton();
+    private final FButton btnClearYields = intentButton();
     private final FHtmlViewer tarMessage = new FHtmlViewer();
     private final FScrollPane messageScroller = new FScrollPane(tarMessage, false,
     		ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
@@ -140,6 +145,37 @@ public class VPrompt implements IVDoc<CPrompt> {
 
         container.add(btnOK, constraints);
         container.add(btnCancel, constraints);
+
+        if (!prefs.getPrefBoolean(FPref.UI_COMPACT_PROMPT)) {
+            final JPanel intents = new JPanel(new MigLayout("insets 0, gap 2px!, fill", "[33%][33%][34%]"));
+            intents.setOpaque(false);
+            labelIntent(btnRespond, "lblIntentRespond", "lblSHORTCUT_PASS_UNTIL_STACK_RESOLVES",
+                    FPref.SHORTCUT_PASS_UNTIL_STACK_RESOLVES);
+            labelIntent(btnPassTurn, "lblIntentPassTurn", "lblSHORTCUT_PASS_TURN", FPref.SHORTCUT_PASS_TURN);
+            labelIntent(btnClearYields, "lblIntentClearYields", "lblSHORTCUT_CLEAR_YIELDS", FPref.SHORTCUT_CLEAR_YIELDS);
+            intents.add(btnRespond, "w 10:33%, h 22px!");
+            intents.add(btnPassTurn, "w 10:33%, h 22px!");
+            intents.add(btnClearYields, "w 10:34%, h 22px!");
+            container.add(intents, "span 2, w 10:100%, gaptop 2px!");
+        }
+        final String okKey = KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_PASS_PRIORITY);
+        btnOK.setToolTipText(okKey.isEmpty() ? null : okKey);
+    }
+
+    // Not focusable, so Space and Enter keep going to OK or Cancel
+    private static FButton intentButton() {
+        final FButton button = new FButton();
+        button.setFont(FSkin.getRelativeFont(11));
+        button.setFocusable(false);
+        return button;
+    }
+
+    // An intent's short label followed by its key, with the shortcut's full description as tooltip
+    private void labelIntent(final FButton button, final String labelKey, final String descriptionKey, final FPref shortcut) {
+        final String label = localizer.getMessage(labelKey);
+        final String key = KeyboardShortcuts.getShortcutDisplayText(shortcut);
+        button.setText(key.isEmpty() ? label : label + "  " + key);
+        button.setToolTipText(localizer.getMessage(descriptionKey));
     }
 
     /* (non-Javadoc)
@@ -191,6 +227,18 @@ public class VPrompt implements IVDoc<CPrompt> {
     /** @return {@link javax.swing.JButton} */
     public FButton getBtnCancel() {
         return this.btnCancel;
+    }
+
+    public FButton getBtnRespond() {
+        return btnRespond;
+    }
+
+    public FButton getBtnPassTurn() {
+        return btnPassTurn;
+    }
+
+    public FButton getBtnClearYields() {
+        return btnClearYields;
     }
 
     /** @return {@link javax.swing.JTextArea} */

@@ -24,7 +24,6 @@ import forge.gui.framework.EDocID;
 import forge.gui.framework.SDisplayUtil;
 import forge.localinstance.properties.ForgePreferences;
 import forge.gamemodes.match.YieldController;
-import forge.gamemodes.match.YieldUpdate;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import forge.player.AutoYieldStore.TriggerDecision;
@@ -132,7 +131,7 @@ public class KeyboardShortcuts {
             public void actionPerformed(final ActionEvent e) {
                 if (!Singletons.getControl().getCurrentScreen().isMatchScreen()) { return; }
                 if (matchUI == null) { return; }
-                YieldController.endTurn(matchUI.getGameController(), matchUI.getCurrentPlayer());
+                matchUI.passTurn();
             }
         };
 
@@ -151,8 +150,8 @@ public class KeyboardShortcuts {
             @Override
             public void actionPerformed(final ActionEvent e) {
                 if (!Singletons.getControl().getCurrentScreen().isMatchScreen()) { return; }
-                if (matchUI == null || matchUI.getGameController() == null) { return; }
-                matchUI.getGameController().getYieldController().clearActiveYieldAndDispatch();
+                if (matchUI == null) { return; }
+                matchUI.clearYields();
             }
         };
 
@@ -161,9 +160,8 @@ public class KeyboardShortcuts {
             @Override
             public void actionPerformed(final ActionEvent e) {
                 if (!Singletons.getControl().getCurrentScreen().isMatchScreen()) { return; }
-                if (matchUI == null || matchUI.getGameController() == null) { return; }
-                matchUI.getGameController().sendYieldUpdate(
-                        new YieldUpdate.StackYield(matchUI.getCurrentPlayer(), true, true));
+                if (matchUI == null) { return; }
+                matchUI.passUntilStackResolves();
             }
         };
 

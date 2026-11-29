@@ -67,7 +67,9 @@ import forge.game.zone.ZoneType;
 import forge.util.IHasForgeLog;
 import forge.gamemodes.match.DrawOfferMessage;
 import forge.gamemodes.match.Selection;
+import forge.gamemodes.match.YieldController;
 import forge.gamemodes.match.YieldMarker;
+import forge.gamemodes.match.YieldUpdate;
 import forge.gamemodes.net.NetworkGuiGame;
 import forge.gamemodes.net.client.FGameClient;
 import forge.interfaces.IGameController;
@@ -357,6 +359,27 @@ public final class CMatchUI
     public void pressOK() {
         if (view.getBtnOK().isEnabled()) {
             view.getBtnOK().doClick();
+        }
+    }
+
+    /** Passes priority until the end of the turn or an interruption. */
+    public void passTurn() {
+        if (getGameController() != null) {
+            YieldController.endTurn(getGameController(), getCurrentPlayer());
+        }
+    }
+
+    /** Passes priority until the stack resolves or something interrupts. */
+    public void passUntilStackResolves() {
+        if (getGameController() != null) {
+            getGameController().sendYieldUpdate(new YieldUpdate.StackYield(getCurrentPlayer(), true, true));
+        }
+    }
+
+    /** Stops all passing and yields. */
+    public void clearYields() {
+        if (getGameController() != null) {
+            getGameController().getYieldController().clearActiveYieldAndDispatch();
         }
     }
 
@@ -1008,6 +1031,7 @@ public final class CMatchUI
                 }
                 motionStage.phaseChanged(p, lbl);
             }
+            cPrompt.updateText();
         }
 
         if (openAbilityMenu != null) { //ensure ability menu can't remain open between phases
