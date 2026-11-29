@@ -117,6 +117,11 @@ public class CField implements ICDoc {
 
         view.getDetailsPanel().setupMouseActions(zoneActionFactory, zoneRightClick, manaAction);
         view.getDetailsPanel().setZoneCountListener(matchUI.getMotionStage()::pulse);
+        view.getDetailsPanel().setDrawListener(n -> {
+            if (!matchUI.isLocalPlayer(player)) {
+                matchUI.getMotionStage().opponentDrew(player, n);
+            }
+        });
     }
 
     public final CMatchUI getMatchUI() {

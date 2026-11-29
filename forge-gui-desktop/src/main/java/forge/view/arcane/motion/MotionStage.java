@@ -23,6 +23,8 @@ import java.util.WeakHashMap;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
+import forge.ImageCache;
+import forge.ImageKeys;
 import forge.game.GameEntityView;
 import forge.game.GameView;
 import forge.game.card.CardView;
@@ -86,6 +88,9 @@ public final class MotionStage {
     private static final long LUNGE_MILLIS = 100;
     private static final long RETURN_MILLIS = 280;
     private static final long STRIKE_STAGGER_MILLIS = 60;
+    private static final long OPPONENT_GLIDE_MILLIS = 300;
+    private static final double MINI_WIDTH = 24;
+    private static final double MINI_HEIGHT = 34;
     private static final double WINDBACK_PX = 5;
     private static final double LUNGE_AT_CARD_PX = 18;
     private static final double LUNGE_AT_PLAYER_PX = 26;
@@ -349,9 +354,99 @@ public final class MotionStage {
             glide(sprite, panel, origin.rect);
         } else if (panel.getCard().isToken()) {
             grow(sprite, panel);
-        } else {
+        } else if (!fromOpponentHand(sprite, panel)) {
             fadeIn(sprite, panel);
         }
+    }
+
+    /**
+     * M5: an opponent's card arrives with no source on screen. A face-down mini
+     * card glides from their hand count to the slot, then the card fades in.
+     * Returns false when there is no hand count or card back to glide from.
+     */
+    private boolean fromOpponentHand(final Sprite sprite, final CardPanel panel) {
+        final PlayerView controller = panel.getCard().getController();
+        if (controller == null || matchUI.isLocalPlayer(controller)) {
+            return false;
+        }
+        final Rectangle2D hand = zoneLabelRect(controller, ZoneType.Hand);
+        final BufferedImage back = cardBack();
+        if (hand == null || back == null) {
+            return false;
+        }
+        sprite.alpha = 0;
+        MotionLayer.get().changed(sprite);
+        final Rectangle2D to = cardRect(panel);
+        miniFlight(back, miniRect(hand), to, 0, OPPONENT_GLIDE_MILLIS, () -> fadeIn(sprite, panel));
+        return true;
+    }
+
+    /**
+     * M8: an opponent drew. Face-down mini cards fly from their library count
+     * to their hand count, one after another. The local player's draws are
+     * played by the hand itself.
+     */
+    public void opponentDrew(final PlayerView player, final int count) {
+        if (count <= 0 || count > MAX_DRAWS || !isEnabled() || !matchUI.isCurrentScreen()) {
+            return;
+        }
+        final Rectangle2D library = zoneLabelRect(player, ZoneType.Library);
+        final Rectangle2D hand = zoneLabelRect(player, ZoneType.Hand);
+        final BufferedImage back = cardBack();
+        if (library == null || hand == null || back == null) {
+            return;
+        }
+        final Rectangle2D from = miniRect(library);
+        final Rectangle2D to = miniRect(hand);
+        final long travel = travelMillis(from, to);
+        beat(Beat.DRAW, () -> {
+            for (int i = 0; i < count; i++) {
+                miniFlight(back, from, to, i * DRAW_STAGGER_MILLIS, travel, null);
+            }
+        });
+    }
+
+    // A face-down card flying between two rectangles, growing or shrinking to fit the second
+    private void miniFlight(final BufferedImage back, final Rectangle2D from, final Rectangle2D to,
+            final long delay, final long travel, final Runnable after) {
+        final Sprite mini = new Sprite(back);
+        mini.setCardRect(from, 1);
+        mini.alpha = 0;
+        MotionLayer.get().add(mini);
+        final long total = delay + travel;
+        new Animation(total, Easing.LINEAR) {
+            @Override
+            protected void update(final float t) {
+                final double elapsed = t * total - delay;
+                if (elapsed < 0) {
+                    return;
+                }
+                final double p = Easing.EASE_OUT.apply((float) Math.min(1, elapsed / travel));
+                mini.setCardRect(new Rectangle2D.Double(
+                        lerp(from.getX(), to.getX(), p), lerp(from.getY(), to.getY(), p),
+                        lerp(from.getWidth(), to.getWidth(), p), lerp(from.getHeight(), to.getHeight(), p)), 1);
+                mini.alpha = 1;
+                MotionLayer.get().changed(mini);
+            }
+
+            @Override
+            protected void onEnd() {
+                MotionLayer.get().remove(mini);
+                if (after != null) {
+                    after.run();
+                }
+            }
+        }.run();
+    }
+
+    // A small card centred on a zone count label
+    private static Rectangle2D miniRect(final Rectangle2D label) {
+        return new Rectangle2D.Double(label.getCenterX() - MINI_WIDTH / 2.0, label.getCenterY() - MINI_HEIGHT / 2.0,
+                MINI_WIDTH, MINI_HEIGHT);
+    }
+
+    private static BufferedImage cardBack() {
+        return ImageCache.getOriginalImage(ImageKeys.getTokenKey(ImageKeys.HIDDEN_CARD), true, null);
     }
 
     // M4: from the hand slot to the battlefield slot, landing a little small for the settle

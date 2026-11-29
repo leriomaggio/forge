@@ -7,6 +7,7 @@ import java.awt.event.MouseEvent;
 import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 import java.util.function.Function;
 
 import javax.swing.*;
@@ -38,6 +39,7 @@ public class PlayerDetailsPanel extends JPanel {
     private final List<DetailLabelMana> manaLabels = new ArrayList<>();
     private final DetailLabelExtra extraLabel;
     private Consumer<Component> zoneCountListener;
+    private IntConsumer drawListener;
 
     public PlayerDetailsPanel(final PlayerView player, final EnumSet<ZoneType> supportedZones) {
         this.player = player;
@@ -139,6 +141,10 @@ public class PlayerDetailsPanel extends JPanel {
      * Handles observer update of player Zones - hand, graveyard, etc.
      */
     public void updateZones() {
+        final DetailLabelZone hand = zoneLabels.get(ZoneType.Hand);
+        final DetailLabelZone library = zoneLabels.get(ZoneType.Library);
+        final int handBefore = hand == null ? -1 : hand.shownCount;
+        final int libraryBefore = library == null ? -1 : library.shownCount;
         for (DetailLabelZone zone : this.zoneLabels.values()) {
             final int before = zone.shownCount;
             zone.onContentUpdate();
@@ -147,6 +153,18 @@ public class PlayerDetailsPanel extends JPanel {
             }
         }
         extraLabel.onContentUpdate();
+        // a draw: the library shrank and the hand grew by as much or more
+        if (drawListener != null && handBefore >= 0 && libraryBefore >= 0) {
+            final int drawn = Math.min(hand.shownCount - handBefore, libraryBefore - library.shownCount);
+            if (drawn > 0) {
+                drawListener.accept(drawn);
+            }
+        }
+    }
+
+    /** Sets what to call with the number of cards drawn when a zone update shows a draw. */
+    public void setDrawListener(final IntConsumer listener) {
+        drawListener = listener;
     }
 
     /** Sets what to call with a zone's count label when its count changes after the first update. */
