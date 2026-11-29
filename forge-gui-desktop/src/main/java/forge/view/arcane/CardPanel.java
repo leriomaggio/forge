@@ -139,6 +139,9 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
     private boolean isSelected;
     // How strongly the hover frame is drawn, eased when the mouse enters or leaves
     private float hoverAmount;
+    private static final int HAND_LIFT = 12;
+    private static final int BATTLEFIELD_LIFT = 4;
+    private static final int LIFT_FRAME_ROOM = 3;
     private Animation hoverAnimation;
     // The inner highlight the card should show, the one it is drawing and how strongly
     private Color innerTarget;
@@ -456,8 +459,36 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
             final float edgeOffset = cardWidth / 2f;
             g2d.rotate(presentedTappedAngle, cardXOffset + edgeOffset, (cardYOffset + cardHeight)
                     - edgeOffset);
+        } else if (hoverAmount > 0f) {
+            final int lift = Math.round(maxLift() * hoverAmount);
+            if (lift > 0) {
+                g2d = (Graphics2D) g2d.create();
+                g2d.translate(0, -lift);
+            }
         }
         super.paint(g2d);
+    }
+
+    /**
+     * M31: how far a hovered card rises, 12 px in a hand and 4 px on the
+     * battlefield. It stays inside the visible room the panel keeps above the
+     * card for turning, so the panel's bounds and hit area don't change.
+     */
+    private int maxLift() {
+        if (card == null || isAnimationPanel || !MotionStage.isEnabled()) {
+            return 0;
+        }
+        final int lift;
+        if (ZoneType.Hand.equals(card.getZone())) {
+            lift = HAND_LIFT;
+        } else if (ZoneType.Battlefield.equals(card.getZone())) {
+            lift = BATTLEFIELD_LIFT;
+        } else {
+            return 0;
+        }
+        // stay below whatever clips the panel's top, with room for the hover frame
+        final int room = cardYOffset - getVisibleRect().y - LIFT_FRAME_ROOM;
+        return Math.max(0, Math.min(lift, room));
     }
 
     @Override
