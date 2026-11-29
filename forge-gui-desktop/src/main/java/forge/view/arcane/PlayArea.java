@@ -89,7 +89,7 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
 
     // M23 to M26: during combat, attackers and blockers leave their rows for a red zone row on the
     // edge facing the other players, drawn on a band, so the two sides of a fight meet across it
-    private static final int RED_ZONE_LABEL_W = 16;
+    private static final int RED_ZONE_LABEL_W = 18;
     private static final int RED_ZONE_PAD = 3;
     private boolean redZoneActive;
     private Rectangle redZone;
@@ -687,7 +687,8 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
             g2.drawRoundRect(band.x + 1, band.y, band.width - 3, band.height - 1, 10, 10);
 
             final String label = Localizer.getInstance().getMessage("lblRedZone").toUpperCase();
-            g2.setFont(FSkin.getRelativeFont(10).getBaseFont().deriveFont(Font.BOLD));
+            g2.setColor(new Color(edge.getRed(), edge.getGreen(), edge.getBlue(), 230));
+            g2.setFont(FSkin.getRelativeFont(11).getBaseFont().deriveFont(Font.BOLD));
             final FontMetrics fm = g2.getFontMetrics();
             final int length = fm.stringWidth(label);
             if (length + 8 <= band.height) {
