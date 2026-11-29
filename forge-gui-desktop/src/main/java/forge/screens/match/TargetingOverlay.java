@@ -17,6 +17,7 @@
  */
 package forge.screens.match;
 
+import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -107,6 +108,11 @@ public class TargetingOverlay {
     private static final long GROW_MILLIS = 200;
     private final Map<Arc, Long> growing = new HashMap<>();
     private Animation growTicker;
+    // M22: arrows that just went away, fading out in the colour of the list they were in
+    private static final long FADE_MILLIS = 140;
+    private enum ArcKind { FRIEND, FOE_ATK, FOE_DEF }
+    private final Map<Arc, ArcKind> fadingKinds = new HashMap<>();
+    private final Map<Arc, Long> fadingSince = new HashMap<>();
 
     private final Set<CardView> cardsVisualized = new HashSet<>();
     private CardPanel activePanel = null;
@@ -568,17 +574,25 @@ public class TargetingOverlay {
         final long start = System.nanoTime();
         boolean added = false;
         for (final Arc arc : now) {
+            fadingKinds.remove(arc);
+            fadingSince.remove(arc);
             if (!before.contains(arc) && !growing.containsKey(arc)) {
                 growing.put(arc, start);
                 added = true;
             }
         }
+        added |= noteGone(paintedFriend, now, ArcKind.FRIEND, start);
+        added |= noteGone(paintedFoeAtk, now, ArcKind.FOE_ATK, start);
+        added |= noteGone(paintedFoeDef, now, ArcKind.FOE_DEF, start);
         if (added && growTicker == null) {
             growTicker = new Animation(GROW_MILLIS, Easing.LINEAR) {
                 @Override
                 protected void update(final float p) {
                     Rectangle dirty = null;
                     for (final Arc arc : growing.keySet()) {
+                        dirty = union(dirty, pnl.getArrowBounds(arc));
+                    }
+                    for (final Arc arc : fadingKinds.keySet()) {
                         dirty = union(dirty, pnl.getArrowBounds(arc));
                     }
                     if (dirty != null) {
@@ -589,12 +603,44 @@ public class TargetingOverlay {
                 @Override
                 protected void onEnd() {
                     growTicker = null;
+                    Rectangle dirty = null;
+                    for (final Arc arc : fadingKinds.keySet()) {
+                        dirty = union(dirty, pnl.getArrowBounds(arc));
+                    }
                     growing.clear();
+                    fadingKinds.clear();
+                    fadingSince.clear();
+                    if (dirty != null) {
+                        pnl.repaint(dirty);
+                    }
                     repaintArcs();
                 }
             };
             growTicker.run();
         }
+    }
+
+    // Arrows painted last time and gone now start fading out where they were
+    private boolean noteGone(final List<Arc> painted, final Set<Arc> now, final ArcKind kind, final long start) {
+        boolean added = false;
+        for (final Arc arc : painted) {
+            if (!now.contains(arc) && !fadingKinds.containsKey(arc)) {
+                fadingKinds.put(arc, kind);
+                fadingSince.put(arc, start);
+                added = true;
+            }
+        }
+        return added;
+    }
+
+    // How much of a fading arrow is left, from 1 down to 0
+    private float fadeLeft(final Arc arc) {
+        final Long start = fadingSince.get(arc);
+        if (start == null) {
+            return 0f;
+        }
+        final float t = (System.nanoTime() - start) / 1_000_000f / Math.max(1, Animation.scaled(FADE_MILLIS));
+        return Math.max(0f, 1f - t);
     }
 
     // How far an arrow has grown toward its target, eased, from 0 to 1
@@ -737,7 +783,7 @@ public class TargetingOverlay {
 
             repaintChangedArcs(g);
 
-            if (arcsFoeAtk.isEmpty() && arcsFoeDef.isEmpty() && arcsFriend.isEmpty()) {
+            if (arcsFoeAtk.isEmpty() && arcsFoeDef.isEmpty() && arcsFriend.isEmpty() && fadingKinds.isEmpty()) {
                 return;
             }
 
@@ -761,6 +807,20 @@ public class TargetingOverlay {
             drawArcs(g2d, colorOther, arcsFriend);
             drawArcs(g2d, colorCombatAtk, arcsFoeAtk);
             drawArcs(g2d, colorCombat, arcsFoeDef);
+
+            for (final Map.Entry<Arc, ArcKind> gone : fadingKinds.entrySet()) {
+                final float left = fadeLeft(gone.getKey());
+                if (left <= 0f) {
+                    continue;
+                }
+                final Color base = gone.getValue() == ArcKind.FRIEND ? colorOther
+                        : gone.getValue() == ArcKind.FOE_ATK ? colorCombatAtk : colorCombat;
+                final Graphics2D faded = (Graphics2D) g2d.create();
+                faded.setComposite(AlphaComposite.SrcOver.derive(left));
+                final Arc arc = gone.getKey();
+                drawArrow(faded, arc.x1, arc.y1, arc.x2, arc.y2, base);
+                faded.dispose();
+            }
         }
 
         // Arrows are assembled while painting, so arrows that moved or went away outside
