@@ -7,6 +7,7 @@ import java.awt.EventQueue;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -76,6 +77,8 @@ public final class MotionStage {
     private final CMatchUI matchUI;
     // Ghosts captured in this update and not started yet, so a hand can claim the one coming to it
     private final Map<Integer, Ghost> pendingGhosts = new HashMap<>();
+    // M17: where the last strike on a card came from, so it recoils away from it
+    private final Map<Integer, Point2D> hitFrom = new HashMap<>();
     /** Cards lunging in combat, so a card that dies is put back before it leaves. */
     private final Map<CardPanel, Animation> strikes = new IdentityHashMap<>();
     // Damage, counters, power and toughness each panel last showed, so a change can be played
@@ -89,6 +92,10 @@ public final class MotionStage {
     private static final long RETURN_MILLIS = 280;
     private static final long STRIKE_STAGGER_MILLIS = 60;
     private static final long OPPONENT_GLIDE_MILLIS = 300;
+    private static final long RECOIL_OUT_MILLIS = 70;
+    private static final long RECOIL_SETTLE_MILLIS = 400;
+    private static final double RECOIL_PX = 6;
+    private static final double RECOIL_DEGREES = 1;
     private static final double MINI_WIDTH = 24;
     private static final double MINI_HEIGHT = 34;
     private static final double WINDBACK_PX = 5;
@@ -695,9 +702,11 @@ public final class MotionStage {
         }
         final Rectangle2D rect = cardRect(panel);
         final Rectangle2D pt = ptRect(panel, rect);
+        final Point2D source = hitFrom.remove(card.getId());
         beat(Beat.COMBAT, () -> atHit(() -> {
             if (now[0] > before[0]) {
                 impact(rect, now[0] - before[0]);
+                recoil(panel, source);
             }
             if (now[1] != before[1]) {
                 final int delta = now[1] - before[1];
@@ -725,6 +734,61 @@ public final class MotionStage {
                 ring(ringRect, color, PULSE_MILLIS);
             }
         }));
+    }
+
+    /**
+     * M17: a damaged card is knocked 6 px and 1 degree away from what hit it,
+     * or down when that isn't known, and settles back. A card that is moving
+     * already, or has left, stays as it is.
+     */
+    private void recoil(final CardPanel panel, final Point2D source) {
+        if (!panel.isShowing() || panel.isPresentationHidden() || panel.getParent() == null) {
+            return;
+        }
+        final BufferedImage image = snapshot(panel);
+        if (image == null) {
+            return;
+        }
+        final Rectangle2D home = panelRect(panel);
+        final Rectangle2D card = cardRect(panel);
+        double dx = 0, dy = 1;
+        if (source != null) {
+            final double ax = card.getCenterX() - source.getX(), ay = card.getCenterY() - source.getY();
+            final double length = Math.hypot(ax, ay);
+            if (length >= 1) {
+                dx = ax / length;
+                dy = ay / length;
+            }
+        }
+        final double ux = dx, uy = dy;
+        // tilt away: clockwise when knocked to the right
+        final double tilt = Math.toRadians(RECOIL_DEGREES) * (ux >= 0 ? 1 : -1);
+        final Sprite sprite = new Sprite(image);
+        sprite.setCardRect(home, 1);
+        panel.setPresentationHidden(true);
+        MotionLayer.get().add(sprite);
+        final long total = RECOIL_OUT_MILLIS + RECOIL_SETTLE_MILLIS;
+        final Animation recoil = new Animation(total, Easing.LINEAR) {
+            @Override
+            protected void update(final float t) {
+                final double elapsed = t * total;
+                final double amount = elapsed < RECOIL_OUT_MILLIS
+                        ? Easing.EASE_OUT.apply((float) (elapsed / RECOIL_OUT_MILLIS))
+                        : 1 - Easing.EASE_OUT.apply((float) ((elapsed - RECOIL_OUT_MILLIS) / RECOIL_SETTLE_MILLIS));
+                sprite.x = home.getX() + ux * RECOIL_PX * amount;
+                sprite.y = home.getY() + uy * RECOIL_PX * amount;
+                sprite.angle = tilt * amount;
+                MotionLayer.get().changed(sprite);
+            }
+
+            @Override
+            protected void onEnd() {
+                strikes.remove(panel);
+                land(sprite, panel);
+            }
+        };
+        strikes.put(panel, recoil); // a card that dies mid-recoil is put back before it leaves
+        recoil.run();
     }
 
     // M17: a ring bursts from the card's centre and the damage rises off it
@@ -1082,6 +1146,7 @@ public final class MotionStage {
      * the zones update, so cards that die are still shown.
      */
     public void combatStrikes(final Map<CardView, GameEntityView> strikes) {
+        hitFrom.clear();
         if (strikes.isEmpty() || !isEnabled() || !matchUI.isCurrentScreen()) {
             return;
         }
@@ -1104,6 +1169,8 @@ public final class MotionStage {
                 final CardPanel hitPanel = findBattlefieldPanel(hit.getId());
                 if (hitPanel != null && hitPanel.isShowing()) {
                     target = cardRect(hitPanel);
+                    final Rectangle2D from = cardRect(panel);
+                    hitFrom.put(hit.getId(), new Point2D.Double(from.getCenterX(), from.getCenterY()));
                 }
             }
             if (target != null) {
@@ -1275,6 +1342,7 @@ public final class MotionStage {
             @Override
             protected void update(final float p) {
                 sprite.shade = 0.55 * p;
+                sprite.gray = p;
                 sprite.y = startY + 6 * p;
                 sprite.alpha = 1 - 0.3 * p;
                 MotionLayer.get().changed(sprite);

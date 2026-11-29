@@ -27,6 +27,9 @@ final class Sprite implements Drawn {
     double glow;
     /** Strength of a black wash over the card, from 0 to 1, for darkness. */
     double shade;
+    /** How far the card is drained of colour, from 0 to 1. */
+    double gray;
+    private BufferedImage grayImage;
 
     Sprite(final BufferedImage image) {
         this.image = image;
@@ -62,11 +65,36 @@ final class Sprite implements Drawn {
             }
             g2d.drawImage(image, (int) Math.round(x), (int) Math.round(y),
                     (int) Math.round(width), (int) Math.round(height), null);
+            if (gray > 0) {
+                g2d.setComposite(AlphaComposite.SrcOver.derive((float) (alpha * Math.min(1, gray))));
+                g2d.drawImage(grayImage(), (int) Math.round(x), (int) Math.round(y),
+                        (int) Math.round(width), (int) Math.round(height), null);
+            }
             wash(g2d, Color.WHITE, glow);
             wash(g2d, Color.BLACK, shade);
         } finally {
             g2d.dispose();
         }
+    }
+
+    // The image in shades of grey, keeping its transparency, made once when first needed
+    private BufferedImage grayImage() {
+        if (grayImage == null) {
+            final int w = image.getWidth(), h = image.getHeight();
+            grayImage = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+            final int[] row = new int[w];
+            for (int py = 0; py < h; py++) {
+                image.getRGB(0, py, w, 1, row, 0, w);
+                for (int px = 0; px < w; px++) {
+                    final int argb = row[px];
+                    final int luma = (int) (0.299 * ((argb >> 16) & 0xff) + 0.587 * ((argb >> 8) & 0xff)
+                            + 0.114 * (argb & 0xff));
+                    row[px] = (argb & 0xff000000) | (luma << 16) | (luma << 8) | luma;
+                }
+                grayImage.setRGB(0, py, w, 1, row, 0, w);
+            }
+        }
+        return grayImage;
     }
 
     private void wash(final Graphics2D g2d, final Color color, final double strength) {
