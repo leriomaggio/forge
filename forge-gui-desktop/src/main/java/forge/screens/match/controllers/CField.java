@@ -124,6 +124,11 @@ public class CField implements ICDoc {
         });
     }
 
+    /** Picks the player on a click, or opens their controls on a right-click; shared with the player's plate. */
+    public MouseListener getAvatarListener() {
+        return madAvatar;
+    }
+
     public final CMatchUI getMatchUI() {
         return matchUI;
     }

@@ -115,6 +115,7 @@ import forge.screens.match.menus.CMatchUIMenus;
 import forge.screens.match.views.VDrawOfferDialog;
 import forge.screens.match.views.VField;
 import forge.screens.match.views.VHand;
+import forge.screens.match.views.VPlayerPlate;
 import forge.toolbox.FButton;
 import forge.toolbox.FLabel;
 import forge.toolbox.FOptionPane;
@@ -483,6 +484,10 @@ public final class CMatchUI
 
             f.setAvatar(getPlayerAvatar(p, Integer.parseInt(indices[i > 2 ? 1 : 0])));
             f.getLayoutControl().initialize();
+            // the plate only shows where a layout docks it; otherwise the field keeps its avatar
+            final VPlayerPlate plate = new VPlayerPlate(this, EDocID.Plates[i], f);
+            f.setPlate(plate);
+            myDocs.put(EDocID.Plates[i], plate);
             i++;
         }
 
@@ -1073,6 +1078,9 @@ public final class CMatchUI
             }
             cPrompt.updateText();
             cPhases.update();
+            for (final VField f : getFieldViews()) {
+                if (f.getPlate() != null) { f.getPlate().refresh(); }
+            }
         }
 
         if (openAbilityMenu != null) { //ensure ability menu can't remain open between phases

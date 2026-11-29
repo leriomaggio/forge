@@ -128,6 +128,16 @@ public enum EDocID {
     HAND_6 (),
     HAND_7 (),
 
+    // Player plates, use setDoc to register.
+    PLAYER_0 (),
+    PLAYER_1 (),
+    PLAYER_2 (),
+    PLAYER_3 (),
+    PLAYER_4 (),
+    PLAYER_5 (),
+    PLAYER_6 (),
+    PLAYER_7 (),
+
     // Dockable zones, use setDoc to register.
     ZONE_HAND (),
     ZONE_LIBRARY (),
@@ -146,11 +156,13 @@ public enum EDocID {
 
     public final static EDocID[] Fields = new EDocID[] {FIELD_0, FIELD_1, FIELD_2, FIELD_3, FIELD_4, FIELD_5, FIELD_6, FIELD_7};
     public final static EDocID[] Hands = new EDocID[] {HAND_0, HAND_1, HAND_2, HAND_3, HAND_4, HAND_5, HAND_6, HAND_7};
+    public final static EDocID[] Plates = new EDocID[] {PLAYER_0, PLAYER_1, PLAYER_2, PLAYER_3, PLAYER_4, PLAYER_5, PLAYER_6, PLAYER_7};
     static {
         for (int i = 0; i < 8; i++) EDocID.Fields[i].setDoc(new VEmptyDoc(EDocID.Fields[i]));
         for (int i = 0; i < 8; i++) EDocID.Hands[i].setDoc(new VEmptyDoc(EDocID.Hands[i]));
+        for (int i = 0; i < 8; i++) EDocID.Plates[i].setDoc(new VEmptyDoc(EDocID.Plates[i]));
     }
-    public final static EDocID[] VarDocs = ObjectArrays.concat(Fields, Hands, EDocID.class);
+    public final static EDocID[] VarDocs = ObjectArrays.concat(ObjectArrays.concat(Fields, Hands, EDocID.class), Plates, EDocID.class);
 
     // End enum declarations, start enum methods.
     private IVDoc<? extends ICDoc> vDoc;

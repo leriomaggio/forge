@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 import javax.swing.BorderFactory;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -86,6 +87,10 @@ public class VField implements IVDoc<CField> {
     private Integer shownLife;
     private final PlayerView player;
     private boolean commanderBracketTooltipCalculated = false;
+    // the player's plate, which takes the avatar and counts while it is docked
+    private VPlayerPlate plate;
+    private SkinImage avatarImage;
+    private String detailsTooltip;
     private String commanderBracketTooltipLine;
 
     // Top-level containers
@@ -125,12 +130,17 @@ public class VField implements IVDoc<CField> {
         final boolean show = AITimeoutTracker.getRemainingFraction(aiTimeoutKey()) >= 0f;
         if (show) {
             if (!aiTimeoutTimer.isRunning()) { aiTimeoutTimer.start(); }
-            avatarArea.repaint();
+            getAvatarArea().repaint();
         } else {
             aiTimeoutTimer.stop();
-            if (aiTimeoutBarShown) { avatarArea.repaint(); } // clear it
+            if (aiTimeoutBarShown) { getAvatarArea().repaint(); } // clear it
         }
         aiTimeoutBarShown = show;
+    }
+
+    /** The share of the AI's thinking time left, or below 0 when it isn't thinking. */
+    public float getAITimeoutFraction() {
+        return player == null ? -1f : AITimeoutTracker.getRemainingFraction(aiTimeoutKey());
     }
 
     private void paintAITimeoutBar(final Graphics g) {
@@ -237,9 +247,18 @@ public class VField implements IVDoc<CField> {
         final JPanel pnl = parentCell.getBody();
         pnl.setLayout(new MigLayout("insets 0, gap 0"));
 
-        pnl.add(avatarArea, "w 10%!, h 35%!");
         // the strip's labels still hold the stops when it is hidden, for the Phases panel
         final boolean showStrip = FModel.getPreferences().getPrefBoolean(FPref.UI_SHOW_PHASE_STRIPS);
+        if (isPlateShown()) {
+            // the plate has the avatar and counts, so the field is only the battlefield
+            if (showStrip) {
+                pnl.add(phaseIndicator, "w 5%!, h 100%!");
+            }
+            pnl.add(scroller, (showStrip ? "w 95%!" : "w 100%!") + ", h 100%!");
+            return;
+        }
+        detailsPanel.setCompact(false);
+        pnl.add(avatarArea, "w 10%!, h 35%!");
         if (showStrip) {
             pnl.add(phaseIndicator, "w 5%!, h 100%!, span 1 2");
         }
@@ -276,8 +295,47 @@ public class VField implements IVDoc<CField> {
         return this.tabletop;
     }
 
-    public JPanel getAvatarArea() {
-        return this.avatarArea;
+    /** What stands for the player: the plate's header while the plate is docked, else the avatar beside the field. */
+    public JComponent getAvatarArea() {
+        return isPlateShown() ? plate.getHeader() : this.avatarArea;
+    }
+
+    public PlayerView getPlayer() {
+        return player;
+    }
+
+    public void setPlate(final VPlayerPlate plate0) {
+        plate = plate0;
+    }
+
+    public VPlayerPlate getPlate() {
+        return plate;
+    }
+
+    /** True while the player's plate is docked, holding the avatar and counts. */
+    public boolean isPlateShown() {
+        return plate != null && plate.getParentCell() != null;
+    }
+
+    public SkinImage getAvatarImage() {
+        return avatarImage;
+    }
+
+    /** The player's details, for the avatar's tooltip. */
+    public String getDetailsTooltip() {
+        return detailsTooltip;
+    }
+
+    /** Lays the field out again, after its plate was docked or taken away. */
+    public void repopulate() {
+        if (parentCell == null || parentCell.getSelected() != this) {
+            return;
+        }
+        final JPanel body = parentCell.getBody();
+        body.removeAll();
+        populate();
+        body.revalidate();
+        body.repaint();
     }
 
     public PhaseIndicator getPhaseIndicator() {
@@ -298,11 +356,14 @@ public class VField implements IVDoc<CField> {
         avatarArea.setBorder(highlighted ? borderAvatarHighlighted
                 : control.getMatchUI().isSelectable(player) ? borderAvatarSelectable : borderAvatarSimple);
         avatarArea.setOpaque(highlighted);
+        if (plate != null) { plate.refresh(); }
     }
 
     public void setAvatar(final SkinImage avatar) {
+        avatarImage = avatar;
         lblAvatar.setIcon(avatar);
         lblAvatar.getResizeTimer().start();
+        if (plate != null) { plate.refresh(); }
     }
 
     public void updateManaPool() {
@@ -423,7 +484,7 @@ public class VField implements IVDoc<CField> {
         // Update life total
         final int life = player.getLife();
         if (shownLife != null && matchUI != null) {
-            matchUI.getMotionStage().lifeChanged(lblLife, avatarArea, life - shownLife);
+            matchUI.getMotionStage().lifeChanged(isPlateShown() ? plate.getLifeLabel() : lblLife, getAvatarArea(), life - shownLife);
         }
         shownLife = life;
         lblLife.setText(String.valueOf(life));
@@ -498,8 +559,9 @@ public class VField implements IVDoc<CField> {
             removeLblTicket();
         }
 
+        detailsTooltip = getPlayerDetailsHtml();
         updateAvatarBorder();
-        this.avatarArea.setToolTipText(getPlayerDetailsHtml());
+        this.avatarArea.setToolTipText(detailsTooltip);
     }
 
     private String getPlayerDetailsHtml() {

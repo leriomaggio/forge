@@ -1,0 +1,317 @@
+package forge.screens.match.views;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.RoundRectangle2D;
+
+import javax.swing.JComponent;
+import javax.swing.JPanel;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+
+import forge.game.GameView;
+import forge.game.card.CounterEnumType;
+import forge.game.player.PlayerView;
+import forge.gui.framework.DragCell;
+import forge.gui.framework.DragTab;
+import forge.gui.framework.EDocID;
+import forge.gui.framework.IVDoc;
+import forge.localinstance.skin.FSkinProp;
+import forge.screens.match.CMatchUI;
+import forge.screens.match.controllers.CPlayerPlate;
+import forge.toolbox.FSkin;
+import forge.toolbox.FSkin.SkinImage;
+import forge.toolbox.FSkin.SkinnedLabel;
+import forge.toolbox.FSkinStyle;
+import forge.toolbox.ModernPaint;
+import forge.util.Localizer;
+import net.miginfocom.swing.MigLayout;
+
+/**
+ * A dockable plate for one player: avatar, name, whose turn it is, a large
+ * life total, counters, and the zone and mana counts. When it is docked, the
+ * player's field gives up its own avatar column and shows only the battlefield.
+ * The header stands in for the field's avatar area, so targeting, arrows and
+ * motion all use it.
+ */
+public class VPlayerPlate implements IVDoc<CPlayerPlate> {
+    private static final int LIFE_CRITICAL = 5;
+    private static final int POISON_CRITICAL = 8;
+    private static final int AVATAR = 40;
+
+    private final CMatchUI matchUI;
+    private final VField field;
+    private final PlayerView player;
+    private final EDocID docID;
+    private final CPlayerPlate control;
+    private DragCell parentCell;
+    private final DragTab tab;
+
+    private final Plate plate = new Plate();
+    private final JPanel header = new JPanel(new MigLayout("insets 0, gap 0, fill"));
+    private final Avatar avatar = new Avatar();
+    private final SkinnedLabel lblName = new SkinnedLabel();
+    private final SkinnedLabel lblStatus = new SkinnedLabel();
+    private final SkinnedLabel lblLife = new SkinnedLabel();
+    private final SkinnedLabel lblLifeCaption = new SkinnedLabel();
+    private final JPanel counters = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+    private boolean hovered;
+
+    public VPlayerPlate(final CMatchUI matchUI, final EDocID id0, final VField field) {
+        this.matchUI = matchUI;
+        this.docID = id0;
+        this.field = field;
+        this.player = field.getPlayer();
+        this.control = new CPlayerPlate(this);
+        this.tab = new DragTab(player.getName());
+
+        lblName.setText(player.getName());
+        lblName.setFont(FSkin.getBoldFont(13));
+        lblName.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT));
+        lblStatus.setFont(FSkin.getFont(11));
+        lblStatus.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT).alphaColor(150));
+        lblLife.setFont(FSkin.getBoldFont(28));
+        lblLife.setHorizontalAlignment(SwingConstants.RIGHT);
+        lblLifeCaption.setText(Localizer.getInstance().getMessage("lblPlateLife"));
+        lblLifeCaption.setFont(FSkin.getFont(9));
+        lblLifeCaption.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT).alphaColor(150));
+        lblLifeCaption.setHorizontalAlignment(SwingConstants.RIGHT);
+
+        final JPanel names = new JPanel(new MigLayout("insets 0, gap 0, wrap 1"));
+        names.setOpaque(false);
+        names.add(lblName, "growx, wmin 0");
+        names.add(lblStatus, "growx, wmin 0");
+        final JPanel life = new JPanel(new MigLayout("insets 0, gap 0, wrap 1, ax right"));
+        life.setOpaque(false);
+        life.add(lblLife, "ax right");
+        life.add(lblLifeCaption, "ax right");
+
+        header.setOpaque(false);
+        header.add(avatar, "w " + AVATAR + "px!, h " + AVATAR + "px!, ay center");
+        header.add(names, "gapleft 10px, growx, pushx, wmin 0, ay center");
+        header.add(life, "ay center");
+        counters.setOpaque(false);
+
+        // the header is what the player is picked by, as the field's avatar was
+        header.addMouseListener(field.getLayoutControl().getAvatarListener());
+        header.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(final MouseEvent e) {
+                hovered = true;
+                plate.repaint();
+            }
+
+            @Override
+            public void mouseExited(final MouseEvent e) {
+                hovered = false;
+                plate.repaint();
+            }
+        });
+
+        plate.setLayout(new MigLayout("insets 8px 10px 10px 10px, gap 0, wrap, fillx, hidemode 3"));
+        plate.add(header, "growx, h " + (AVATAR + 4) + "px!");
+        plate.add(counters, "growx, gaptop 4px");
+        refresh();
+    }
+
+    @Override
+    public void populate() {
+        final JPanel body = parentCell.getBody();
+        body.removeAll();
+        body.setLayout(new MigLayout("insets 0, gap 0, fill"));
+        final JComponent details = field.getDetailsPanel();
+        field.getDetailsPanel().setCompact(true);
+        if (details.getParent() != plate) {
+            plate.add(details, "growx, gaptop 8px, h 96px!");
+        }
+        body.add(plate, "grow, push");
+    }
+
+    /** Shows the current life, counters, turn and selection state. */
+    public void refresh() {
+        final int life = player.getLife();
+        lblLife.setText(String.valueOf(life));
+        if (life > LIFE_CRITICAL) {
+            lblLife.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT));
+        } else {
+            lblLife.setForeground(Color.RED);
+        }
+        lblStatus.setText(status());
+        header.setToolTipText(field.getDetailsTooltip());
+        refreshCounters();
+        plate.repaint();
+    }
+
+    private String status() {
+        final GameView game = matchUI.getGameView();
+        final Localizer localizer = Localizer.getInstance();
+        if (game == null || game.getPlayerTurn() == null || !game.getPlayerTurn().equals(player)) {
+            return localizer.getMessage("lblPlateWaiting");
+        }
+        final String step = game.getPhase() == null ? "" : game.getPhase().nameForUi;
+        return localizer.getMessage(matchUI.isLocalPlayer(player) ? "lblPlateYourTurn" : "lblPlateTheirTurn", step);
+    }
+
+    private boolean isActive() {
+        final GameView game = matchUI.getGameView();
+        return game != null && player.equals(game.getPlayerTurn());
+    }
+
+    private void refreshCounters() {
+        counters.removeAll();
+        addCounter(CounterEnumType.POISON, FSkinProp.IMG_POISON);
+        addCounter(CounterEnumType.ENERGY, FSkinProp.IMG_ENERGY);
+        addCounter(CounterEnumType.EXPERIENCE, FSkinProp.IMG_EXPERIENCE);
+        addCounter(CounterEnumType.RAD, FSkinProp.IMG_RAD);
+        addCounter(CounterEnumType.TICKET, FSkinProp.IMG_TICKET);
+        counters.setVisible(counters.getComponentCount() > 0);
+        counters.revalidate();
+    }
+
+    private void addCounter(final CounterEnumType type, final FSkinProp icon) {
+        final int n = player.getCounters(type);
+        if (n <= 0) {
+            return;
+        }
+        final SkinnedLabel label = new SkinnedLabel(String.valueOf(n));
+        label.setIcon(FSkin.getImage(icon, 16, 16));
+        label.setFont(FSkin.getBoldFont(12));
+        if (type == CounterEnumType.POISON && n >= POISON_CRITICAL) {
+            label.setForeground(Color.RED);
+        } else {
+            label.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT));
+        }
+        label.setToolTipText(type.getName());
+        counters.add(label);
+    }
+
+    /** The part of the plate that stands for the player: picked, targeted and ringed. */
+    public JComponent getHeader() {
+        return header;
+    }
+
+    public JComponent getLifeLabel() {
+        return lblLife;
+    }
+
+    @Override
+    public EDocID getDocumentID() {
+        return docID;
+    }
+
+    @Override
+    public DragTab getTabLabel() {
+        return tab;
+    }
+
+    @Override
+    public CPlayerPlate getLayoutControl() {
+        return control;
+    }
+
+    @Override
+    public void setParentCell(final DragCell cell0) {
+        final boolean changed = (parentCell == null) != (cell0 == null);
+        parentCell = cell0;
+        if (changed) {
+            // the field gives its avatar and counts to the plate, or takes them back
+            SwingUtilities.invokeLater(field::repopulate);
+        }
+    }
+
+    @Override
+    public DragCell getParentCell() {
+        return parentCell;
+    }
+
+    /** The rounded card the plate's content sits on, with its turn and target rings. */
+    private class Plate extends JPanel {
+        Plate() {
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(final Graphics g) {
+            final int w = getWidth(), h = getHeight();
+            final Color base = FSkin.getColor(FSkin.Colors.CLR_THEME2).getColor();
+            final Color fill = hovered ? FSkin.getColor(FSkin.Colors.CLR_HOVER).getColor() : base;
+            if (FSkinStyle.isModern()) {
+                ModernPaint.fill(g, fill, 0, 0, w, h);
+                ModernPaint.outline(g, FSkin.getColor(FSkin.Colors.CLR_BORDERS).getColor(), w, h);
+            } else {
+                g.setColor(fill);
+                g.fillRect(0, 0, w, h);
+                g.setColor(FSkin.getColor(FSkin.Colors.CLR_BORDERS).getColor());
+                g.drawRect(0, 0, w - 1, h - 1);
+            }
+        }
+
+        @Override
+        protected void paintChildren(final Graphics g) {
+            super.paintChildren(g);
+            final Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            final int arc = FSkinStyle.isModern() ? ModernPaint.arc() : 0;
+            final Shape ring = new RoundRectangle2D.Float(1, 1, getWidth() - 3, getHeight() - 3, arc, arc);
+            if (matchUI.isHighlighted(player)) {
+                g2.setColor(Color.RED);
+                g2.setStroke(new BasicStroke(2f));
+                g2.draw(ring);
+            } else if (matchUI.isSelectable(player)) {
+                g2.setColor(new Color(255, 215, 0));
+                g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10f, new float[] {5f, 3f}, 0f));
+                g2.draw(ring);
+            } else if (isActive()) {
+                g2.setColor(ModernPaint.accent());
+                g2.setStroke(new BasicStroke(2f));
+                g2.draw(ring);
+            }
+            g2.dispose();
+        }
+    }
+
+    /** The player's avatar in a circle, with the AI's thinking time drained around its lower edge. */
+    private class Avatar extends JComponent {
+        Avatar() {
+            setPreferredSize(new Dimension(AVATAR, AVATAR));
+        }
+
+        @Override
+        protected void paintComponent(final Graphics g) {
+            final Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            final int d = Math.min(getWidth(), getHeight());
+            final Ellipse2D circle = new Ellipse2D.Float(0, 0, d - 1, d - 1);
+            final SkinImage image = field.getAvatarImage();
+            g2.setColor(FSkin.getColor(FSkin.Colors.CLR_INACTIVE).getColor());
+            g2.fill(circle);
+            if (image != null) {
+                final Shape clip = g2.getClip();
+                g2.clip(circle);
+                FSkin.drawImage(g2, image, 0, 0, d, d);
+                g2.setClip(clip);
+            }
+            g2.setColor(isActive() ? ModernPaint.accent() : FSkin.getColor(FSkin.Colors.CLR_BORDERS).getColor());
+            g2.setStroke(new BasicStroke(isActive() ? 2f : 1f));
+            g2.draw(circle);
+            final float left = field.getAITimeoutFraction();
+            if (left >= 0f) {
+                g2.setStroke(new BasicStroke(3f));
+                g2.setColor(left > 0.5f ? Color.GREEN : left > 0.25f ? new Color(255, 165, 0) : Color.RED);
+                g2.draw(new Arc2D.Float(1.5f, 1.5f, d - 4, d - 4, 90, -360f * left, Arc2D.OPEN));
+            }
+            g2.dispose();
+        }
+    }
+}

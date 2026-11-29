@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 
 import forge.Singletons;
@@ -417,7 +418,7 @@ public class TargetingOverlay {
     }
 
     private Point getPlayerTargetingArrowPoint(final PlayerView p, final Point locOnScreen) {
-        final JPanel avatarArea = matchUI.getFieldViewFor(p).getAvatarArea();
+        final JComponent avatarArea = matchUI.getFieldViewFor(p).getAvatarArea();
         if(!avatarArea.isShowing()) {
             return null;
         }
@@ -490,7 +491,7 @@ public class TargetingOverlay {
             }
             // if c is attacking a player
             if (defender instanceof PlayerView) {
-                final JPanel avatarArea = matchUI.getFieldViewFor((PlayerView)defender).getAvatarArea();
+                final JComponent avatarArea = matchUI.getFieldViewFor((PlayerView)defender).getAvatarArea();
                 if(avatarArea.isShowing()) {
                     Point locOnScreen = this.getPanel().getLocationOnScreen();
                     Point point = getPlayerTargetingArrowPoint((PlayerView)defender, locOnScreen);

@@ -11,6 +11,7 @@ import java.util.function.IntConsumer;
 import java.util.function.Function;
 
 import javax.swing.*;
+import javax.swing.border.Border;
 
 import forge.game.zone.ZoneType;
 import forge.gui.FThreads;
@@ -39,6 +40,10 @@ public class PlayerDetailsPanel extends JPanel {
     private final List<DetailLabelMana> manaLabels = new ArrayList<>();
     private final DetailLabelExtra extraLabel;
     private Consumer<Component> zoneCountListener;
+    private boolean compact;
+    private static final String NORMAL_BORDER = "forge.normalBorder";
+    // the room the background icon takes at the left of a 26 px compact cell
+    private static final int COMPACT_ICON_ROOM = 26;
     private IntConsumer drawListener;
 
     public PlayerDetailsPanel(final PlayerView player, final EnumSet<ZoneType> supportedZones) {
@@ -126,6 +131,68 @@ public class PlayerDetailsPanel extends JPanel {
         add(row5, constraintsRow);
         add(row6, constraintsRow);
         add(row7, constraintsRow);
+    }
+
+    /**
+     * Switches between the tall two-column layout beside a field and the compact
+     * one on a player plate: the four main zones, then the others, then the mana pool.
+     */
+    public void setCompact(final boolean compact0) {
+        if (compact == compact0) {
+            return;
+        }
+        compact = compact0;
+        for (final DetailLabel label : allLabels()) {
+            styleLabel(label);
+        }
+        removeAll();
+        if (compact) {
+            setLayout(new MigLayout("insets 0, gap 3px 3px, wrap 4, fillx"));
+            populateCompact();
+        } else {
+            setLayout(new MigLayout("insets 0, gap 0, wrap"));
+            populateDetails();
+        }
+        revalidate();
+        repaint();
+    }
+
+    private List<DetailLabel> allLabels() {
+        final List<DetailLabel> labels = new ArrayList<>(zoneLabels.values());
+        labels.addAll(manaLabels);
+        labels.add(extraLabel);
+        return labels;
+    }
+
+    // In the compact grid each count sits right after its own icon; beside a field it keeps to the right edge
+    private void styleLabel(final DetailLabel label) {
+        if (compact) {
+            label.putClientProperty(NORMAL_BORDER, label.getBorder());
+            label.setHorizontalAlignment(SwingConstants.LEFT);
+            label.setBorder(BorderFactory.createEmptyBorder(0, COMPACT_ICON_ROOM, 0, 0));
+        } else {
+            label.setHorizontalAlignment(SwingConstants.RIGHT);
+            label.setBorder((Border) label.getClientProperty(NORMAL_BORDER));
+        }
+    }
+
+    private void populateCompact() {
+        final String cell = "growx, sizegroupx zone, h 26px!";
+        add(zoneLabels.get(ZoneType.Library), cell);
+        add(zoneLabels.get(ZoneType.Hand), cell);
+        add(zoneLabels.get(ZoneType.Graveyard), cell);
+        add(zoneLabels.get(ZoneType.Exile), cell);
+        add(zoneLabels.get(ZoneType.Command), cell);
+        add(zoneLabels.get(ZoneType.Flashback), cell);
+        add(zoneLabels.get(ZoneType.Sideboard), cell);
+        add(extraLabel, cell);
+
+        final JPanel mana = new JPanel(new MigLayout("insets 0, gap 3px, fillx"));
+        mana.setOpaque(false);
+        for (final DetailLabelMana label : manaLabels) {
+            mana.add(label, "growx, sizegroupx mana, h 26px!");
+        }
+        add(mana, "span 4, growx, h 26px!");
     }
 
     public Component getLblLibrary() {
