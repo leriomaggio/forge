@@ -574,6 +574,34 @@ public final class CMatchUI
         motionStage.combatStrikes(strikes);
     }
 
+    // Attackers with their defenders and blockers, declared or planned, as last laid out
+    private String shownCombatKey = "";
+
+    private static String combatLayoutKey(final CombatView combat) {
+        if (combat == null) {
+            return "";
+        }
+        final StringBuilder key = new StringBuilder();
+        for (final CardView attacker : combat.getAttackers()) {
+            final GameEntityView defender = combat.getDefender(attacker);
+            key.append(attacker.getId()).append('>').append(defender == null ? 0 : defender.getId()).append('[');
+            final FCollection<CardView> blockers = combat.getBlockers(attacker);
+            if (blockers != null) {
+                for (final CardView blocker : blockers) {
+                    key.append(blocker.getId()).append(',');
+                }
+            }
+            final FCollection<CardView> planned = combat.getPlannedBlockers(attacker);
+            if (planned != null) {
+                for (final CardView blocker : planned) {
+                    key.append('p').append(blocker.getId()).append(',');
+                }
+            }
+            key.append(']');
+        }
+        return key.toString();
+    }
+
     @Override
     public void showCombat() {
         final CombatView combat = getGameView().getCombat();
@@ -597,8 +625,13 @@ public final class CMatchUI
         cCombat.setModel(combat);
         cCombat.update();
 
+        // M23 to M26: who fights whom changed, so the red zone rows are laid out again
+        final String combatKey = combatLayoutKey(combat);
+        final boolean pairingsChanged = !combatKey.equals(shownCombatKey);
+        shownCombatKey = combatKey;
+
         // Combat pairings changed — rebuild layout so grouping reflects them
-        if (!"default".equals(FModel.getPreferences().getPref(FPref.UI_GROUP_PERMANENTS))
+        if (pairingsChanged || !"default".equals(FModel.getPreferences().getPref(FPref.UI_GROUP_PERMANENTS))
                 || FModel.getPreferences().getPrefBoolean(FPref.UI_SEPARATE_COMBAT_STACKS)) {
             FThreads.invokeInEdtNowOrLater(() -> {
                 for (final VField f : getFieldViews()) {

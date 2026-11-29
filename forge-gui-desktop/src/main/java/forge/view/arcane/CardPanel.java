@@ -140,6 +140,8 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
     // How strongly the hover frame is drawn, eased when the mouse enters or leaves
     private float hoverAmount;
     private static final int HAND_LIFT = 12;
+    private static final Color ATTACKER_FRAME = new Color(229, 72, 77);
+    private static final Color BLOCKER_FRAME = new Color(245, 158, 11);
     private static final int BATTLEFIELD_LIFT = 4;
     private static final int LIFT_FRAME_ROOM = 3;
     private Animation hoverAnimation;
@@ -510,6 +512,14 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
                 final int n = Math.max(1, Math.round(layer * cardWidth * CardPanel.SELECTED_BORDER_SIZE));
                 g2d.fillRoundRect(cardXOffset - n, (cardYOffset - n) + offset, cardWidth + (n * 2), cardHeight + (n * 2), cornerSize + n, cornerSize + n);
             }
+        }
+
+        // M23, M24: a red frame on an attacker and an amber one on a blocker, from the skin's arrow colours
+        if (!isAnimationPanel && ZoneType.Battlefield.equals(card.getZone()) && (card.isAttacking() || card.isBlocking())) {
+            g2d.setColor(card.isAttacking() ? frameColor(ATTACKER_FRAME, FSkin.Colors.CLR_COMBAT_TARGETING_ARROW)
+                    : frameColor(BLOCKER_FRAME, FSkin.Colors.CLR_PWATTK_TARGETING_ARROW));
+            final int n = Math.max(1, Math.round(cardWidth * CardPanel.SELECTED_BORDER_SIZE));
+            g2d.fillRoundRect(cardXOffset - n, (cardYOffset - n) + offset, cardWidth + (n * 2), cardHeight + (n * 2), cornerSize + n, cornerSize + n);
         }
 
         // Magenta outline for when card is chosen

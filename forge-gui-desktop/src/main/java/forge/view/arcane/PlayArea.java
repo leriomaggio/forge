@@ -19,6 +19,11 @@ package forge.view.arcane;
 
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.IllegalComponentStateException;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -43,6 +48,7 @@ import forge.util.Localizer;
 import forge.model.FModel;
 import forge.screens.match.CMatchUI;
 import forge.toolbox.FScrollPane;
+import forge.toolbox.FSkin;
 import forge.toolbox.MouseTriggerEvent;
 import forge.view.arcane.util.Animation;
 import forge.view.arcane.util.CardPanelMouseListener;
@@ -80,6 +86,13 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
     private final Set<Integer> splitCardIds = new HashSet<>();
     // Combat pairing map; rebuilt each doLayout() from CombatView.
     private Map<Integer, Integer> combatAssignments = Collections.emptyMap();
+
+    // M23 to M26: during combat, attackers and blockers leave their rows for a red zone row on the
+    // edge facing the other players, drawn on a band, so the two sides of a fight meet across it
+    private static final int RED_ZONE_LABEL_W = 16;
+    private static final int RED_ZONE_PAD = 3;
+    private boolean redZoneActive;
+    private Rectangle redZone;
     // Coalesces multiple invokeLater(doLayout) calls within a single EDT cycle.
     private boolean layoutPending;
     // Ghost panels (cards a permanent holds in exile), keyed by host card id; not in the battlefield model
@@ -223,7 +236,38 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
     }
 
     private boolean compatibleUnderCombatSeparation(final CardView card, final CardView first) {
+        if (redZoneActive && (isCombatant(card) || isCombatant(first))) {
+            return false; // a card in the red zone is never stacked
+        }
         return !shouldSeparateCombatStacks() || (!isInCombatForLayout(card) && !isInCombatForLayout(first));
+    }
+
+    // Attacking, blocking, or chosen as a blocker while blocks are being declared
+    private boolean isCombatant(final CardView card) {
+        final GameView gameView = getMatchUI().getGameView();
+        final CombatView combat = gameView == null ? null : gameView.getCombat();
+        if (combat == null || card == null) {
+            return false;
+        }
+        if (combat.isAttacking(card) || combat.isBlocking(card)) {
+            return true;
+        }
+        for (final CardView attacker : combat.getAttackers()) {
+            final FCollection<CardView> planned = combat.getPlannedBlockers(attacker);
+            if (planned != null && planned.contains(card)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean computeRedZoneActive() {
+        if (zone != ZoneType.Battlefield) {
+            return false;
+        }
+        final GameView gameView = getMatchUI().getGameView();
+        final CombatView combat = gameView == null ? null : gameView.getCombat();
+        return combat != null && combat.getNumAttackers() > 0;
     }
 
     private static boolean shouldSeparateCombatStacks() {
@@ -429,6 +473,7 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
         this.makeTokenRow = FModel.getPreferences().getPrefBoolean(FPref.UI_TOKENS_IN_SEPARATE_ROW);
         updateGroupScope();
         combatAssignments = buildCombatAssignments();
+        redZoneActive = computeRedZoneActive();
         final Rectangle rect = this.getScrollPane().getVisibleRect();
 
         this.playAreaWidth = rect.width;
@@ -464,6 +509,23 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
             sortCombatantsByOpponentPosition(creatures);
         }
 
+        // M23, M24: combatants leave their rows for the red zone row, ordered by where their opponents are
+        final CardStackRow combatants = new CardStackRow();
+        combatants.combat = true;
+        if (redZoneActive) {
+            for (final CardStackRow row : Arrays.asList(lands, tokens, creatures, others, contraptions)) {
+                for (final Iterator<CardStack> it = row.iterator(); it.hasNext(); ) {
+                    final CardStack stack = it.next();
+                    if (!stack.isEmpty() && isCombatant(stack.get(0).getCard())) {
+                        stack.alignRight = false;
+                        combatants.add(stack);
+                        it.remove();
+                    }
+                }
+            }
+            sortCombatantsByOpponentPosition(combatants);
+        }
+
         if(!contraptions.isEmpty()) {
             contraptions.stream()
                     .filter(s -> !s.isEmpty())
@@ -479,7 +541,7 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
         List<CardStackRow> lastTemplate = null;
 
         while (deltaCardWidth > 0) {
-            List<CardStackRow> template = tryArrangePilesOfWidth(lands, tokens, creatures, others);
+            List<CardStackRow> template = tryArrangePilesOfWidth(combatants, lands, tokens, creatures, others);
             //System.out.println(template == null ? "won't fit" : "Fits @ " + cardWidth + " !!! " + template.toString());
             
             deltaCardWidth = (getCardWidth() - lastGoodCardWidth) / 2;
@@ -497,7 +559,7 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
         }
         setCardWidth(lastGoodCardWidth);
         if (null == lastTemplate) 
-            lastTemplate = tryArrangePilesOfWidth(lands, tokens, creatures, others);
+            lastTemplate = tryArrangePilesOfWidth(combatants, lands, tokens, creatures, others);
         assert(lastTemplate != null); //Layout failure at every possible size?
 
         this.rows = lastTemplate;
@@ -507,6 +569,9 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
         for (final CardStackRow row : this.rows) {
             int rowBottom = 0;
             x = PlayArea.GUTTER_X;
+            if (row.combat) {
+                x += RED_ZONE_LABEL_W;
+            }
             for (final CardStack stack : row) {
                 rowBottom = Math.max(rowBottom, y + stack.getHeight());
                 x += stack.getWidth();
@@ -530,10 +595,12 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
         int x = 0;
         int y = PlayArea.GUTTER_Y;
 
+        int redTop = Integer.MAX_VALUE, redBottom = Integer.MIN_VALUE;
+
         //System.out.println("-------- " + (mirror ? "^" : "_") + " (Positioning) Card width = " + cardWidth + ". Playarea = " + playAreaWidth + " x " + playAreaHeight);
         for (final CardStackRow row : template) {
             int rowBottom = 0;
-            x = PlayArea.GUTTER_X;
+            x = PlayArea.GUTTER_X + (row.combat ? RED_ZONE_LABEL_W : 0);
             for (int stackIndex = 0, stackCount = row.size(); stackIndex < stackCount; stackIndex++) {
                 final CardStack stack = row.get(stackIndex);
                 // Align others to the right.
@@ -584,11 +651,57 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
                 rowBottom = Math.max(rowBottom, y + stack.getHeight());
                 x += stack.getWidth();
             }
+            if (row.combat && !row.isEmpty()) {
+                redTop = Math.min(redTop, y);
+                redBottom = Math.max(redBottom, rowBottom - this.cardSpacingY);
+            }
             y = rowBottom;
+        }
+        redZone = redTop > redBottom ? null : new Rectangle(0, Math.max(0, redTop - RED_ZONE_PAD),
+                Math.max(getWidth(), this.playAreaWidth), redBottom - redTop + 2 * RED_ZONE_PAD);
+    }
+
+    @Override
+    protected void paintComponent(final Graphics g) {
+        super.paintComponent(g);
+        if (redZone != null) {
+            paintRedZone(g);
         }
     }
 
-    private List<CardStackRow> tryArrangePilesOfWidth(final CardStackRow lands, final CardStackRow tokens, final CardStackRow creatures, CardStackRow others) {
+    // A soft band in the combat arrow colour behind the red zone row, labelled down its left edge
+    private void paintRedZone(final Graphics g) {
+        Color edge = FSkin.getColor(FSkin.Colors.CLR_COMBAT_TARGETING_ARROW).getColor();
+        if (edge.getAlpha() == 0) {
+            edge = new Color(229, 72, 77);
+        }
+        edge = new Color(edge.getRed(), edge.getGreen(), edge.getBlue());
+        final Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            final Rectangle band = redZone;
+            g2.setColor(new Color(edge.getRed(), edge.getGreen(), edge.getBlue(), 26));
+            g2.fillRoundRect(band.x + 1, band.y, band.width - 3, band.height, 10, 10);
+            g2.setColor(new Color(edge.getRed(), edge.getGreen(), edge.getBlue(), 150));
+            g2.drawRoundRect(band.x + 1, band.y, band.width - 3, band.height - 1, 10, 10);
+
+            final String label = Localizer.getInstance().getMessage("lblRedZone").toUpperCase();
+            g2.setFont(FSkin.getRelativeFont(10).getBaseFont().deriveFont(Font.BOLD));
+            final FontMetrics fm = g2.getFontMetrics();
+            final int length = fm.stringWidth(label);
+            if (length + 8 <= band.height) {
+                // read from bottom to top, centred in the gutter left of the cards
+                g2.translate(PlayArea.GUTTER_X + (RED_ZONE_LABEL_W + fm.getAscent()) / 2 - 1, band.y + (band.height + length) / 2);
+                g2.rotate(-Math.PI / 2);
+                g2.drawString(label, 0, 0);
+            }
+        } finally {
+            g2.dispose();
+        }
+    }
+
+    private List<CardStackRow> tryArrangePilesOfWidth(final CardStackRow combatants, final CardStackRow lands, final CardStackRow tokens, final CardStackRow creatures, CardStackRow others) {
         List<CardStackRow> template = new ArrayList<>();
         
         int afterFirstRow;
@@ -601,7 +714,11 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
             afterFirstRow = template.size();
             allFit &= this.planRow(tokens, template, afterFirstRow);
             allFit &= this.planRow(creatures, template, template.size());
+            // the red zone faces the other players, below the creatures here
+            allFit &= this.planRow(combatants, template, template.size());
         } else {
+            // the red zone faces the other players, above the creatures here
+            allFit &= this.planRow(combatants, template, -1);
             // Wrap all creatures and lands.
             allFit &= this.planRow(creatures, template, -1);
             afterFirstRow = template.size();
@@ -624,6 +741,9 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
         // Fill in all rows with others.
         int nextOther = 0;
         for (final CardStackRow row : template) {
+            if (row.combat) {
+                continue; // only combatants go in the red zone
+            }
             nextOther = this.planOthersRow(others, nextOther, template, row);
             if (nextOther == cntOthers) {
                 return template; // everything was successfully placed
@@ -647,6 +767,7 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
         final boolean isMinimalSize = this.getCardWidth() == this.getCardWidthMin();
 
         CardStackRow currentRow = new CardStackRow();
+        currentRow.combat = sourceRow.combat;
         for (final CardStack stack : sourceRow) {
             final int rowWidth = currentRow.getWidth();
             final int stackWidth = stack.getWidth();
@@ -666,6 +787,7 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
                     template.add(insertIndex, currentRow);
                 
                 currentRow = new CardStackRow();
+                currentRow.combat = sourceRow.combat;
             }
 
             currentRow.add(stack);
@@ -1250,6 +1372,8 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
     
     private class CardStackRow extends ArrayList<CardStack> {
         private static final long serialVersionUID = 716489891951011846L;
+        // a red zone row, which keeps a gutter for its label
+        private boolean combat;
 
         public CardStackRow() {
             super(16);
@@ -1263,7 +1387,7 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
             for (final CardStack stack : this) {
                 width += stack.getWidth();
             }
-            return (width + (PlayArea.GUTTER_X * 2)) - PlayArea.this.extraCardSpacingX;
+            return (width + (PlayArea.GUTTER_X * 2)) - PlayArea.this.extraCardSpacingX + (combat ? RED_ZONE_LABEL_W : 0);
         }
 
         private int getHeight() {
