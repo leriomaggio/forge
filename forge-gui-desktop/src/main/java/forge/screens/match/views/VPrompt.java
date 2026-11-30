@@ -75,6 +75,7 @@ public class VPrompt implements IVDoc<CPrompt> {
     private final KeyedButton btnRespond = intentButton();
     private final KeyedButton btnPassTurn = intentButton();
     private final KeyedButton btnClearYields = intentButton();
+    private final KeyedButton btnAlphaStrike = intentButton();
     // the panel stacks its buttons once it is this tall
     private static final int STACKED_HEIGHT = 260;
     private boolean stacked;
@@ -158,9 +159,12 @@ public class VPrompt implements IVDoc<CPrompt> {
         // the title names the turn and step once a game is on, also after switching back from another tab
         lblGames.setText(localizer.getMessage("lblGameSetup"));
         controller.updateText();
+        controller.updateIntents();
         labelIntent(btnRespond, "lblIntentRespond", "lblSHORTCUT_PASS_UNTIL_STACK_RESOLVES");
         labelIntent(btnPassTurn, "lblIntentPassTurn", "lblSHORTCUT_PASS_TURN");
         labelIntent(btnClearYields, "lblIntentClearYields", "lblSHORTCUT_CLEAR_YIELDS");
+        labelIntent(btnAlphaStrike, "lblAlphaStrike", "lblSHORTCUT_ALPHASTRIKE");
+        btnAlphaStrike.setKey(() -> KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_ALPHASTRIKE));
         btnRespond.setKey(() -> KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_PASS_UNTIL_STACK_RESOLVES));
         btnPassTurn.setKey(() -> KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_PASS_TURN));
         btnClearYields.setKey(() -> KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_CLEAR_YIELDS));
@@ -189,12 +193,12 @@ public class VPrompt implements IVDoc<CPrompt> {
         final boolean largerButtons = FModel.getPreferences().getPrefBoolean(FPref.UI_TOUCHSCREEN_OPTIMIZE);
         if (tall) {
             // the title, the message, a large OK, then Cancel and each intent on its own row
-            panel.setLayout(new MigLayout("wrap 1, gap 0px!, insets 6px 8px 8px 8px"));
+            panel.setLayout(new MigLayout("wrap 1, gap 0px!, insets 6px 8px 8px 8px, hidemode 3"));
             panel.add(lblGames, "w 10:100%, h 24px!");
             panel.add(messageScroller, "w 10:100%, h 0:100%, gaptop 2px!");
             panel.add(btnOK, "w 10:100%, h " + (largerButtons ? 56 : 40) + "px!, gaptop 6px!");
             panel.add(btnCancel, "w 10:100%, h " + (largerButtons ? 56 : 40) + "px!, gaptop 4px!");
-            for (final KeyedButton intent : new KeyedButton[] {btnRespond, btnPassTurn, btnClearYields}) {
+            for (final KeyedButton intent : intents()) {
                 intent.setHorizontalAlignment(SwingConstants.LEFT);
                 panel.add(intent, "w 10:100%, h 28px!, gaptop 4px!");
             }
@@ -202,7 +206,7 @@ public class VPrompt implements IVDoc<CPrompt> {
         }
 
         // OK and Cancel side by side, and the intents in one row under them
-        panel.setLayout(new MigLayout("wrap 2, gap 0px!, insets 4px 6px 4px 6px"));
+        panel.setLayout(new MigLayout("wrap 2, gap 0px!, insets 4px 6px 4px 6px, hidemode 3"));
         panel.add(lblGames, "span 2, w 10:100%, h 22px!");
         panel.add(messageScroller, "span 2, w 10:100%, h 0:100%");
         String constraints = largerButtons ? "w 10:50%, h 40%:40%:60px" : "w 10:50%, h 32px!";
@@ -210,13 +214,35 @@ public class VPrompt implements IVDoc<CPrompt> {
         panel.add(btnOK, constraints);
         panel.add(btnCancel, constraints);
 
-        final JPanel intents = new JPanel(new MigLayout("insets 0, gap 2px!, fill", "[33%][33%][34%]"));
-        intents.setOpaque(false);
-        for (final KeyedButton intent : new KeyedButton[] {btnRespond, btnPassTurn, btnClearYields}) {
+        final JPanel row = new JPanel(new MigLayout("insets 0, gap 2px!, fill, hidemode 3"));
+        row.setOpaque(false);
+        for (final KeyedButton intent : intents()) {
             intent.setHorizontalAlignment(SwingConstants.LEFT);
-            intents.add(intent, "w 10:33%, h 24px!");
+            row.add(intent, "growx, sizegroupx intent, wmin 10, h 24px!");
         }
-        panel.add(intents, "span 2, w 10:100%, gaptop 2px!");
+        panel.add(row, "span 2, w 10:100%, gaptop 2px!");
+    }
+
+    // The intents in the order they are offered: attacking first, then the stack, the turn and the yields
+    private KeyedButton[] intents() {
+        return new KeyedButton[] {btnAlphaStrike, btnRespond, btnPassTurn, btnClearYields};
+    }
+
+    /**
+     * Shows each intent only while it can do something: Alpha Strike while you declare attackers,
+     * Resolve stack with two or more items to pass through, Clear yields while a yield is running.
+     * Passing the turn is always offered.
+     */
+    public void showIntents(final boolean attacking, final boolean stackToResolve, final boolean yielding) {
+        if (btnAlphaStrike.isVisible() == attacking && btnRespond.isVisible() == stackToResolve
+                && btnClearYields.isVisible() == yielding) {
+            return;
+        }
+        btnAlphaStrike.setVisible(attacking);
+        btnRespond.setVisible(stackToResolve);
+        btnClearYields.setVisible(yielding);
+        decision.revalidate();
+        decision.repaint();
     }
 
     // Not focusable, so Space and Enter keep going to OK or Cancel
@@ -354,6 +380,10 @@ public class VPrompt implements IVDoc<CPrompt> {
 
     public FButton getBtnClearYields() {
         return btnClearYields;
+    }
+
+    public FButton getBtnAlphaStrike() {
+        return btnAlphaStrike;
     }
 
     /** @return {@link javax.swing.JTextArea} */

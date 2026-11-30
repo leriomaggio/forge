@@ -32,6 +32,10 @@ import java.beans.PropertyChangeListener;
 import javax.swing.JButton;
 
 import forge.game.GameView;
+import forge.game.combat.CombatView;
+import forge.game.phase.PhaseType;
+import forge.game.player.PlayerView;
+import forge.interfaces.IGameController;
 import forge.game.card.CardView;
 import forge.gui.FThreads;
 import forge.gui.UiCommand;
@@ -126,6 +130,11 @@ public class CPrompt implements ICDoc {
         view.getBtnRespond().setCommand((UiCommand) matchUI::passUntilStackResolves);
         view.getBtnPassTurn().setCommand((UiCommand) matchUI::passTurn);
         view.getBtnClearYields().setCommand((UiCommand) matchUI::clearYields);
+        view.getBtnAlphaStrike().setCommand((UiCommand) () -> {
+            if (matchUI.getGameController() != null) {
+                matchUI.getGameController().alphaStrike();
+            }
+        });
     }
 
     private static Dialog getActiveDialog(boolean modalOnly)
@@ -179,6 +188,25 @@ public class CPrompt implements ICDoc {
         if (null != lastFocusedButton) {
             lastFocusedButton.requestFocusInWindow();
         }
+    }
+
+    /** Shows the decision panel's intents that apply to the game as it stands. */
+    public void updateIntents() {
+        FThreads.assertExecutedByEdt(true);
+        final GameView game = matchUI.getGameView();
+        if (game == null) {
+            view.showIntents(false, false, false);
+            return;
+        }
+        final PlayerView turn = game.getPlayerTurn();
+        final CombatView combat = game.getCombat();
+        final boolean attacking = game.getPhase() == PhaseType.COMBAT_DECLARE_ATTACKERS && turn != null
+                && matchUI.isLocalPlayer(turn) && (combat == null || !combat.getAttackers().iterator().hasNext());
+        final boolean stackToResolve = game.getStack() != null && game.getStack().size() >= 2;
+        final IGameController controller = matchUI.getGameController();
+        final boolean yielding = controller != null && controller.getYieldController() != null
+                && controller.getYieldController().isYieldActive();
+        view.showIntents(attacking, stackToResolve, yielding);
     }
 
     public void updateText() {

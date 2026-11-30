@@ -610,6 +610,8 @@ public final class CMatchUI
 
     @Override
     public void showCombat() {
+        // declared attackers take Alpha Strike out of the decision panel
+        FThreads.invokeInEdtNowOrLater(getCPrompt()::updateIntents);
         final CombatView combat = getGameView().getCombat();
         if (combat != null && combat.getNumAttackers() > 0 && getGameView().peekStack() == null) {
             if (selectedDocBeforeCombat == null) {
@@ -1041,6 +1043,8 @@ public final class CMatchUI
             if (toFocus != null && !FNetOverlay.SINGLETON_INSTANCE.getTxtInput().hasFocus() ) {
                 toFocus.requestFocus(); // focus here even if another window has focus - shouldn't have to do it this way but some popups grab window focus
             }
+            // a yield starting or ending changes which intents apply
+            getCPrompt().updateIntents();
         };
 
         if (FThreads.isGuiThread()) { // run this now whether in EDT or not so that it doesn't clobber later stuff
@@ -1081,6 +1085,7 @@ public final class CMatchUI
                 motionStage.phaseChanged(p, lbl);
             }
             cPrompt.updateText();
+            cPrompt.updateIntents();
             cPhases.update();
             for (final VField f : getFieldViews()) {
                 if (f.getPlate() != null) { f.getPlate().refresh(); }
@@ -1145,7 +1150,10 @@ public final class CMatchUI
 
     @Override
     public void updateStack() {
-        FThreads.invokeInEdtNowOrLater(() -> getCStack().update());
+        FThreads.invokeInEdtNowOrLater(() -> {
+            getCStack().update();
+            getCPrompt().updateIntents();
+        });
     }
 
     /**
