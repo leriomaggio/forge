@@ -136,16 +136,16 @@ public class VPrompt implements IVDoc<CPrompt> {
         btnCancel.addKeyListener(buttonKeyAdapter);
         decision.setOpaque(false);
         swAutoPass = new SwitchRow(localizer.getMessage("lblSwitchAutoPass"), localizer.getMessage("lblSwitchAutoPassTip"),
-                () -> "", () -> FModel.getPreferences().getPrefBoolean(FPref.YIELD_AUTO_PASS_AFTER_CAST),
+                () -> KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_AUTO_PASS_AFTER_CAST),
+                () -> FModel.getPreferences().getPrefBoolean(FPref.YIELD_AUTO_PASS_AFTER_CAST),
                 controller::toggleAutoPassAfterCast);
         swSkipNoActions = new SwitchRow(localizer.getMessage("lblSwitchSkipNoActions"), localizer.getMessage("lblSwitchSkipNoActionsTip"),
                 () -> KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_YIELD_AUTO_PASS),
                 () -> FModel.getPreferences().getPrefBoolean(FPref.YIELD_AUTO_PASS_NO_ACTIONS),
                 controller::toggleSkipNoActions);
         btnOK.setKey(() -> KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_PASS_PRIORITY));
-        // Escape presses Cancel, except End Turn unless the preference allows it
-        btnCancel.setKey(() -> FModel.getPreferences().getPrefBoolean(FPref.UI_ALLOW_ESC_TO_END_TURN)
-                || !btnCancel.getText().equals(localizer.getMessage("lblEndTurn")) ? "Esc" : "");
+        // the second answer's key; Esc presses it too
+        btnCancel.setKey(() -> KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_DECLINE));
 
         tarMessage.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT));
         tarMessage.setMargin(new Insets(3, 3, 3, 3));

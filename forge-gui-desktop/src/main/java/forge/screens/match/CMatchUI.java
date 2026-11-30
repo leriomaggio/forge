@@ -370,6 +370,23 @@ public final class CMatchUI
         }
     }
 
+    /** Turns passing priority once after casting on or off, as the decision panel's switch does. */
+    public void toggleAutoPassAfterCast() {
+        getCPrompt().toggleAutoPassAfterCast();
+    }
+
+    /** Repaints the decision panel's passing switches after one was toggled elsewhere. */
+    public void refreshPassSwitches() {
+        getCPrompt().getView().repaintSwitches();
+    }
+
+    /** Presses the prompt's second button, the No, Cancel or Undo answer, if it is enabled. */
+    public void pressCancel() {
+        if (view.getBtnCancel().isEnabled()) {
+            view.getBtnCancel().doClick();
+        }
+    }
+
     /** Passes priority until the end of the turn or an interruption. */
     public void passTurn() {
         if (getGameController() != null) {

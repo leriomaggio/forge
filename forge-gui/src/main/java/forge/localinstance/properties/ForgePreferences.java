@@ -373,10 +373,18 @@ public class ForgePreferences extends AbstractPreferences<ForgePreferences.FPref
         SHORTCUT_PANELTABS("17 84"),
         SHORTCUT_CARDOVERLAYS("17 79"),
         // MTGO's priority keys: F2 OK, F3 clear yields, F4 pass until the stack resolves, F6 pass the turn
-        SHORTCUT_PASS_PRIORITY("113"),
-        SHORTCUT_CLEAR_YIELDS("114"),
-        SHORTCUT_PASS_UNTIL_STACK_RESOLVES("115"),
-        SHORTCUT_PASS_TURN("117"),
+        SHORTCUT_PASS_PRIORITY("49"),
+        SHORTCUT_CLEAR_YIELDS("88"),
+        SHORTCUT_PASS_UNTIL_STACK_RESOLVES("70"),
+        SHORTCUT_PASS_TURN("69"),
+        SHORTCUT_DECLINE("50"),
+        SHORTCUT_AUTO_PASS_AFTER_CAST("16 80"),
+        SHORTCUT_MANA_W("87"),
+        SHORTCUT_MANA_U("85"),
+        SHORTCUT_MANA_B("66"),
+        SHORTCUT_MANA_R("82"),
+        SHORTCUT_MANA_G("71"),
+        SHORTCUT_MANA_C("16 67"),
 
         LAST_IMPORTED_CUBE_ID(""),
 

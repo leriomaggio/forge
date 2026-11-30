@@ -1,5 +1,6 @@
 package forge.control;
 
+import java.awt.KeyboardFocusManager;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -15,10 +16,12 @@ import javax.swing.InputMap;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.text.JTextComponent;
 
 import org.apache.commons.lang3.StringUtils;
 
 import forge.Singletons;
+import forge.card.mana.ManaAtom;
 import forge.game.spellability.StackItemView;
 import forge.gui.framework.EDocID;
 import forge.gui.framework.SDisplayUtil;
@@ -130,7 +133,7 @@ public class KeyboardShortcuts {
             @Override
             public void actionPerformed(final ActionEvent e) {
                 if (!Singletons.getControl().getCurrentScreen().isMatchScreen()) { return; }
-                if (matchUI == null) { return; }
+                if (matchUI == null || typing()) { return; }
                 matchUI.passTurn();
             }
         };
@@ -140,7 +143,7 @@ public class KeyboardShortcuts {
             @Override
             public void actionPerformed(final ActionEvent e) {
                 if (!Singletons.getControl().getCurrentScreen().isMatchScreen()) { return; }
-                if (matchUI == null) { return; }
+                if (matchUI == null || typing()) { return; }
                 matchUI.pressOK();
             }
         };
@@ -150,7 +153,7 @@ public class KeyboardShortcuts {
             @Override
             public void actionPerformed(final ActionEvent e) {
                 if (!Singletons.getControl().getCurrentScreen().isMatchScreen()) { return; }
-                if (matchUI == null) { return; }
+                if (matchUI == null || typing()) { return; }
                 matchUI.clearYields();
             }
         };
@@ -160,7 +163,7 @@ public class KeyboardShortcuts {
             @Override
             public void actionPerformed(final ActionEvent e) {
                 if (!Singletons.getControl().getCurrentScreen().isMatchScreen()) { return; }
-                if (matchUI == null) { return; }
+                if (matchUI == null || typing()) { return; }
                 matchUI.passUntilStackResolves();
             }
         };
@@ -296,6 +299,27 @@ public class KeyboardShortcuts {
                 if (matchUI == null) { return; }
                 YieldController.toggleAutoPassOrStopAll(matchUI.getGameController());
                 matchUI.getCDock().update();
+                matchUI.refreshPassSwitches();
+            }
+        };
+
+        /** The second answer: No, Cancel, Mulligan or Undo. */
+        final Action actDecline = new AbstractAction() {
+            @Override
+            public void actionPerformed(final ActionEvent e) {
+                if (!Singletons.getControl().getCurrentScreen().isMatchScreen()) { return; }
+                if (matchUI == null || typing()) { return; }
+                matchUI.pressCancel();
+            }
+        };
+
+        /** Auto-pass after casting, on or off. */
+        final Action actAutoPassAfterCast = new AbstractAction() {
+            @Override
+            public void actionPerformed(final ActionEvent e) {
+                if (!Singletons.getControl().getCurrentScreen().isMatchScreen()) { return; }
+                if (matchUI == null || typing()) { return; }
+                matchUI.toggleAutoPassAfterCast();
             }
         };
 
@@ -325,9 +349,37 @@ public class KeyboardShortcuts {
         list.add(new Shortcut(FPref.SHORTCUT_CLEAR_YIELDS, localizer.getMessage("lblSHORTCUT_CLEAR_YIELDS"), actClearYields, am, im));
         list.add(new Shortcut(FPref.SHORTCUT_PASS_UNTIL_STACK_RESOLVES, localizer.getMessage("lblSHORTCUT_PASS_UNTIL_STACK_RESOLVES"), actPassUntilStackResolves, am, im));
         list.add(new Shortcut(FPref.SHORTCUT_PASS_TURN, localizer.getMessage("lblSHORTCUT_PASS_TURN"), actEndTurn, am, im));
+        list.add(new Shortcut(FPref.SHORTCUT_DECLINE, localizer.getMessage("lblSHORTCUT_DECLINE"), actDecline, am, im));
+        list.add(new Shortcut(FPref.SHORTCUT_AUTO_PASS_AFTER_CAST, localizer.getMessage("lblSHORTCUT_AUTO_PASS_AFTER_CAST"), actAutoPassAfterCast, am, im));
+        list.add(new Shortcut(FPref.SHORTCUT_MANA_W, localizer.getMessage("lblSHORTCUT_MANA_W"), manaAction(matchUI, "W"), am, im));
+        list.add(new Shortcut(FPref.SHORTCUT_MANA_U, localizer.getMessage("lblSHORTCUT_MANA_U"), manaAction(matchUI, "U"), am, im));
+        list.add(new Shortcut(FPref.SHORTCUT_MANA_B, localizer.getMessage("lblSHORTCUT_MANA_B"), manaAction(matchUI, "B"), am, im));
+        list.add(new Shortcut(FPref.SHORTCUT_MANA_R, localizer.getMessage("lblSHORTCUT_MANA_R"), manaAction(matchUI, "R"), am, im));
+        list.add(new Shortcut(FPref.SHORTCUT_MANA_G, localizer.getMessage("lblSHORTCUT_MANA_G"), manaAction(matchUI, "G"), am, im));
+        list.add(new Shortcut(FPref.SHORTCUT_MANA_C, localizer.getMessage("lblSHORTCUT_MANA_C"), manaAction(matchUI, "C"), am, im));
         cachedShortcuts = list;
         return list;
     } // End initMatchShortcuts()
+
+    // Single keys stay text while the player types, in the chat or a search field
+    private static boolean typing() {
+        return KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() instanceof JTextComponent;
+    }
+
+    // Pays from the player's mana pool with one colour while a cost is being paid; does nothing otherwise
+    private static Action manaAction(final CMatchUI matchUI, final String color) {
+        return new AbstractAction() {
+            @Override
+            public void actionPerformed(final ActionEvent e) {
+                if (!Singletons.getControl().getCurrentScreen().isMatchScreen() || matchUI == null || typing()) {
+                    return;
+                }
+                if (matchUI.getGameController() != null) {
+                    matchUI.getGameController().useMana(ManaAtom.fromName(color));
+                }
+            }
+        };
+    }
 
     private static Action macroAction(final CMatchUI matchUI, final Consumer<CMatchUI> command) {
         return new AbstractAction() {
