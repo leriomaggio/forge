@@ -34,7 +34,10 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenuItem;
@@ -47,6 +50,7 @@ import javax.swing.border.EmptyBorder;
 import forge.CachedCardImage;
 import forge.Singletons;
 import forge.game.GameView;
+import forge.game.card.CardView;
 import forge.game.card.CardView.CardStateView;
 import forge.game.player.PlayerView;
 import forge.game.spellability.StackItemView;
@@ -284,16 +288,22 @@ public class VStack implements IVDoc<CStack> {
 
     @SuppressWarnings("serial")
     public class StackInstanceTextArea extends SkinnedTextArea {
-        public static final int PADDING = 3;
-        public static final int CARD_WIDTH = 50;
-        public static final int CARD_HEIGHT = 70;//Math.round((float)CARD_WIDTH * CardPanel.ASPECT_RATIO);
+        public static final int PADDING = 5;
+        public static final int CARD_WIDTH = 72;
+        public static final int CARD_HEIGHT = 100;//Math.round((float)CARD_WIDTH * CardPanel.ASPECT_RATIO);
+        // the space between the card and the text
+        private static final int TEXT_GAP = 4;
 
         private final StackItemView item;
         private final CachedCardImage cachedImage;
         // What the entry is and whose it is, painted above its text
         private final String kind;
         private final boolean mine;
+        // what the entry targets, painted below its text, or null when it targets nothing
+        private final String targets;
+        private final boolean targetsYou;
         private final Font kindFont = FSkin.getRelativeFont(10).getBaseFont();
+        private final Font targetFont = FSkin.getRelativeFont(10).getBaseFont().deriveFont(Font.BOLD);
 
         public StackItemView getItem() {
             return item;
@@ -321,10 +331,13 @@ public class VStack implements IVDoc<CStack> {
             setText(txt);
             mine = controller.getMatchUI().isLocalPlayer(item.getActivatingPlayer());
             kind = kindOf(item, mine);
+            targets = targetsOf(item);
+            targetsYou = !mine && targetsLocalPlayer(item);
             // modern skins paint their own rounded background
             setOpaque(!FSkinStyle.isModern());
             final int kindHeight = getFontMetrics(kindFont).getHeight();
-            setBorder(new EmptyBorder(PADDING + kindHeight, CARD_WIDTH + 2 * PADDING, PADDING, PADDING));
+            final int targetHeight = targets == null ? 0 : getFontMetrics(targetFont).getHeight() + 2;
+            setBorder(new EmptyBorder(PADDING + kindHeight, CARD_WIDTH + 2 * PADDING + TEXT_GAP, PADDING + targetHeight, PADDING));
             setFocusable(false);
             setEditable(false);
             setLineWrap(true);
@@ -461,8 +474,15 @@ public class VStack implements IVDoc<CStack> {
             final Color fg = getForeground();
             label.setColor(new Color(fg.getRed(), fg.getGreen(), fg.getBlue(), 170));
             final FontMetrics fm = label.getFontMetrics();
-            final int x = CARD_WIDTH + 2 * PADDING;
+            final int x = CARD_WIDTH + 2 * PADDING + TEXT_GAP;
             label.drawString(clipText(kind, fm, getWidth() - x - PADDING), x, PADDING + fm.getAscent());
+            //what it targets, at the foot of the entry, in red when that is you or yours
+            if (targets != null) {
+                label.setFont(targetFont);
+                label.setColor(targetsYou ? TARGETS_YOU_COLOR : new Color(fg.getRed(), fg.getGreen(), fg.getBlue(), 210));
+                final FontMetrics tm = label.getFontMetrics();
+                label.drawString(clipText(targets, tm, getWidth() - x - PADDING), x, getHeight() - PADDING - tm.getDescent());
+            }
             label.dispose();
 
             //outline the entry while it can be picked as a target, and once it is picked
@@ -496,6 +516,52 @@ public class VStack implements IVDoc<CStack> {
             return who;
         }
         return who.isEmpty() ? what : what + " \u00b7 " + who;
+    }
+
+    private static final Color TARGETS_YOU_COLOR = new Color(229, 72, 77);
+
+    // "→ Grizzly Bears, You": everything the entry and its sub-abilities target, or null for nothing
+    private String targetsOf(final StackItemView item) {
+        final Localizer localizer = Localizer.getInstance();
+        final Set<String> names = new LinkedHashSet<>();
+        for (StackItemView instance = item; instance != null; instance = instance.getSubInstance()) {
+            for (final CardView card : orEmpty(instance.getTargetCards())) {
+                if (card.getName() != null && !card.getName().isEmpty()) {
+                    names.add(card.getName());
+                }
+            }
+            for (final PlayerView player : orEmpty(instance.getTargetPlayers())) {
+                names.add(controller.getMatchUI().isLocalPlayer(player) ? localizer.getMessage("lblStackYou") : player.getName());
+            }
+            for (final StackItemView target : orEmpty(instance.getTargetStackItems())) {
+                if (target.getSourceCard() != null && target.getSourceCard().getName() != null) {
+                    names.add(target.getSourceCard().getName());
+                }
+            }
+        }
+        return names.isEmpty() ? null : "\u2192 " + String.join(", ", names);
+    }
+
+    // True if the entry targets a local player or something a local player controls
+    private boolean targetsLocalPlayer(final StackItemView item) {
+        for (StackItemView instance = item; instance != null; instance = instance.getSubInstance()) {
+            for (final PlayerView player : orEmpty(instance.getTargetPlayers())) {
+                if (controller.getMatchUI().isLocalPlayer(player)) {
+                    return true;
+                }
+            }
+            for (final CardView card : orEmpty(instance.getTargetCards())) {
+                if (card.getController() != null && controller.getMatchUI().isLocalPlayer(card.getController())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // A stack item's target lists are null when it has none of that kind
+    private static <T> Iterable<T> orEmpty(final Iterable<T> items) {
+        return items == null ? Collections.emptyList() : items;
     }
 
     private static String clipText(final String text, final FontMetrics fm, final int width) {
