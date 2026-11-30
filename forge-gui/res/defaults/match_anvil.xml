@@ -1,23 +1,23 @@
 <?xml version="1.0"?>
 <layout>
-	<cell x="0.0" y="0.0" w="0.17" h="0.26">
+	<cell x="0.0" y="0.0" w="0.17" h="0.44">
 		<doc>CARD_PICTURE</doc>
 		<doc>CARD_DETAIL</doc>
 	</cell>
-	<cell x="0.0" y="0.26" w="0.17" h="0.3">
-		<doc>REPORT_PHASES</doc>
-	</cell>
-	<cell x="0.0" y="0.56" w="0.17" h="0.06">
+	<cell x="0.0" y="0.44" w="0.17" h="0.06">
 		<doc>BUTTON_DOCK</doc>
 	</cell>
-	<cell x="0.0" y="0.62" w="0.17" h="0.38">
+	<cell x="0.0" y="0.5" w="0.17" h="0.5">
 		<doc>REPORT_MESSAGE</doc>
 		<doc>DEV_MODE</doc>
 	</cell>
-	<cell x="0.17" y="0.0" w="0.66" h="0.38">
+	<cell x="0.17" y="0.0" w="0.66" h="0.34">
 		<doc>FIELD_1</doc>
 	</cell>
-	<cell x="0.17" y="0.38" w="0.66" h="0.38">
+	<cell x="0.17" y="0.34" w="0.66" h="0.09">
+		<doc>REPORT_PHASES</doc>
+	</cell>
+	<cell x="0.17" y="0.43" w="0.66" h="0.33">
 		<doc>FIELD_0</doc>
 	</cell>
 	<cell x="0.17" y="0.76" w="0.66" h="0.24">

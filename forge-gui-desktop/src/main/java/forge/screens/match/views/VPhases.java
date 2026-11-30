@@ -51,6 +51,8 @@ public class VPhases implements IVDoc<CPhases> {
     private static final int DOT_ZONE = 24;
     // the width of each opponent's column when there is more than one
     private static final int OPP_COLUMN = 14;
+    // the height of each row of dots in the bar
+    private static final int BAR_DOT_ROW = 14;
 
     private DragCell parentCell;
     private final DragTab tab = new DragTab(Localizer.getInstance().getMessage("lblPhasesTab"));
@@ -64,7 +66,7 @@ public class VPhases implements IVDoc<CPhases> {
     @Override
     public void populate() {
         parentCell.getBody().removeAll();
-        parentCell.getBody().setLayout(new MigLayout("insets 4px, gap 0"));
+        parentCell.getBody().setLayout(new MigLayout("insets 2px 4px 2px 4px, gap 0"));
         parentCell.getBody().add(ladder, "grow, push");
     }
 
@@ -76,6 +78,13 @@ public class VPhases implements IVDoc<CPhases> {
     @Override
     public void setParentCell(final DragCell cell0) {
         parentCell = cell0;
+        // once the cell has all its documents, the fields show or drop their strips
+        SwingUtilities.invokeLater(controller::relayoutFields);
+    }
+
+    /** True while the Phases panel has a cell to itself, where it replaces the fields' phase strips. */
+    public boolean hasOwnPanel() {
+        return parentCell != null && parentCell.getDocs().size() == 1;
     }
 
     @Override
@@ -105,11 +114,11 @@ public class VPhases implements IVDoc<CPhases> {
             final MouseAdapter mouse = new MouseAdapter() {
                 @Override
                 public void mousePressed(final MouseEvent e) {
-                    final int row = rowAt(e.getY());
+                    final int row = stepAt(e.getX(), e.getY());
                     if (row < 0) {
                         return;
                     }
-                    final PlayerView player = playerAt(e.getX());
+                    final PlayerView player = playerAt(e.getX(), e.getY());
                     if (player == null) {
                         return;
                     }
@@ -122,7 +131,7 @@ public class VPhases implements IVDoc<CPhases> {
 
                 @Override
                 public void mouseMoved(final MouseEvent e) {
-                    final boolean onDot = rowAt(e.getY()) >= 0 && playerAt(e.getX()) != null;
+                    final boolean onDot = stepAt(e.getX(), e.getY()) >= 0 && playerAt(e.getX(), e.getY()) != null;
                     setCursor(Cursor.getPredefinedCursor(onDot ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
                 }
             };
@@ -133,13 +142,39 @@ public class VPhases implements IVDoc<CPhases> {
 
         @Override
         public String getToolTipText(final MouseEvent e) {
-            final int row = rowAt(e.getY());
+            final int row = stepAt(e.getX(), e.getY());
             if (row < 0) {
                 return null;
             }
-            final PlayerView player = playerAt(e.getX());
+            final PlayerView player = playerAt(e.getX(), e.getY());
             final String step = player == null ? STEPS[row].nameForUi : STEPS[row].nameForUi + " \u00b7 " + player.getName();
             return Localizer.getInstance().getMessage("htmlPhaseTooltipFmt", step);
+        }
+
+        // A wide, short panel shows the steps as a bar: opponents' stops above the names, yours below
+        private boolean horizontal() {
+            return getWidth() > getHeight() * 3;
+        }
+
+        private int stepAt(final int x, final int y) {
+            if (!horizontal()) {
+                return rowAt(y);
+            }
+            final int column = x * STEPS.length / Math.max(1, getWidth());
+            return column >= 0 && column < STEPS.length ? column : -1;
+        }
+
+        private PlayerView playerAt(final int x, final int y) {
+            if (!horizontal()) {
+                return playerAt(x);
+            }
+            final List<PlayerView> opponents = controller.getOpponents();
+            final int oppRows = Math.max(1, opponents.size());
+            if (y < oppRows * BAR_DOT_ROW) {
+                final int index = y / BAR_DOT_ROW;
+                return index < opponents.size() ? opponents.get(index) : null;
+            }
+            return y >= getHeight() - BAR_DOT_ROW ? controller.getYou() : null;
         }
 
         // The left zone holds one column per opponent, or a single dot for one opponent
@@ -187,6 +222,10 @@ public class VPhases implements IVDoc<CPhases> {
         @Override
         protected void paintComponent(final Graphics g) {
             super.paintComponent(g);
+            if (horizontal()) {
+                paintBar(g);
+                return;
+            }
             final Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -251,6 +290,55 @@ public class VPhases implements IVDoc<CPhases> {
                 final String name = clip(shortName(STEPS[i]), fm, w - left - DOT_ZONE - 4);
                 g2.setColor(fg);
                 g2.drawString(name, left + (w - left - DOT_ZONE - fm.stringWidth(name)) / 2, y + (rowH - fm.getHeight()) / 2 + fm.getAscent());
+            }
+            g2.dispose();
+        }
+
+        // The bar: one column per step, the current one filled; each opponent's dots in a row above, yours below
+        private void paintBar(final Graphics g) {
+            final Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            final Color text = FSkin.getColor(FSkin.Colors.CLR_TEXT).getColor();
+            final Color muted = new Color(text.getRed(), text.getGreen(), text.getBlue(), 150);
+            final Color current = FSkin.getColor(FSkin.Colors.CLR_PHASE_ACTIVE_ENABLED).getColor();
+            final Color oppOn = FSkin.getColor(FSkin.Colors.CLR_PHASE_INACTIVE_ENABLED).getColor();
+            final List<PlayerView> opponents = controller.getOpponents();
+            final PlayerView you = controller.getYou();
+            final int oppRows = Math.max(1, opponents.size());
+            final int bandTop = oppRows * BAR_DOT_ROW;
+            final int bandH = Math.max(14, getHeight() - bandTop - BAR_DOT_ROW);
+            final int nowIndex = indexOf(controller.getCurrentPhase());
+            final float colW = getWidth() / (float) STEPS.length;
+            final Font font = FSkin.getRelativeFont(11).getBaseFont().deriveFont((float) Math.max(11, Math.min(14, bandH - 6)));
+            for (int i = 0; i < STEPS.length; i++) {
+                final float x = i * colW;
+                final float cx = x + colW / 2f;
+                final boolean isNow = i == nowIndex;
+                if (isNow) {
+                    g2.setColor(current);
+                    g2.fill(new RoundRectangle2D.Float(x + 1, bandTop, colW - 2, bandH, 8, 8));
+                }
+                final Color fg = isNow ? FSkin.getHighContrastColor(current) : i < nowIndex ? muted : text;
+                for (int o = 0; o < opponents.size(); o++) {
+                    final float cy = o * BAR_DOT_ROW + BAR_DOT_ROW / 2f;
+                    if (controller.isYieldMarked(STEPS[i], opponents.get(o))) {
+                        drawMarker(g2, cx, cy);
+                    } else {
+                        drawDot(g2, cx, cy, controller.isStop(STEPS[i], opponents.get(o)), oppOn, muted);
+                    }
+                }
+                final float youY = getHeight() - BAR_DOT_ROW / 2f;
+                if (controller.isYieldMarked(STEPS[i], you)) {
+                    drawMarker(g2, cx, youY);
+                } else {
+                    drawDot(g2, cx, youY, controller.isStop(STEPS[i], you), current, muted);
+                }
+                g2.setFont(isNow ? font.deriveFont(Font.BOLD) : font);
+                final FontMetrics fm = g2.getFontMetrics();
+                final String name = clip(shortName(STEPS[i]), fm, (int) colW - 6);
+                g2.setColor(fg);
+                g2.drawString(name, cx - fm.stringWidth(name) / 2f, bandTop + (bandH - fm.getHeight()) / 2f + fm.getAscent());
             }
             g2.dispose();
         }

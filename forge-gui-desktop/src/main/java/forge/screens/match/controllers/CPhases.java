@@ -29,6 +29,16 @@ public class CPhases implements ICDoc {
         return view;
     }
 
+    /** Lays the fields out again, after the Phases panel got or lost a cell of its own. */
+    public void relayoutFields() {
+        if (matchUI.getFieldViews() == null) {
+            return;
+        }
+        for (final VField field : matchUI.getFieldViews()) {
+            field.repopulate();
+        }
+    }
+
     /** The current step, or null outside a game. */
     public PhaseType getCurrentPhase() {
         final GameView game = matchUI.getGameView();

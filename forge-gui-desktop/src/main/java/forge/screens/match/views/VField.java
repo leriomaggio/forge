@@ -247,8 +247,10 @@ public class VField implements IVDoc<CField> {
         final JPanel pnl = parentCell.getBody();
         pnl.setLayout(new MigLayout("insets 0, gap 0"));
 
-        // the strip's labels still hold the stops when it is hidden, for the Phases panel
-        final boolean showStrip = FModel.getPreferences().getPrefBoolean(FPref.UI_SHOW_PHASE_STRIPS);
+        // the strip's labels still hold the stops when it is hidden, for the Phases panel;
+        // a Phases panel of its own replaces the strips
+        final boolean showStrip = FModel.getPreferences().getPrefBoolean(FPref.UI_SHOW_PHASE_STRIPS)
+                && (matchUI == null || !matchUI.getCPhases().getView().hasOwnPanel());
         if (isPlateShown()) {
             // the plate has the avatar and counts, so the field is only the battlefield
             if (showStrip) {
