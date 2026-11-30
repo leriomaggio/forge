@@ -55,6 +55,7 @@ public class ForgePreferences extends AbstractPreferences<ForgePreferences.FPref
         UI_ANIMATED_CARD_TAPUNTAP("true"),
         UI_MOTION_SPEED("normal"),
         UI_SHOW_PHASE_STRIPS("true"),
+        UI_SHOW_DOCK("true"),
         UI_DISABLE_IMAGES_EFFECT_CARDS("false"),
         UI_ENABLE_PRELOAD_EXTENDED_ART("false"),
         UI_ENABLE_BORDER_MASKING("Crop"),

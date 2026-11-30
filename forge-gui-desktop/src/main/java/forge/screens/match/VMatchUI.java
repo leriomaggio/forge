@@ -11,6 +11,8 @@ import forge.Singletons;
 import forge.gui.framework.DragCell;
 import forge.gui.framework.EDocID;
 import forge.gui.framework.FScreen;
+import forge.gui.framework.ICDoc;
+import forge.gui.framework.IVDoc;
 import forge.gui.framework.IVTopLevelUI;
 import forge.gui.framework.RectangleOfDouble;
 import forge.gui.framework.SRearrangingUtil;
@@ -168,6 +170,20 @@ public class VMatchUI implements IVTopLevelUI {
         } else if (vDev.getParentCell() == null) {
             // Dev mode enabled? May already by added, or put in message cell by default.
             getControl().getCPrompt().getView().getParentCell().addDoc(vDev);
+        }
+
+        // The dock can be switched off in the preferences; its tools are also in the player plate's options
+        final IVDoc<? extends ICDoc> vDock = getControl().getCDock().getView();
+        if (!FModel.getPreferences().getPrefBoolean(FPref.UI_SHOW_DOCK) && vDock.getParentCell() != null) {
+            final DragCell parent = vDock.getParentCell();
+            parent.removeDoc(vDock);
+            vDock.setParentCell(null);
+            if (parent.getDocs().isEmpty()) {
+                SRearrangingUtil.fillGap(parent);
+                FView.SINGLETON_INSTANCE.removeDragCell(parent);
+            } else {
+                parent.setSelected(parent.getDocs().get(0));
+            }
         }
 
         // The Phases ladder starts as a tab beside the stack until it is docked somewhere
