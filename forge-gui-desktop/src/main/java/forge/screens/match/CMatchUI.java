@@ -1041,10 +1041,6 @@ public final class CMatchUI
         //btn2.setFocusable(false);
 
         final Runnable focusRoutine = () -> {
-            // M28: the prompt rings once when its buttons come back, which is when the player gets to act
-            if (!btn1.isEnabled() && !btn2.isEnabled() && (actualEnable1 || actualEnable2)) {
-                motionStage.promptReady(getCPrompt().getView().getParentCell());
-            }
             // M33: a yield's Cancel button doesn't mean the player is acting
             if ((actualEnable1 || actualEnable2) && currentYieldMessage() == null) {
                 motionStage.setPlayerActing(true);

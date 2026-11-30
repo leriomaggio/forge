@@ -52,9 +52,7 @@ public final class MotionStage {
     private static final int MAX_ARRIVALS = 6;
     // A board wipe still animates; anything larger is a new game, an undo or a resync
     private static final int MAX_DEPARTURES = 12;
-    private static final long DYING_MILLIS = 420;
-    private static final long TO_GRAVEYARD_MILLIS = 300;
-    private static final long EXILE_MILLIS = 360;
+    private static final long DYING_MILLIS = 260;
     private static final long VANISH_MILLIS = 220;
     private static final int MAX_DRAWS = 10;
     private static final long DRAW_STAGGER_MILLIS = 40;
@@ -70,10 +68,9 @@ public final class MotionStage {
     private static final ZoneType[] DESTINATIONS = {
             ZoneType.Graveyard, ZoneType.Exile, ZoneType.Hand, ZoneType.Library, ZoneType.Battlefield };
     private static final long SETTLE_MILLIS = 180;
-    private static final long REVEAL_MILLIS = 300;
+    private static final long REVEAL_MILLIS = 220;
     private static final long TOKEN_MILLIS = 360;
     private static final double SETTLE_SCALE = 0.975;
-    private static final double SETTLE_GLOW = 0.15;
 
     private final CMatchUI matchUI;
     // Ghosts captured in this update and not started yet, so a hand can claim the one coming to it
@@ -92,7 +89,6 @@ public final class MotionStage {
     private static final long LUNGE_MILLIS = 100;
     private static final long RETURN_MILLIS = 280;
     private static final long STRIKE_STAGGER_MILLIS = 60;
-    private static final long OPPONENT_GLIDE_MILLIS = 300;
     private static final long RECOIL_OUT_MILLIS = 70;
     private static final long RECOIL_SETTLE_MILLIS = 400;
     private static final double RECOIL_PX = 6;
@@ -328,8 +324,7 @@ public final class MotionStage {
             return false;
         }
         final Rectangle2D from = miniRect(hand);
-        miniFlight(back, from, thumb, 0, travelMillis(from, thumb),
-                () -> ring(thumb, accentColor(), PULSE_MILLIS));
+        miniFlight(back, from, thumb, 0, travelMillis(from, thumb), null);
         return true;
     }
 
@@ -342,7 +337,7 @@ public final class MotionStage {
                         final Rectangle2D anchor = zone == ZoneType.Graveyard ? zoneLabelRect(player, zone) : null;
                         if (anchor != null) {
                             // A resolved spell goes to its graveyard without the dying effect
-                            flyInto(ghost, anchor, TO_GRAVEYARD_MILLIS, Easing.STANDARD, 0);
+                            flyInto(ghost, anchor, Easing.EASE_OUT);
                         } else {
                             leaveFor(ghost, player, zone);
                         }
@@ -400,31 +395,9 @@ public final class MotionStage {
             glide(sprite, panel, origin.rect);
         } else if (panel.getCard().isToken()) {
             grow(sprite, panel);
-        } else if (!fromOpponentHand(sprite, panel)) {
+        } else {
             fadeIn(sprite, panel);
         }
-    }
-
-    /**
-     * M5: an opponent's card arrives with no source on screen. A face-down mini
-     * card glides from their hand count to the slot, then the card fades in.
-     * Returns false when there is no hand count or card back to glide from.
-     */
-    private boolean fromOpponentHand(final Sprite sprite, final CardPanel panel) {
-        final PlayerView controller = panel.getCard().getController();
-        if (controller == null || matchUI.isLocalPlayer(controller)) {
-            return false;
-        }
-        final Rectangle2D hand = zoneLabelRect(controller, ZoneType.Hand);
-        final BufferedImage back = cardBack();
-        if (hand == null || back == null) {
-            return false;
-        }
-        sprite.alpha = 0;
-        MotionLayer.get().changed(sprite);
-        final Rectangle2D to = cardRect(panel);
-        miniFlight(back, miniRect(hand), to, 0, OPPONENT_GLIDE_MILLIS, () -> fadeIn(sprite, panel));
-        return true;
     }
 
     /**
@@ -513,7 +486,6 @@ public final class MotionStage {
                 sprite.x = lerp(from.getCenterX(), to.getCenterX(), p) - w / 2;
                 sprite.y = lerp(from.getCenterY(), to.getCenterY(), p) - h / 2;
                 sprite.angle = panel.getTappedAngle() * p;
-                sprite.glow = SETTLE_GLOW * p;
                 MotionLayer.get().changed(sprite);
             }
 
@@ -524,7 +496,7 @@ public final class MotionStage {
         }.run();
     }
 
-    // M9: the last small grow and brightness fade before the real card shows
+    // M9: the last small grow before the real card shows
     private void settle(final Sprite sprite, final CardPanel panel) {
         final Rectangle2D firstTarget = targetRect(panel,
                 new Rectangle2D.Double(sprite.x, sprite.y, sprite.width, sprite.height));
@@ -533,7 +505,6 @@ public final class MotionStage {
             protected void update(final float p) {
                 sprite.setCardRect(targetRect(panel, firstTarget), lerp(SETTLE_SCALE, 1, p));
                 sprite.angle = panel.getTappedAngle();
-                sprite.glow = SETTLE_GLOW * (1 - p);
                 MotionLayer.get().changed(sprite);
             }
 
@@ -553,7 +524,6 @@ public final class MotionStage {
                 sprite.setCardRect(targetRect(panel, firstTarget), lerp(0.2, SETTLE_SCALE, p));
                 sprite.angle = panel.getTappedAngle();
                 sprite.alpha = Math.min(1, p * 3);
-                sprite.glow = SETTLE_GLOW * Math.min(1, p);
                 MotionLayer.get().changed(sprite);
             }
 
@@ -565,16 +535,15 @@ public final class MotionStage {
         }.run();
     }
 
-    // M5: a card with no visible origin, such as an opponent's, fades in bright and slightly small
+    // M5: a card with no visible origin, such as an opponent's, fades in at its slot from slightly small
     private void fadeIn(final Sprite sprite, final CardPanel panel) {
         final Rectangle2D firstTarget = cardRect(panel);
         new Animation(REVEAL_MILLIS, Easing.EASE_OUT) {
             @Override
             protected void update(final float p) {
-                sprite.setCardRect(targetRect(panel, firstTarget), lerp(0.92, 1, p));
+                sprite.setCardRect(targetRect(panel, firstTarget), lerp(0.96, 1, p));
                 sprite.angle = panel.getTappedAngle();
                 sprite.alpha = p;
-                sprite.glow = 0.5 * (1 - p);
                 MotionLayer.get().changed(sprite);
             }
 
@@ -1130,15 +1099,6 @@ public final class MotionStage {
         nextBeatNanos = at;
     }
 
-    /** M28: the prompt's buttons came back, so the player can act; the prompt rings once. */
-    public void promptReady(final Component prompt) {
-        if (prompt == null || !isEnabled() || !matchUI.isCurrentScreen() || !prompt.isShowing()) {
-            return;
-        }
-        ring(componentRect(prompt),
-                opaque(FSkin.getColor(FSkin.Colors.CLR_PHASE_ACTIVE_ENABLED).getColor(), accentColor()), PULSE_MILLIS);
-    }
-
     /**
      * Fades a snapshot of a component out over it, so a change made right
      * after this call crossfades instead of switching. Call before the change.
@@ -1350,7 +1310,7 @@ public final class MotionStage {
                     ghost.sprite.setImage(back);
                 }
             }
-            flyInto(ghost, anchor, travelMillis(ghost.sprite, anchor), Easing.EASE_OUT, 0);
+            flyInto(ghost, anchor, Easing.EASE_OUT);
         }
     }
 
@@ -1386,7 +1346,7 @@ public final class MotionStage {
         new Animation(DYING_MILLIS, Easing.STANDARD) {
             @Override
             protected void update(final float p) {
-                sprite.shade = 0.55 * p;
+                sprite.shade = 0.3 * p;
                 sprite.gray = p;
                 sprite.y = startY + 6 * p;
                 sprite.alpha = 1 - 0.3 * p;
@@ -1395,22 +1355,22 @@ public final class MotionStage {
 
             @Override
             protected void onEnd() {
-                flyInto(ghost, anchor, TO_GRAVEYARD_MILLIS, Easing.STANDARD, sprite.glow);
+                flyInto(ghost, anchor, Easing.EASE_OUT);
             }
         }.run();
     }
 
-    // M11: the card flares and is drawn into the exile count
+    // M11: the card is drawn into the exile count
     private void exileInto(final Ghost ghost, final Rectangle2D anchor) {
-        ghost.sprite.glow = 0.6;
-        flyInto(ghost, anchor, EXILE_MILLIS, Easing.STANDARD, 0.6);
+        flyInto(ghost, anchor, Easing.STANDARD);
     }
 
-    // Shrinks the ghost into a zone count on the player panel, fading on the way
-    private void flyInto(final Ghost ghost, final Rectangle2D anchor, final long duration, final Easing easing,
-            final double startGlow) {
+    // Shrinks the ghost into a zone count on the player panel, fading on the way; farther counts take longer
+    private void flyInto(final Ghost ghost, final Rectangle2D anchor, final Easing easing) {
         final Sprite sprite = ghost.sprite;
         final Rectangle2D from = new Rectangle2D.Double(sprite.x, sprite.y, sprite.width, sprite.height);
+        final long duration = travelMillis(from, anchor);
+        final double startGlow = sprite.glow;
         final double startAngle = sprite.angle;
         final double startAlpha = sprite.alpha;
         // The ghost ends about as tall as the count label
