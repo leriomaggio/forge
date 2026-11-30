@@ -1002,11 +1002,15 @@ public final class CMatchUI
     public void updateButtons(final PlayerView owner, final String label1, final String label2, final boolean enable1, final boolean enable2, final boolean focus1) {
         final FButton btn1 = view.getBtnOK(), btn2 = view.getBtnCancel();
         final boolean macroReplaying = getGameController() != null && getGameController().macros().isReplaying();
+        // The second button only ever goes back. Ending the turn is its own button in the decision panel,
+        // so where the prompt offers End Turn the second button is Undo with nothing to undo.
+        final boolean endTurn = label2 != null && label2.equals(Localizer.getInstance().getMessage("lblEndTurn"));
         final boolean actualEnable1 = macroReplaying ? false : enable1;
-        final boolean actualEnable2 = macroReplaying ? true : enable2;
+        final boolean actualEnable2 = macroReplaying ? true : enable2 && !endTurn;
         final boolean actualFocus1 = macroReplaying ? false : focus1;
         btn1.setText(macroReplaying ? "" : label1);
-        btn2.setText(macroReplaying ? Localizer.getInstance().getMessage("lblCancel") : label2);
+        btn2.setText(macroReplaying ? Localizer.getInstance().getMessage("lblCancel")
+                : endTurn ? Localizer.getInstance().getMessage("lblUndo") : label2);
 
         final FButton toFocus = actualEnable1 && actualFocus1 ? btn1 : (actualEnable2 ? btn2 : null);
 
