@@ -27,7 +27,6 @@ import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.GeneralPath;
 import java.util.ArrayList;
@@ -657,75 +656,138 @@ public class TargetingOverlay {
     private class OverlayPanel extends SkinnedPanel {
         private final boolean useThrottling = FModel.getPreferences().getPrefBoolean(FPref.UI_TIMED_TARGETING_OVERLAY_UPDATES);
 
-        // Arrow drawing code by the XMage team, used with permission.
-        private Area getArrow(float length, float bendPercent) {
-            float p1x = 0, p1y = 0;
-            float p2x = length, p2y = 0;
-            float cx = length / 2, cy = length / 8f * bendPercent;
+        private static final int SAMPLES = 32;
+        private static final float TAIL_WIDTH = 5f;
+        private static final float BODY_WIDTH = 11f;
+        private static final float HEAD_LENGTH = 20f;
+        private static final float HEAD_WIDTH = 24f;
 
-            int bodyWidth = 15;
-            float headSize = 20;
-
-            float adjSize, ex, ey, abs_e;
-            adjSize = (float) (bodyWidth / 2 / Math.sqrt(2));
-            ex = p2x - cx;
-            ey = p2y - cy;
-            abs_e = (float) Math.sqrt(ex * ex + ey * ey);
-            ex /= abs_e;
-            ey /= abs_e;
-            GeneralPath bodyPath = new GeneralPath();
-            bodyPath.moveTo(p2x + (ey - ex) * adjSize, p2y - (ex + ey) * adjSize);
-            bodyPath.quadTo(cx, cy, p1x, p1y - bodyWidth / 2);
-            bodyPath.lineTo(p1x, p1y + bodyWidth / 2);
-            bodyPath.quadTo(cx, cy, p2x - (ey + ex) * adjSize, p2y + (ex - ey) * adjSize);
-            bodyPath.closePath();
-
-            adjSize = (float) (headSize / Math.sqrt(2));
-            ex = p2x - cx;
-            ey = p2y - cy;
-            abs_e = (float) Math.sqrt(ex * ex + ey * ey);
-            ex /= abs_e;
-            ey /= abs_e;
-            GeneralPath headPath = new GeneralPath();
-            headPath.moveTo(p2x - (ey + ex) * adjSize, p2y + (ex - ey) * adjSize);
-            headPath.lineTo(p2x + headSize / 2, p2y);
-            headPath.lineTo(p2x + (ey - ex) * adjSize, p2y - (ex + ey) * adjSize);
-            headPath.closePath();
-
-            Area area = new Area(headPath);
-            area.add(new Area(bodyPath));
-            return area;
+        // Points along an S curve from start to end, each with the path length so far.
+        // The curve leaves the source and reaches the target vertically, so an arrow
+        // between the battlefields bends like an S, unless it mostly travels sideways,
+        // as from the stack to a card.
+        private float[][] samplePath(int x1, int y1, int x2, int y2) {
+            final float dx = x2 - x1, dy = y2 - y1;
+            final float c1x, c1y, c2x, c2y;
+            if (Math.abs(dx) <= Math.abs(dy) * 1.5f) {
+                c1x = x1; c1y = y1 + dy * 0.55f;
+                c2x = x2; c2y = y2 - dy * 0.55f;
+            } else {
+                c1x = x1 + dx * 0.55f; c1y = y1;
+                c2x = x2 - dx * 0.55f; c2y = y2;
+            }
+            final float[][] pts = new float[SAMPLES + 1][3];
+            for (int i = 0; i <= SAMPLES; i++) {
+                final float t = i / (float) SAMPLES, u = 1 - t;
+                final float a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+                pts[i][0] = a * x1 + b * c1x + c * c2x + d * x2;
+                pts[i][1] = a * y1 + b * c1y + c * c2y + d * y2;
+                if (i > 0) {
+                    pts[i][2] = pts[i - 1][2] + (float) Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+                }
+            }
+            return pts;
         }
 
-        // The arrow in overlay coordinates, or null when it has no length
-        private Shape getArrowShape(int startX, int startY, int endX, int endY) {
-            float ex = endX - startX;
-            float ey = endY - startY;
-            if (ex == 0 && ey == 0) { return null; }
+        // The point at a given length along the sampled path
+        private float[] pointAt(float[][] pts, float len) {
+            for (int i = 1; i < pts.length; i++) {
+                if (pts[i][2] >= len) {
+                    final float seg = pts[i][2] - pts[i - 1][2];
+                    final float f = seg <= 0 ? 0 : (len - pts[i - 1][2]) / seg;
+                    return new float[] { pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f,
+                            pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f, len };
+                }
+            }
+            final float[] last = pts[pts.length - 1];
+            return new float[] { last[0], last[1], last[2] };
+        }
 
-            float length = (float) Math.sqrt(ex * ex + ey * ey);
-            float bendPercent = (float) Math.asin(ey / length);
+        // The arrow drawn up to a share of its path, in overlay coordinates, or null when
+        // nothing of it shows. The body tapers from the source and the head sits on the tip,
+        // so a growing arrow already follows the curve it will end on.
+        private Shape getArrowShape(int x1, int y1, int x2, int y2, float grown) {
+            if (x1 == x2 && y1 == y2) { return null; }
+            final float[][] pts = samplePath(x1, y1, x2, y2);
+            final float total = pts[SAMPLES][2];
+            final float tipLen = total * Math.max(0f, Math.min(1f, grown));
+            if (tipLen < 1f) { return null; }
+            final float headLen = Math.min(HEAD_LENGTH, tipLen * 0.6f);
+            final float bodyLen = tipLen - headLen;
 
-            if (endX > startX) {
-                bendPercent = -bendPercent;
+            final List<float[]> spine = new ArrayList<>();
+            for (final float[] p : pts) {
+                if (p[2] < bodyLen) {
+                    spine.add(p);
+                }
+            }
+            final float[] base = pointAt(pts, bodyLen);
+            spine.add(base);
+
+            final Area area = new Area();
+            final int n = spine.size();
+            if (n >= 2) {
+                final float[] left = new float[n * 2];
+                final float[] right = new float[n * 2];
+                for (int i = 0; i < n; i++) {
+                    final float[] prev = spine.get(Math.max(0, i - 1));
+                    final float[] next = spine.get(Math.min(n - 1, i + 1));
+                    float tx = next[0] - prev[0], ty = next[1] - prev[1];
+                    final float tl = (float) Math.hypot(tx, ty);
+                    if (tl > 0) { tx /= tl; ty /= tl; }
+                    final float half = (TAIL_WIDTH + (BODY_WIDTH - TAIL_WIDTH) * spine.get(i)[2] / total) / 2;
+                    final float[] p = spine.get(i);
+                    left[i * 2] = p[0] - ty * half;
+                    left[i * 2 + 1] = p[1] + tx * half;
+                    right[i * 2] = p[0] + ty * half;
+                    right[i * 2 + 1] = p[1] - tx * half;
+                }
+                final GeneralPath body = new GeneralPath();
+                body.moveTo(left[0], left[1]);
+                for (int i = 1; i < n; i++) {
+                    body.lineTo(left[i * 2], left[i * 2 + 1]);
+                }
+                for (int i = n - 1; i >= 0; i--) {
+                    body.lineTo(right[i * 2], right[i * 2 + 1]);
+                }
+                body.closePath();
+                area.add(new Area(body));
             }
 
-            AffineTransform af = AffineTransform.getTranslateInstance(startX, startY);
-            af.rotate(Math.atan2(ey, ex));
-            return af.createTransformedShape(getArrow(length, bendPercent));
+            final float[] tip = pointAt(pts, tipLen);
+            float hx = tip[0] - base[0], hy = tip[1] - base[1];
+            final float hl = (float) Math.hypot(hx, hy);
+            if (hl > 0) {
+                hx /= hl;
+                hy /= hl;
+                final float half = HEAD_WIDTH * (headLen / HEAD_LENGTH) / 2;
+                final GeneralPath head = new GeneralPath();
+                head.moveTo(tip[0], tip[1]);
+                head.lineTo(base[0] - hy * half, base[1] + hx * half);
+                head.lineTo(base[0] + hy * half, base[1] - hx * half);
+                head.closePath();
+                area.add(new Area(head));
+            }
+            return area.isEmpty() ? null : area;
         }
 
+        // The box around the curve, widened by half the head and room for the outline
         private Rectangle getArrowBounds(Arc arc) {
-            Shape arrow = getArrowShape(arc.x1, arc.y1, arc.x2, arc.y2);
-            if (arrow == null) { return null; }
-            Rectangle bounds = arrow.getBounds();
-            // Room for the outline and antialiasing
-            bounds.grow(2, 2);
-            return bounds;
+            if (arc.x1 == arc.x2 && arc.y1 == arc.y2) { return null; }
+            float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+            for (final float[] p : samplePath(arc.x1, arc.y1, arc.x2, arc.y2)) {
+                minX = Math.min(minX, p[0]);
+                minY = Math.min(minY, p[1]);
+                maxX = Math.max(maxX, p[0]);
+                maxY = Math.max(maxY, p[1]);
+            }
+            final int pad = (int) Math.ceil(HEAD_WIDTH / 2) + 3;
+            return new Rectangle((int) Math.floor(minX) - pad, (int) Math.floor(minY) - pad,
+                    (int) Math.ceil(maxX - minX) + pad * 2 + 1, (int) Math.ceil(maxY - minY) + pad * 2 + 1);
         }
 
-        private void drawArrow(Graphics2D g2d, int startX, int startY, int endX, int endY, Color color) {
-            Shape arrow = getArrowShape(startX, startY, endX, endY);
+        private void drawArrow(Graphics2D g2d, Arc arc, float grown, Color color) {
+            Shape arrow = getArrowShape(arc.x1, arc.y1, arc.x2, arc.y2, grown);
             if (arrow == null) { return; }
 
             g2d.setColor(color);
@@ -736,9 +798,7 @@ public class TargetingOverlay {
 
         private void drawArcs(Graphics2D g2d, Color color, List<Arc> arcs) {
             for (Arc arc : arcs) {
-                final float p = growth(arc);
-                drawArrow(g2d, arc.x1, arc.y1, Math.round(arc.x1 + (arc.x2 - arc.x1) * p),
-                        Math.round(arc.y1 + (arc.y2 - arc.y1) * p), color);
+                drawArrow(g2d, arc, growth(arc), color);
             }
         }
 
@@ -819,7 +879,7 @@ public class TargetingOverlay {
                 final Graphics2D faded = (Graphics2D) g2d.create();
                 faded.setComposite(AlphaComposite.SrcOver.derive(left));
                 final Arc arc = gone.getKey();
-                drawArrow(faded, arc.x1, arc.y1, arc.x2, arc.y2, base);
+                drawArrow(faded, arc, 1f, base);
                 faded.dispose();
             }
         }
