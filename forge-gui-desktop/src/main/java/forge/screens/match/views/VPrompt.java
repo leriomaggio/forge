@@ -17,13 +17,20 @@
  */
 package forge.screens.match.views;
 
+import java.awt.Color;
 import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.Insets;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.function.Supplier;
 
+import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.ScrollPaneConstants;
@@ -44,6 +51,8 @@ import forge.toolbox.FHtmlViewer;
 import forge.toolbox.FLabel;
 import forge.toolbox.FScrollPane;
 import forge.toolbox.FSkin;
+import forge.toolbox.FSkinStyle;
+import forge.toolbox.ModernPaint;
 import forge.util.Localizer;
 import net.miginfocom.swing.MigLayout;
 
@@ -60,12 +69,27 @@ public class VPrompt implements IVDoc<CPrompt> {
     private final DragTab tab = new DragTab(localizer.getMessage("lblPrompt"));
 
     // Various components
-    private final FButton btnOK = new FButton(localizer.getMessage("lblOK"));
-    private final FButton btnCancel = new FButton(localizer.getMessage("lblCancel"));
+    private final KeyedButton btnOK = new KeyedButton(localizer.getMessage("lblOK"));
+    private final KeyedButton btnCancel = new KeyedButton(localizer.getMessage("lblCancel"));
     // The decision panel's intents, each with the key that also does it
-    private final FButton btnRespond = intentButton();
-    private final FButton btnPassTurn = intentButton();
-    private final FButton btnClearYields = intentButton();
+    private final KeyedButton btnRespond = intentButton();
+    private final KeyedButton btnPassTurn = intentButton();
+    private final KeyedButton btnClearYields = intentButton();
+    // the panel stacks its buttons once it is this tall
+    private static final int STACKED_HEIGHT = 260;
+    private boolean stacked;
+    // Lays its content out from its own height each time Swing lays it out, so a resized or redocked cell switches between the two arrangements
+    private final JPanel decision = new JPanel() {
+        @Override
+        public void doLayout() {
+            final boolean tall = getHeight() >= STACKED_HEIGHT;
+            if (tall != stacked || getComponentCount() == 0) {
+                stacked = tall;
+                arrange(this, tall);
+            }
+            super.doLayout();
+        }
+    };
     private final FHtmlViewer tarMessage = new FHtmlViewer();
     private final FScrollPane messageScroller = new FScrollPane(tarMessage, false,
     		ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
@@ -94,15 +118,20 @@ public class VPrompt implements IVDoc<CPrompt> {
     public VPrompt(final CPrompt controller) {
         this.controller = controller;
 
+        // the decision panel's title: whose turn and which step
         lblGames = new FLabel.Builder()
-                .fontSize(12)
-                .fontStyle(Font.PLAIN)
-                .fontAlign(SwingConstants.CENTER)
-                .opaque()
+                .fontSize(14)
+                .fontStyle(Font.BOLD)
+                .fontAlign(SwingConstants.LEFT)
                 .build();
 
         btnOK.addKeyListener(buttonKeyAdapter);
         btnCancel.addKeyListener(buttonKeyAdapter);
+        decision.setOpaque(false);
+        btnOK.setKey(() -> KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_PASS_PRIORITY));
+        // Escape presses Cancel, except End Turn unless the preference allows it
+        btnCancel.setKey(() -> FModel.getPreferences().getPrefBoolean(FPref.UI_ALLOW_ESC_TO_END_TURN)
+                || !btnCancel.getText().equals(localizer.getMessage("lblEndTurn")) ? "Esc" : "");
 
         tarMessage.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT));
         tarMessage.setMargin(new Insets(3, 3, 3, 3));
@@ -126,56 +155,142 @@ public class VPrompt implements IVDoc<CPrompt> {
     	ForgePreferences prefs = FModel.getPreferences();
         JPanel container = parentCell.getBody();
 
-        // wrap   : 2 columns required for btnOk and btnCancel.
-        container.setLayout(new MigLayout("wrap 2, gap 0px!, insets 1px 1px 3px 1px"));
-        if (prefs.getPrefBoolean(FPref.UI_COMPACT_PROMPT)) { //hide header and use smaller font if compact prompt
-            tarMessage.setFont(FSkin.getFont());
-        }
-        else {
-        	container.add(lblGames, "span 2, w 10:100%, h 22px!");
-            tarMessage.setFont(FSkin.getRelativeFont(14));
-        }
+        // the title names the turn and step once a game is on, also after switching back from another tab
         lblGames.setText(localizer.getMessage("lblGameSetup"));
-
-        container.add(messageScroller, "span 2, w 10:100%, h 0:100%");
-
-        boolean largerButtons = prefs.getPrefBoolean(FPref.UI_TOUCHSCREEN_OPTIMIZE);
-        String constraints = largerButtons ? "w 10:50%, h 40%:40%:60px" : "w 10:50%, hmin 24px";
-        constraints += ", gaptop 2px!";
-
-        container.add(btnOK, constraints);
-        container.add(btnCancel, constraints);
-
-        if (!prefs.getPrefBoolean(FPref.UI_COMPACT_PROMPT)) {
-            final JPanel intents = new JPanel(new MigLayout("insets 0, gap 2px!, fill", "[33%][33%][34%]"));
-            intents.setOpaque(false);
-            labelIntent(btnRespond, "lblIntentRespond", "lblSHORTCUT_PASS_UNTIL_STACK_RESOLVES",
-                    FPref.SHORTCUT_PASS_UNTIL_STACK_RESOLVES);
-            labelIntent(btnPassTurn, "lblIntentPassTurn", "lblSHORTCUT_PASS_TURN", FPref.SHORTCUT_PASS_TURN);
-            labelIntent(btnClearYields, "lblIntentClearYields", "lblSHORTCUT_CLEAR_YIELDS", FPref.SHORTCUT_CLEAR_YIELDS);
-            intents.add(btnRespond, "w 10:33%, h 22px!");
-            intents.add(btnPassTurn, "w 10:33%, h 22px!");
-            intents.add(btnClearYields, "w 10:34%, h 22px!");
-            container.add(intents, "span 2, w 10:100%, gaptop 2px!");
-        }
+        controller.updateText();
+        labelIntent(btnRespond, "lblIntentRespond", "lblSHORTCUT_PASS_UNTIL_STACK_RESOLVES");
+        labelIntent(btnPassTurn, "lblIntentPassTurn", "lblSHORTCUT_PASS_TURN");
+        labelIntent(btnClearYields, "lblIntentClearYields", "lblSHORTCUT_CLEAR_YIELDS");
+        btnRespond.setKey(() -> KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_PASS_UNTIL_STACK_RESOLVES));
+        btnPassTurn.setKey(() -> KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_PASS_TURN));
+        btnClearYields.setKey(() -> KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_CLEAR_YIELDS));
         final String okKey = KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_PASS_PRIORITY);
         btnOK.setToolTipText(okKey.isEmpty() ? null : okKey);
+
+        if (prefs.getPrefBoolean(FPref.UI_COMPACT_PROMPT)) {
+            // compact: no title and no intents, the message and the two buttons in a row
+            container.setLayout(new MigLayout("wrap 2, gap 0px!, insets 1px 1px 3px 1px"));
+            tarMessage.setFont(FSkin.getFont());
+            container.add(messageScroller, "span 2, w 10:100%, h 0:100%");
+            container.add(btnOK, "w 10:50%, hmin 24px, gaptop 2px!");
+            container.add(btnCancel, "w 10:50%, hmin 24px, gaptop 2px!");
+            return;
+        }
+
+        tarMessage.setFont(FSkin.getRelativeFont(14));
+        container.setLayout(new MigLayout("insets 0, gap 0, fill"));
+        decision.removeAll();
+        container.add(decision, "grow, push");
+    }
+
+    // Puts the title, message and buttons in the decision panel: stacked when it is tall, in rows when it is short
+    private void arrange(final JPanel panel, final boolean tall) {
+        panel.removeAll();
+        final boolean largerButtons = FModel.getPreferences().getPrefBoolean(FPref.UI_TOUCHSCREEN_OPTIMIZE);
+        if (tall) {
+            // the title, the message, a large OK, then Cancel and each intent on its own row
+            panel.setLayout(new MigLayout("wrap 1, gap 0px!, insets 6px 8px 8px 8px"));
+            panel.add(lblGames, "w 10:100%, h 24px!");
+            panel.add(messageScroller, "w 10:100%, h 0:100%, gaptop 2px!");
+            panel.add(btnOK, "w 10:100%, h " + (largerButtons ? 56 : 40) + "px!, gaptop 6px!");
+            panel.add(btnCancel, "w 10:100%, h " + (largerButtons ? 56 : 40) + "px!, gaptop 4px!");
+            for (final KeyedButton intent : new KeyedButton[] {btnRespond, btnPassTurn, btnClearYields}) {
+                intent.setHorizontalAlignment(SwingConstants.LEFT);
+                panel.add(intent, "w 10:100%, h 28px!, gaptop 4px!");
+            }
+            return;
+        }
+
+        // OK and Cancel side by side, and the intents in one row under them
+        panel.setLayout(new MigLayout("wrap 2, gap 0px!, insets 4px 6px 4px 6px"));
+        panel.add(lblGames, "span 2, w 10:100%, h 22px!");
+        panel.add(messageScroller, "span 2, w 10:100%, h 0:100%");
+        String constraints = largerButtons ? "w 10:50%, h 40%:40%:60px" : "w 10:50%, h 32px!";
+        constraints += ", gaptop 2px!";
+        panel.add(btnOK, constraints);
+        panel.add(btnCancel, constraints);
+
+        final JPanel intents = new JPanel(new MigLayout("insets 0, gap 2px!, fill", "[33%][33%][34%]"));
+        intents.setOpaque(false);
+        for (final KeyedButton intent : new KeyedButton[] {btnRespond, btnPassTurn, btnClearYields}) {
+            intent.setHorizontalAlignment(SwingConstants.LEFT);
+            intents.add(intent, "w 10:33%, h 24px!");
+        }
+        panel.add(intents, "span 2, w 10:100%, gaptop 2px!");
     }
 
     // Not focusable, so Space and Enter keep going to OK or Cancel
-    private static FButton intentButton() {
-        final FButton button = new FButton();
+    private static KeyedButton intentButton() {
+        final KeyedButton button = new KeyedButton("");
         button.setFont(FSkin.getRelativeFont(11));
         button.setFocusable(false);
+        // FButton ignores margins, so the label's room from the edges comes from the border
+        button.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
+        button.quiet = true;
         return button;
     }
 
-    // An intent's short label followed by its key, with the shortcut's full description as tooltip
-    private void labelIntent(final FButton button, final String labelKey, final String descriptionKey, final FPref shortcut) {
-        final String label = localizer.getMessage(labelKey);
-        final String key = KeyboardShortcuts.getShortcutDisplayText(shortcut);
-        button.setText(key.isEmpty() ? label : label + "  " + key);
+    // An intent's short label, with the shortcut's full description as tooltip
+    private void labelIntent(final FButton button, final String labelKey, final String descriptionKey) {
+        button.setText(localizer.getMessage(labelKey));
         button.setToolTipText(localizer.getMessage(descriptionKey));
+    }
+
+    /** A button that shows the key that also presses it, at its right edge. */
+    private static final class KeyedButton extends FButton {
+        private Supplier<String> key = () -> "";
+        // an intent: on modern skins a quiet fill and outline, so OK stays the one strong button
+        private boolean quiet;
+
+        KeyedButton(final String label) {
+            super(label);
+        }
+
+        void setKey(final Supplier<String> key0) {
+            key = key0;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(final Graphics g) {
+            super.paintComponent(g);
+            if (quiet && FSkinStyle.isModern()) {
+                paintQuiet(g);
+            }
+            final String text = key.get();
+            if (text == null || text.isEmpty()) {
+                return;
+            }
+            final Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setFont(FSkin.getRelativeFont(9).getBaseFont());
+            final FontMetrics fm = g2.getFontMetrics();
+            final int w = fm.stringWidth(text), h = fm.getAscent() + fm.getDescent();
+            final int x = getWidth() - 10 - w, y = (getHeight() - h) / 2;
+            final Color fg = getForeground();
+            g2.setColor(new Color(fg.getRed(), fg.getGreen(), fg.getBlue(), isEnabled() ? 170 : 60));
+            g2.drawRoundRect(x - 4, y - 1, w + 7, h + 1, 6, 6);
+            g2.drawString(text, x, y + fm.getAscent());
+            g2.dispose();
+        }
+
+        // Paints over the skin's button image with the inactive colour and a thin border, then the label again
+        private void paintQuiet(final Graphics g) {
+            final Color base = FSkin.getColor(FSkin.Colors.CLR_INACTIVE).getColor();
+            final Color fill = getModel().isPressed() ? FSkin.getColor(FSkin.Colors.CLR_ACTIVE).getColor()
+                    : getModel().isRollover() ? FSkin.getColor(FSkin.Colors.CLR_HOVER).getColor() : base;
+            ModernPaint.fill(g, fill, 0, 0, getWidth(), getHeight());
+            ModernPaint.outline(g, FSkin.getColor(FSkin.Colors.CLR_BORDERS).getColor(), getWidth(), getHeight());
+            final Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setFont(getFont());
+            final FontMetrics fm = g2.getFontMetrics();
+            final Color fg = getForeground();
+            g2.setColor(new Color(fg.getRed(), fg.getGreen(), fg.getBlue(), isEnabled() ? 255 : 90));
+            g2.drawString(getText(), getInsets().left, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
+            g2.dispose();
+        }
     }
 
     /* (non-Javadoc)
