@@ -181,7 +181,7 @@ public class VPhases implements IVDoc<CPhases> {
         }
 
         private Font smallFont() {
-            return FSkin.getRelativeFont(10).getBaseFont();
+            return FSkin.getRelativeFont(11).getBaseFont();
         }
 
         @Override
@@ -222,7 +222,8 @@ public class VPhases implements IVDoc<CPhases> {
             final PhaseType now = controller.getCurrentPhase();
             final int nowIndex = indexOf(now);
             final int rowH = rowHeight();
-            final Font rowFont = FSkin.getRelativeFont(11).getBaseFont();
+            // the step names grow with the rows, so the ladder stays readable in a tall panel
+            final Font rowFont = FSkin.getRelativeFont(11).getBaseFont().deriveFont((float) Math.max(12, Math.min(15, rowH - 4)));
             int y = headerHeight();
             for (int i = 0; i < STEPS.length; i++, y += rowH) {
                 final boolean isNow = i == nowIndex;
@@ -247,7 +248,7 @@ public class VPhases implements IVDoc<CPhases> {
 
                 g2.setFont(isNow ? rowFont.deriveFont(Font.BOLD) : rowFont);
                 fm = g2.getFontMetrics();
-                final String name = clip(STEPS[i].nameForUi, fm, w - left - DOT_ZONE - 4);
+                final String name = clip(shortName(STEPS[i]), fm, w - left - DOT_ZONE - 4);
                 g2.setColor(fg);
                 g2.drawString(name, left + (w - left - DOT_ZONE - fm.stringWidth(name)) / 2, y + (rowH - fm.getHeight()) / 2 + fm.getAscent());
             }
@@ -280,6 +281,27 @@ public class VPhases implements IVDoc<CPhases> {
                 g2.draw(dot);
             }
         }
+    }
+
+    // "Main 1", "Attackers": the short name shown on the ladder; the tooltip keeps the full one
+    private static String shortName(final PhaseType phase) {
+        final String key;
+        switch (phase) {
+            case UPKEEP: key = "lblStepUpkeep"; break;
+            case DRAW: key = "lblStepDraw"; break;
+            case MAIN1: key = "lblStepMain1"; break;
+            case COMBAT_BEGIN: key = "lblStepBeginCombat"; break;
+            case COMBAT_DECLARE_ATTACKERS: key = "lblStepAttackers"; break;
+            case COMBAT_DECLARE_BLOCKERS: key = "lblStepBlockers"; break;
+            case COMBAT_FIRST_STRIKE_DAMAGE: key = "lblStepFirstStrike"; break;
+            case COMBAT_DAMAGE: key = "lblStepDamage"; break;
+            case COMBAT_END: key = "lblStepEndCombat"; break;
+            case MAIN2: key = "lblStepMain2"; break;
+            case END_OF_TURN: key = "lblStepEnd"; break;
+            case CLEANUP: key = "lblStepCleanup"; break;
+            default: return phase.nameForUi;
+        }
+        return Localizer.getInstance().getMessage(key);
     }
 
     private static int indexOf(final PhaseType phase) {
