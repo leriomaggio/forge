@@ -18,6 +18,7 @@
 package forge.screens.match.views;
 
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -28,9 +29,11 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import javax.swing.BorderFactory;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.ScrollPaneConstants;
@@ -76,6 +79,9 @@ public class VPrompt implements IVDoc<CPrompt> {
     private final KeyedButton btnPassTurn = intentButton();
     private final KeyedButton btnClearYields = intentButton();
     private final KeyedButton btnAlphaStrike = intentButton();
+    // the play settings a player changes mid-game, as switches under the intents
+    private final SwitchRow swAutoPass;
+    private final SwitchRow swSkipNoActions;
     // the panel stacks its buttons once it is this tall
     private static final int STACKED_HEIGHT = 260;
     private boolean stacked;
@@ -129,6 +135,13 @@ public class VPrompt implements IVDoc<CPrompt> {
         btnOK.addKeyListener(buttonKeyAdapter);
         btnCancel.addKeyListener(buttonKeyAdapter);
         decision.setOpaque(false);
+        swAutoPass = new SwitchRow(localizer.getMessage("lblSwitchAutoPass"), localizer.getMessage("lblSwitchAutoPassTip"),
+                () -> "", () -> FModel.getPreferences().getPrefBoolean(FPref.YIELD_AUTO_PASS_AFTER_CAST),
+                controller::toggleAutoPassAfterCast);
+        swSkipNoActions = new SwitchRow(localizer.getMessage("lblSwitchSkipNoActions"), localizer.getMessage("lblSwitchSkipNoActionsTip"),
+                () -> KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_YIELD_AUTO_PASS),
+                () -> FModel.getPreferences().getPrefBoolean(FPref.YIELD_AUTO_PASS_NO_ACTIONS),
+                controller::toggleSkipNoActions);
         btnOK.setKey(() -> KeyboardShortcuts.getShortcutDisplayText(FPref.SHORTCUT_PASS_PRIORITY));
         // Escape presses Cancel, except End Turn unless the preference allows it
         btnCancel.setKey(() -> FModel.getPreferences().getPrefBoolean(FPref.UI_ALLOW_ESC_TO_END_TURN)
@@ -202,6 +215,8 @@ public class VPrompt implements IVDoc<CPrompt> {
                 intent.setHorizontalAlignment(SwingConstants.LEFT);
                 panel.add(intent, "w 10:100%, h 28px!, gaptop 4px!");
             }
+            panel.add(swAutoPass, "w 10:100%, h 24px!, gaptop 6px!");
+            panel.add(swSkipNoActions, "w 10:100%, h 24px!, gaptop 2px!");
             return;
         }
 
@@ -221,6 +236,17 @@ public class VPrompt implements IVDoc<CPrompt> {
             row.add(intent, "growx, sizegroupx intent, wmin 10, h 24px!");
         }
         panel.add(row, "span 2, w 10:100%, gaptop 2px!");
+        final JPanel switches = new JPanel(new MigLayout("insets 0, gap 6px!, fill"));
+        switches.setOpaque(false);
+        switches.add(swAutoPass, "growx, sizegroupx switch, wmin 10, h 22px!");
+        switches.add(swSkipNoActions, "growx, sizegroupx switch, wmin 10, h 22px!");
+        panel.add(switches, "span 2, w 10:100%, gaptop 2px!");
+    }
+
+    /** Repaints the switches, after one was toggled from a key, the dock or a menu. */
+    public void repaintSwitches() {
+        swAutoPass.repaint();
+        swSkipNoActions.repaint();
     }
 
     // The intents in the order they are offered: attacking first, then the stack, the turn and the yields
@@ -260,6 +286,72 @@ public class VPrompt implements IVDoc<CPrompt> {
     private void labelIntent(final FButton button, final String labelKey, final String descriptionKey) {
         button.setText(localizer.getMessage(labelKey));
         button.setToolTipText(localizer.getMessage(descriptionKey));
+    }
+
+    /** A labelled on/off switch, with the key that also toggles it, for a setting the player changes during play. */
+    private static final class SwitchRow extends JComponent {
+        private final String label;
+        private final Supplier<String> key;
+        private final BooleanSupplier on;
+
+        SwitchRow(final String label, final String tooltip, final Supplier<String> key, final BooleanSupplier on, final Runnable toggle) {
+            this.label = label;
+            this.key = key;
+            this.on = on;
+            setToolTipText(tooltip);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(final MouseEvent e) {
+                    toggle.run();
+                    repaint();
+                }
+            });
+        }
+
+        @Override
+        protected void paintComponent(final Graphics g) {
+            final Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            final int h = getHeight();
+            final boolean isOn = on.getAsBoolean();
+            final Color text = FSkin.getColor(FSkin.Colors.CLR_TEXT).getColor();
+
+            // the switch, at the right edge
+            final int sw = 26, sh = 14, sx = getWidth() - sw - 2, sy = (h - sh) / 2;
+            g2.setColor(isOn ? ModernPaint.accent() : FSkin.getColor(FSkin.Colors.CLR_INACTIVE).getColor());
+            g2.fillRoundRect(sx, sy, sw, sh, sh, sh);
+            g2.setColor(FSkin.getColor(FSkin.Colors.CLR_BORDERS).getColor());
+            g2.drawRoundRect(sx, sy, sw, sh, sh, sh);
+            g2.setColor(Color.WHITE);
+            g2.fillOval(isOn ? sx + sw - sh + 2 : sx + 2, sy + 2, sh - 4, sh - 4);
+
+            // the key, left of the switch
+            int right = sx - 6;
+            final String k = key.get();
+            g2.setFont(FSkin.getRelativeFont(9).getBaseFont());
+            FontMetrics fm = g2.getFontMetrics();
+            if (k != null && !k.isEmpty()) {
+                final int kw = fm.stringWidth(k), kh = fm.getAscent() + fm.getDescent();
+                final int kx = right - kw - 3, ky = (h - kh) / 2;
+                g2.setColor(new Color(text.getRed(), text.getGreen(), text.getBlue(), 150));
+                g2.drawRoundRect(kx - 4, ky - 1, kw + 7, kh + 1, 6, 6);
+                g2.drawString(k, kx, ky + fm.getAscent());
+                right = kx - 10;
+            }
+
+            // the label, clipped to what is left
+            g2.setFont(FSkin.getRelativeFont(11).getBaseFont());
+            fm = g2.getFontMetrics();
+            g2.setColor(text);
+            String shown = label;
+            while (shown.length() > 1 && fm.stringWidth(shown) > right - 2) {
+                shown = shown.substring(0, shown.length() - 2) + "\u2026";
+            }
+            g2.drawString(shown, 2, (h - fm.getHeight()) / 2 + fm.getAscent());
+            g2.dispose();
+        }
     }
 
     /** A button that shows the key that also presses it, at its right edge. */

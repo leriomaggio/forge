@@ -124,6 +124,10 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
     private IGuiGame replayGui;
 
     private final YieldController yieldController = new YieldController(this);
+    // For Auto-pass after casting: whether the player chose something to play at their last priority,
+    // and the stack items that were already there when they chose it
+    private boolean justPlayed;
+    private Set<Integer> stackBeforePlaying = Collections.emptySet();
 
     protected final InputQueue inputQueue;
     protected final InputProxy inputProxy;
@@ -1730,6 +1734,19 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
     public List<SpellAbility> chooseSpellAbilityToPlay() {
         final MagicStack stack = getGame().getStack();
 
+        // Auto-pass after casting: what the player just cast or activated is on top of the stack, so pass once
+        // and let it resolve unless someone responds. With the preference off the player keeps priority, as the rules give it.
+        // A copy of the chosen ability may be what goes on the stack, so the new top item is matched by who put it there.
+        final boolean played = justPlayed;
+        justPlayed = false;
+        if (played && !isMacroActive() && yieldController.getBoolPref(FPref.YIELD_AUTO_PASS_AFTER_CAST) && !stack.isEmpty()) {
+            final SpellAbilityStackInstance top = stack.peek();
+            if (!stackBeforePlaying.contains(top.getId()) && !top.isTrigger() && player.equals(top.getActivatingPlayer())) {
+                getGui().awaitNextInput();
+                return null;
+            }
+        }
+
         // Skip when already yielding — yield proceeds regardless of available-actions.
         // shouldAutoYield, not isYieldActive: it clears yields that have run their course, so an expiring one no longer skips the scan
         // Compute the actionable set when APINA / suggestions / highlights need it.
@@ -1802,7 +1819,15 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
             undo.undo(getGame());
             return Collections.emptyList();     // mainLoopStep just prompts again
         }
-        return defaultInput.getChosenSa();
+        final List<SpellAbility> chosen = defaultInput.getChosenSa();
+        justPlayed = chosen != null && !chosen.isEmpty();
+        if (justPlayed) {
+            stackBeforePlaying = new HashSet<>();
+            for (final SpellAbilityStackInstance item : stack) {
+                stackBeforePlaying.add(item.getId());
+            }
+        }
+        return chosen;
     }
 
     @Override

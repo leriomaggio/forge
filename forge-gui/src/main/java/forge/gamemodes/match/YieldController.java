@@ -58,6 +58,7 @@ public class YieldController {
             FPref.YIELD_INTERRUPT_ON_MASS_REMOVAL,
             FPref.YIELD_AUTO_PASS_NO_ACTIONS,
             FPref.YIELD_AUTO_PASS_RESPECTS_INTERRUPTS,
+            FPref.YIELD_AUTO_PASS_AFTER_CAST,
             FPref.YIELD_SKIP_PHASE_DELAY,
             FPref.YIELD_SKIP_RESOLVE_DELAY,
             FPref.YIELD_SUPPRESS_ON_OWN_TURN,
@@ -472,6 +473,17 @@ public class YieldController {
      * yield state or APINA on), clears everything. Otherwise turns APINA on. So one
      * key acts as both "stop any yielding" and "start auto-passing" depending on state.
      */
+    /** Toggle passing priority once after the player casts or activates: flip pref, persist, push to controller. Returns new value. */
+    public static boolean toggleAutoPassAfterCast(IGameController ctrl) {
+        if (ctrl == null) return false;
+        ForgePreferences prefs = FModel.getPreferences();
+        boolean newVal = !prefs.getPrefBoolean(FPref.YIELD_AUTO_PASS_AFTER_CAST);
+        prefs.setPref(FPref.YIELD_AUTO_PASS_AFTER_CAST, newVal);
+        prefs.save();
+        ctrl.setYieldPref(FPref.YIELD_AUTO_PASS_AFTER_CAST, String.valueOf(newVal));
+        return newVal;
+    }
+
     public static void toggleAutoPassOrStopAll(IGameController ctrl) {
         if (ctrl == null) return;
         YieldController yc = ctrl.getYieldController();

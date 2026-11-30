@@ -156,6 +156,8 @@ public class ForgePreferences extends AbstractPreferences<ForgePreferences.FPref
         YIELD_INTERRUPT_ON_MASS_REMOVAL ("false"),
         YIELD_AUTO_PASS_NO_ACTIONS ("false"),
         YIELD_AUTO_PASS_RESPECTS_INTERRUPTS ("false"),
+        // pass priority once after casting a spell or activating an ability, instead of keeping it
+        YIELD_AUTO_PASS_AFTER_CAST ("false"),
         YIELD_AVAILABLE_ACTIONS_BUDGET_MS ("0"),
         YIELD_SKIP_PHASE_DELAY ("false"),
         YIELD_SKIP_RESOLVE_DELAY ("false"),

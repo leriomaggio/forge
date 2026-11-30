@@ -32,6 +32,7 @@ import java.beans.PropertyChangeListener;
 import javax.swing.JButton;
 
 import forge.game.GameView;
+import forge.gamemodes.match.YieldController;
 import forge.game.combat.CombatView;
 import forge.game.phase.PhaseType;
 import forge.game.player.PlayerView;
@@ -188,6 +189,19 @@ public class CPrompt implements ICDoc {
         if (null != lastFocusedButton) {
             lastFocusedButton.requestFocusInWindow();
         }
+    }
+
+    /** Turns passing priority once after casting on or off. */
+    public void toggleAutoPassAfterCast() {
+        YieldController.toggleAutoPassAfterCast(matchUI.getGameController());
+        view.repaintSwitches();
+    }
+
+    /** Turns passing at stops where the player can't act on or off, as the dock's Auto-pass button does. */
+    public void toggleSkipNoActions() {
+        YieldController.toggleAutoPassNoActions(matchUI.getGameController());
+        matchUI.getCDock().update();
+        view.repaintSwitches();
     }
 
     /** Shows the decision panel's intents that apply to the game as it stands. */
