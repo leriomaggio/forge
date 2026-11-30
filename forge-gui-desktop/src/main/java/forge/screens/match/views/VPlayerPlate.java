@@ -155,7 +155,7 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
         final JComponent details = field.getDetailsPanel();
         field.getDetailsPanel().setCompact(true);
         if (details.getParent() != plate) {
-            plate.add(details, "growx, gaptop 8px, h 96px!");
+            plate.add(details, "growx, gaptop 8px");
         }
         body.add(plate, "grow, push");
     }

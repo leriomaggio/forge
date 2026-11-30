@@ -42,8 +42,12 @@ public class PlayerDetailsPanel extends JPanel {
     private Consumer<Component> zoneCountListener;
     private boolean compact;
     private static final String NORMAL_BORDER = "forge.normalBorder";
-    // the room the background icon takes at the left of a 26 px compact cell
-    private static final int COMPACT_ICON_ROOM = 26;
+    // the four zones a player clicks most, shown as big tiles in the compact layout
+    private static final EnumSet<ZoneType> MAIN_ZONES = EnumSet.of(ZoneType.Library, ZoneType.Hand, ZoneType.Graveyard, ZoneType.Exile);
+    private static final int TILE_H = 40;
+    private static final int SMALL_H = 22;
+    private final JPanel secondaryRow = new JPanel(new MigLayout("insets 0, gap 6px, hidemode 3"));
+    private final JPanel manaRow = new JPanel(new MigLayout("insets 0, gap 6px, hidemode 3"));
     private IntConsumer drawListener;
 
     public PlayerDetailsPanel(final PlayerView player, final EnumSet<ZoneType> supportedZones) {
@@ -147,9 +151,13 @@ public class PlayerDetailsPanel extends JPanel {
         }
         removeAll();
         if (compact) {
-            setLayout(new MigLayout("insets 0, gap 3px 3px, wrap 4, fillx"));
+            setLayout(new MigLayout("insets 0, gap 0 4px, wrap 1, fillx, hidemode 3"));
             populateCompact();
+            refreshCompactVisibility();
         } else {
+            for (final DetailLabel label : allLabels()) {
+                label.setVisible(true);
+            }
             setLayout(new MigLayout("insets 0, gap 0, wrap"));
             populateDetails();
         }
@@ -164,35 +172,66 @@ public class PlayerDetailsPanel extends JPanel {
         return labels;
     }
 
-    // In the compact grid each count sits right after its own icon; beside a field it keeps to the right edge
+    // In the compact layout each count sits right after its own icon, larger on the main tiles;
+    // beside a field it keeps to the right edge
     private void styleLabel(final DetailLabel label) {
+        final boolean tile = label instanceof DetailLabelZone && MAIN_ZONES.contains(((DetailLabelZone) label).zone);
         if (compact) {
             label.putClientProperty(NORMAL_BORDER, label.getBorder());
             label.setHorizontalAlignment(SwingConstants.LEFT);
-            label.setBorder(BorderFactory.createEmptyBorder(0, COMPACT_ICON_ROOM, 0, 0));
+            // the background icon is about as wide as the label is tall
+            label.setBorder(BorderFactory.createEmptyBorder(0, (tile ? TILE_H : SMALL_H) + 2, 0, 0));
+            label.maxFontSize = tile ? 20 : 13;
         } else {
             label.setHorizontalAlignment(SwingConstants.RIGHT);
             label.setBorder((Border) label.getClientProperty(NORMAL_BORDER));
+            label.maxFontSize = 14;
         }
     }
 
-    private void populateCompact() {
-        final String cell = "growx, sizegroupx zone, h 26px!";
-        add(zoneLabels.get(ZoneType.Library), cell);
-        add(zoneLabels.get(ZoneType.Hand), cell);
-        add(zoneLabels.get(ZoneType.Graveyard), cell);
-        add(zoneLabels.get(ZoneType.Exile), cell);
-        add(zoneLabels.get(ZoneType.Command), cell);
-        add(zoneLabels.get(ZoneType.Flashback), cell);
-        add(zoneLabels.get(ZoneType.Sideboard), cell);
-        add(extraLabel, cell);
-
-        final JPanel mana = new JPanel(new MigLayout("insets 0, gap 3px, fillx"));
-        mana.setOpaque(false);
-        for (final DetailLabelMana label : manaLabels) {
-            mana.add(label, "growx, sizegroupx mana, h 26px!");
+    // The other zones show only while they hold cards, and the mana pool only the colours it has
+    private void refreshCompactVisibility() {
+        for (final Map.Entry<ZoneType, DetailLabelZone> entry : zoneLabels.entrySet()) {
+            if (!MAIN_ZONES.contains(entry.getKey())) {
+                entry.getValue().setVisible(entry.getValue().shownCount > 0);
+            }
         }
-        add(mana, "span 4, growx, h 26px!");
+        boolean anyMana = false;
+        for (final DetailLabelMana label : manaLabels) {
+            final boolean show = label.shownCount > 0;
+            label.setVisible(show);
+            anyMana |= show;
+        }
+        // the row of other zones stays, so the extra zones menu is always reachable
+        manaRow.setVisible(anyMana);
+        revalidate();
+    }
+
+    private void populateCompact() {
+        final JPanel tiles = new JPanel(new MigLayout("insets 0, gap 4px, fillx"));
+        tiles.setOpaque(false);
+        final String tile = "growx, sizegroupx zone, h " + TILE_H + "px!";
+        tiles.add(zoneLabels.get(ZoneType.Library), tile);
+        tiles.add(zoneLabels.get(ZoneType.Hand), tile);
+        tiles.add(zoneLabels.get(ZoneType.Graveyard), tile);
+        tiles.add(zoneLabels.get(ZoneType.Exile), tile);
+        add(tiles, "growx");
+
+        secondaryRow.removeAll();
+        secondaryRow.setOpaque(false);
+        final String small = "w 44px!, h " + SMALL_H + "px!";
+        secondaryRow.add(zoneLabels.get(ZoneType.Command), small);
+        secondaryRow.add(zoneLabels.get(ZoneType.Flashback), small);
+        secondaryRow.add(zoneLabels.get(ZoneType.Sideboard), small);
+        secondaryRow.add(extraLabel, small);
+        add(secondaryRow, "growx");
+
+        manaRow.removeAll();
+        manaRow.setOpaque(false);
+        for (final DetailLabelMana label : manaLabels) {
+            manaRow.add(label, small);
+        }
+        add(manaRow, "growx");
     }
 
     public Component getLblLibrary() {
@@ -220,6 +259,9 @@ public class PlayerDetailsPanel extends JPanel {
             }
         }
         extraLabel.onContentUpdate();
+        if (compact) {
+            refreshCompactVisibility();
+        }
         // a draw: the library shrank and the hand grew by as much or more
         if (drawListener != null && handBefore >= 0 && libraryBefore >= 0) {
             final int drawn = Math.min(hand.shownCount - handBefore, libraryBefore - library.shownCount);
@@ -245,6 +287,9 @@ public class PlayerDetailsPanel extends JPanel {
     public void updateManaPool() {
         for (final DetailLabel label : manaLabels) {
             label.onContentUpdate();
+        }
+        if (compact) {
+            refreshCompactVisibility();
         }
     }
 
@@ -295,6 +340,9 @@ public class PlayerDetailsPanel extends JPanel {
 
         public abstract void onContentUpdate();
 
+        // the largest size the count is drawn at, before it shrinks to fit
+        int maxFontSize = 14;
+
         @Override
         public void setText(final String text) {
             super.setText(text);
@@ -317,7 +365,7 @@ public class PlayerDetailsPanel extends JPanel {
             final int max = getMaxTextWidth();
 
             SkinFont font = null;
-            for (int fontSize = 14; fontSize > 5; fontSize--) {
+            for (int fontSize = maxFontSize; fontSize > 5; fontSize--) {
                 font = FSkin.getBoldFont(fontSize);
                 if (font.measureTextWidth(g, text) <= max) {
                     break;
