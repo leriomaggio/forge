@@ -85,6 +85,20 @@ public final class SLayoutIO {
         }
     }
 
+    /** Loads the Anvil match layout that ships with Forge, shows it, and keeps it as the match layout. */
+    public static void applyAnvilMatchLayout() {
+        final File layout = new File(new File(ForgeConstants.MATCH_LAYOUT_FILE.defaultLoc).getParentFile(), "match_anvil.xml");
+        SOverlayUtils.genericOverlay();
+        FView.SINGLETON_INSTANCE.getPnlContent().removeAll();
+
+        FThreads.invokeInEdtLater(() -> {
+            SLayoutIO.loadLayout(layout);
+            Singletons.getControl().getCurrentScreen().getView().populate();
+            SLayoutIO.saveLayout(null);
+            SOverlayUtils.hideOverlay();
+        });
+    }
+
     public static void revertLayout() {
         SOverlayUtils.genericOverlay();
         FView.SINGLETON_INSTANCE.getPnlContent().removeAll();

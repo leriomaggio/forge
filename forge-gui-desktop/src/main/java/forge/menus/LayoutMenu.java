@@ -68,6 +68,9 @@ public final class LayoutMenu {
             menu.add(getMenuItem_RevertLayout());
             menu.add(getMenuItem_ResetMatchLayout());
         }
+        if (isMatch) {
+            menu.add(getMenuItem_AnvilMatchLayout());
+        }
         if (!isHome) {
             menu.addSeparator();
         }
@@ -543,6 +546,19 @@ public final class LayoutMenu {
                 if (FScreen.deleteMatchLayoutFile()) {
                     SLayoutIO.revertLayout();
                 }
+            }
+        });
+        return menuItem;
+    }
+
+    private static JMenuItem getMenuItem_AnvilMatchLayout() {
+        final JMenuItem menuItem = new JMenuItem(localizer.getMessage("lblUseAnvilMatchLayout"));
+        menuItem.setToolTipText(localizer.getMessage("lblUseAnvilMatchLayoutTip"));
+        menuItem.addActionListener(e -> {
+            if (FOptionPane.showConfirmDialog(
+                    localizer.getMessage("lblUseAnvilMatchLayoutConfirm"),
+                    localizer.getMessage("lblUseAnvilMatchLayout"))) {
+                SLayoutIO.applyAnvilMatchLayout();
             }
         });
         return menuItem;
