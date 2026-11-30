@@ -1,6 +1,8 @@
 package forge.gui.framework;
 
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -11,7 +13,9 @@ import java.util.List;
 
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 
 import com.google.common.collect.Lists;
 
@@ -23,6 +27,7 @@ import forge.toolbox.FPanel;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinImage;
 import forge.toolbox.FSkinStyle;
+import forge.util.Localizer;
 import forge.view.FView;
 import net.miginfocom.swing.MigLayout;
 
@@ -53,6 +58,8 @@ public final class DragCell extends JPanel implements ILocalRepaint {
     private final List<IVDoc<? extends ICDoc>> allDocs = new ArrayList<>();
     private final JLabel lblHandle = new DragHandle();
     private final JLabel lblOverflow = new JLabel();
+    // the selected document's options, when it has any; a right-click on the panel opens the same menu
+    private final JLabel lblOptions = new JLabel("\u22ef");
     private IVDoc<? extends ICDoc> docSelected = null;
 
     public DragCell() {
@@ -81,7 +88,29 @@ public final class DragCell extends JPanel implements ILocalRepaint {
 
         lblOverflow.addMouseListener(SOverflowUtil.getOverflowListener());
 
+        lblOptions.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT).getColor());
+        lblOptions.setFont(new Font(Font.DIALOG, Font.BOLD, 14));
+        lblOptions.setHorizontalAlignment(SwingConstants.CENTER);
+        lblOptions.setToolTipText(Localizer.getInstance().getMessage("lblOptionsTip"));
+        lblOptions.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        lblOptions.setVisible(false);
+        lblOptions.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(final MouseEvent e) {
+                showOptions(lblOptions, 0, lblOptions.getHeight());
+            }
+        });
+        pnlBody.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(final MouseEvent e) {
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    showOptions(pnlBody, e.getX(), e.getY());
+                }
+            }
+        });
+
         pnlHead.add(lblHandle, "pushx, growx, h 100%!, gap " + tabPaddingPx + "px " + tabPaddingPx + "px 0 0", -1);
+        pnlHead.add(lblOptions, "w 18px!, h 100%!, gap " + tabPaddingPx + "px " + tabPaddingPx + "px 0 0", -1);
         pnlHead.add(lblOverflow, "w 20px!, h 100%!, gap " + tabPaddingPx + "px " + tabPaddingPx + "px 0 0", -1);
 
         pnlBody.setCornerDiameter(0);
@@ -327,11 +356,22 @@ public final class DragCell extends JPanel implements ILocalRepaint {
             }
         }
 
+        lblOptions.setVisible(docSelected instanceof IOptionsDoc);
         pnlBody.revalidate();
         pnlBody.repaint();
 
         // Reached the end without a selection? Select the first in the group.
         if (docSelected == null && allDocs.size() > 0) { setSelected(allDocs.get(0)); }
+    }
+
+    /** Opens the selected document's options menu at the given point of a component, if it has one. */
+    public void showOptions(final Component invoker, final int x, final int y) {
+        if (docSelected instanceof IOptionsDoc) {
+            final JPopupMenu menu = ((IOptionsDoc) docSelected).getOptionsMenu();
+            if (menu != null && menu.getComponentCount() > 0) {
+                menu.show(invoker, x, y);
+            }
+        }
     }
 
     /** Returns currently selected document in this cell.
@@ -362,7 +402,9 @@ public final class DragCell extends JPanel implements ILocalRepaint {
         // Like Einstein's cosmological constant, the extra "8" here
         // makes the whole thing work, but the reason for its existence is unknown.
         // Part of it is 4px of padding from lblHandle...
-        int tempW = lblOverflow.getWidth() + margin + 8;
+        // the options button takes its own room beside the tabs
+        final int optionsW = lblOptions.isVisible() ? 18 + margin : 0;
+        int tempW = lblOverflow.getWidth() + margin + 8 + optionsW;
         int docOverflowCounter = 0;
 
         // Hide/show all other tabs.
@@ -376,7 +418,7 @@ public final class DragCell extends JPanel implements ILocalRepaint {
         }
 
         // Resize selected tab if necessary.
-        tempW = (docOverflowCounter == 0 ? headW - margin : headW - lblOverflow.getWidth() - margin - 10);
+        tempW = (docOverflowCounter == 0 ? headW - margin : headW - lblOverflow.getWidth() - margin - 10) - optionsW;
         selectedTab.setMaximumSize(new Dimension(tempW, 20));
 
         // Update overflow label

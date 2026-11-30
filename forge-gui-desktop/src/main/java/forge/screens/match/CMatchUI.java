@@ -1877,12 +1877,20 @@ public final class CMatchUI
     }
 
     public void showFullControl(PlayerView pv, MouseEvent e) {
-        if (pv.isAI()) {
+        final JPopupMenu menu = new JPopupMenu(Localizer.getInstance().getMessage("lblFullControl"));
+        if (!addFullControlItems(menu, pv)) {
             return;
+        }
+        menu.show(view.getControl().getFieldViewFor(pv).getAvatarArea(), e.getX(), e.getY());
+    }
+
+    /** Adds a player's full control settings to a menu, under a heading; returns false for an AI player, which has none. */
+    public boolean addFullControlItems(final JPopupMenu menu, final PlayerView pv) {
+        if (pv.isAI()) {
+            return false;
         }
         Set<FullControlFlag> controlFlags = getGameView().getGame().getPlayer(pv).getController().getFullControl();
         final String lblFullControl = Localizer.getInstance().getMessage("lblFullControl");
-        final JPopupMenu menu = new JPopupMenu(lblFullControl);
         menu.add(
                 GuiUtils.createMenuItem("- " + lblFullControl + " -", null, null, false, true)
         );
@@ -1893,8 +1901,7 @@ public final class CMatchUI
         addFullControlEntry(menu, "lblNoFreeCombatCostHandling", FullControlFlag.NoFreeCombatCostHandling, controlFlags);
         addFullControlEntry(menu, "lblAllowPaymentStartWithMissingResources", FullControlFlag.AllowPaymentStartWithMissingResources, controlFlags);
         addFullControlEntry(menu, "lblLayerTimestampOrder", FullControlFlag.LayerTimestampOrder, controlFlags);
-
-        menu.show(view.getControl().getFieldViewFor(pv).getAvatarArea(), e.getX(), e.getY());
+        return true;
     }
 
     private void addFullControlEntry(JPopupMenu menu, String label, FullControlFlag flag, Set<FullControlFlag> controlFlags) {

@@ -56,6 +56,8 @@ public class CDock implements ICDoc {
     private final CMatchUI matchUI;
     private final VDock view;
     private final Localizer localizer = Localizer.getInstance();
+    // what each dock button does, also run from the player plate's options menu
+    private Map<DockButtonId, UiCommand> commands = Map.of();
 
     public CDock(final CMatchUI matchUI) {
         this.matchUI = matchUI;
@@ -82,7 +84,11 @@ public class CDock implements ICDoc {
     }
 
     public void toggleTargeting() {
-        final ArcState next = getArcState().next();
+        setArcState(getArcState().next());
+    }
+
+    /** Shows targeting arrows never, on mouse-over, or always. */
+    public void setArcState(final ArcState next) {
         FModel.getPreferences().setPref(FPref.UI_TARGETING_OVERLAY, String.valueOf(next.ordinal()));
         FModel.getPreferences().save();
         update();
@@ -95,7 +101,7 @@ public class CDock implements ICDoc {
 
     @Override
     public void initialize() {
-        final Map<DockButtonId, UiCommand> commands = Map.ofEntries(
+        commands = Map.ofEntries(
                 Map.entry(DockButtonId.CONCEDE,        matchUI::concede),
                 Map.entry(DockButtonId.YIELD_SETTINGS, () -> new VYieldSettings(matchUI).showDialog()),
                 Map.entry(DockButtonId.END_TURN,       () -> YieldController.endTurn(matchUI.getGameController(), matchUI.getCurrentPlayer())),
@@ -110,6 +116,14 @@ public class CDock implements ICDoc {
         commands.forEach((id, cmd) -> view.getButton(id).setCommand(cmd));
 
         update();
+    }
+
+    /** Does what the dock button does, from wherever the player chose it. */
+    public void run(final DockButtonId id) {
+        final UiCommand command = commands.get(id);
+        if (command != null) {
+            command.run();
+        }
     }
 
     private void toggleAutoPass() {

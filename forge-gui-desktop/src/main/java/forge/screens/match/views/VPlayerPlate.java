@@ -10,12 +10,18 @@ import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 
+import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JRadioButtonMenuItem;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
@@ -25,10 +31,15 @@ import forge.game.player.PlayerView;
 import forge.gui.framework.DragCell;
 import forge.gui.framework.DragTab;
 import forge.gui.framework.EDocID;
+import forge.gui.framework.IOptionsDoc;
 import forge.gui.framework.IVDoc;
+import forge.interfaces.IMacroSystem;
 import forge.localinstance.skin.FSkinProp;
 import forge.screens.match.CMatchUI;
+import forge.screens.match.controllers.CDock;
+import forge.screens.match.controllers.CDock.ArcState;
 import forge.screens.match.controllers.CPlayerPlate;
+import forge.screens.match.views.VDock.DockButtonId;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinImage;
 import forge.toolbox.FSkin.SkinnedLabel;
@@ -44,7 +55,7 @@ import net.miginfocom.swing.MigLayout;
  * The header stands in for the field's avatar area, so targeting, arrows and
  * motion all use it.
  */
-public class VPlayerPlate implements IVDoc<CPlayerPlate> {
+public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
     private static final int LIFE_CRITICAL = 5;
     private static final int POISON_CRITICAL = 8;
     private static final int AVATAR = 40;
@@ -102,8 +113,20 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate> {
         header.add(life, "ay center");
         counters.setOpaque(false);
 
-        // the header is what the player is picked by, as the field's avatar was
-        header.addMouseListener(field.getLayoutControl().getAvatarListener());
+        // the header is what the player is picked by, as the field's avatar was; a right-click opens the plate's options
+        final MouseListener pick = field.getLayoutControl().getAvatarListener();
+        header.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(final MouseEvent e) {
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    if (parentCell != null) {
+                        parentCell.showOptions(header, e.getX(), e.getY());
+                    }
+                } else {
+                    pick.mousePressed(e);
+                }
+            }
+        });
         header.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseEntered(final MouseEvent e) {
@@ -193,6 +216,54 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate> {
         }
         label.setToolTipText(type.getName());
         counters.add(label);
+    }
+
+    /**
+     * Your plate's options hold the game tools from the dock: yield settings, auto-yields, macros,
+     * targeting arrows and the deck list. Every human player's plate also has their full control settings.
+     */
+    @Override
+    public JPopupMenu getOptionsMenu() {
+        final Localizer localizer = Localizer.getInstance();
+        final JPopupMenu menu = new JPopupMenu();
+        if (matchUI.isLocalPlayer(player)) {
+            final CDock dock = matchUI.getCDock();
+            menu.add(menuItem(localizer.getMessage("lblYieldSettings") + "\u2026", true, () -> dock.run(DockButtonId.YIELD_SETTINGS)));
+            menu.add(menuItem(localizer.getMessage("lblAutoYieldsAndTriggers") + "\u2026", true, () -> dock.run(DockButtonId.AUTO_YIELDS)));
+            final IMacroSystem macros = matchUI.getGameController() == null ? null : matchUI.getGameController().macros();
+            if (macros != null) {
+                final boolean recording = macros.isRecording(), replaying = macros.isReplaying();
+                menu.add(menuItem(localizer.getMessage(recording ? "lblMacroRecordStopTooltip" : "lblMacroRecordStartTooltip"),
+                        !replaying, () -> dock.run(DockButtonId.MACRO_RECORD)));
+                menu.add(menuItem(localizer.getMessage("lblMacroPlayTooltip"),
+                        macros.hasRememberedActions() && !recording && !replaying, () -> dock.run(DockButtonId.MACRO_PLAY)));
+            }
+            final JMenu arrows = new JMenu(localizer.getMessage("lblTargetingArcs"));
+            final ButtonGroup group = new ButtonGroup();
+            for (final ArcState state : ArcState.values()) {
+                final String key = state == ArcState.OFF ? "lblOff" : state == ArcState.MOUSEOVER ? "lblCardMouseOver" : "lblAlwaysOn";
+                final JRadioButtonMenuItem item = new JRadioButtonMenuItem(localizer.getMessage(key), dock.getArcState() == state);
+                item.addActionListener(e -> dock.setArcState(state));
+                group.add(item);
+                arrows.add(item);
+            }
+            menu.add(arrows);
+            menu.add(menuItem(localizer.getMessage("lblViewDeckList"), true, () -> dock.run(DockButtonId.VIEW_DECK_LIST)));
+        }
+        if (!player.isAI()) {
+            if (menu.getComponentCount() > 0) {
+                menu.addSeparator();
+            }
+            matchUI.addFullControlItems(menu, player);
+        }
+        return menu;
+    }
+
+    private static JMenuItem menuItem(final String text, final boolean enabled, final Runnable action) {
+        final JMenuItem item = new JMenuItem(text);
+        item.setEnabled(enabled);
+        item.addActionListener(e -> action.run());
+        return item;
     }
 
     /** The part of the plate that stands for the player: picked, targeted and ringed. */
