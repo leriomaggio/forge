@@ -190,6 +190,29 @@ public class FloatingZone extends FloatingCardArea {
         }
     }
 
+    /** Shows the zone as a tab beside the hand, unless it already is one. */
+    static void dock(final CMatchUI matchUI, final PlayerView player, final ZoneType zone) {
+        final VZone docked = dockedZones.get(getKey(player, zone));
+        if (docked == null) {
+            showAsTab(matchUI, player, zone);
+        } else if (docked.getParentCell() == null) {
+            showDockedTab(docked);
+        } else {
+            SDisplayUtil.showTab(docked);
+        }
+    }
+
+    /** Whether the zone is already showing in its own window or as a tab. */
+    public static boolean isOpen(final PlayerView player, final ZoneType zone) {
+        final int key = getKey(player, zone);
+        final FloatingZone floating = floatingAreas.get(key);
+        if (floating != null && floating.isVisible()) {
+            return true;
+        }
+        final VZone docked = dockedZones.get(key);
+        return docked != null && docked.getParentCell() != null;
+    }
+
     public static boolean show(final CMatchUI matchUI, final PlayerView player, final ZoneType zone) {
         final FloatingZone cardArea = _init(matchUI, player, zone);
 
@@ -259,6 +282,8 @@ public class FloatingZone extends FloatingCardArea {
     }
 
     public static void refresh(final PlayerView player, final ZoneType zone) {
+        ZonePeek.refresh(player, zone);
+
         // Refresh floating window
         FloatingZone cardArea = floatingAreas.get(getKey(player, zone));
         if (cardArea != null) {
@@ -286,6 +311,7 @@ public class FloatingZone extends FloatingCardArea {
     }
 
     public static void closeAll() {
+        ZonePeek.close();
         for (final FloatingZone cardArea : floatingAreas.values()) {
             cardArea.window.setVisible(false);
             cardArea.window.dispose(); // release the native window; on macOS setVisible(false) alone can leave it lingering behind the main frame
@@ -311,6 +337,7 @@ public class FloatingZone extends FloatingCardArea {
     }
 
     public static void refreshAll() {
+        ZonePeek.refreshAll();
         for (final FloatingZone cardArea : floatingAreas.values()) {
             cardArea.refresh();
         }

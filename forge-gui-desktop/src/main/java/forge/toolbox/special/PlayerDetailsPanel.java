@@ -239,7 +239,7 @@ public class PlayerDetailsPanel extends JPanel {
     }
 
     /** @return the count label of a zone, or null if the panel has none for it */
-    public Component getZoneLabel(final ZoneType zone) {
+    public JComponent getZoneLabel(final ZoneType zone) {
         return zoneLabels.get(zone);
     }
 
@@ -291,6 +291,10 @@ public class PlayerDetailsPanel extends JPanel {
         if (compact) {
             refreshCompactVisibility();
         }
+    }
+
+    public boolean isCompact() {
+        return compact;
     }
 
     public void setupMouseActions(Function<ZoneType, Runnable> zoneActionFactory,

@@ -24,6 +24,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 import javax.swing.ButtonGroup;
+import javax.swing.JComponent;
 import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.SwingUtilities;
@@ -36,8 +37,10 @@ import forge.screens.match.CMatchUI;
 import forge.screens.match.ZoneAction;
 import forge.screens.match.views.VField;
 import forge.toolbox.MouseTriggerEvent;
+import forge.toolbox.special.PlayerDetailsPanel;
 import forge.util.Localizer;
 import forge.view.arcane.FloatingZone;
+import forge.view.arcane.ZonePeek;
 
 /**
  * Controls Swing components of a player's field instance.
@@ -79,7 +82,20 @@ public class CField implements ICDoc {
             return oldMana != player.getMana(colorCode);
         };
 
-        Function<ZoneType, Runnable> zoneActionFactory = (zone) -> new ZoneAction(matchUI, player, zone);
+        // On a player plate a zone first opens as a peek beside its tile, unless it is already
+        // open in a window or a tab, where a click keeps showing or hiding it as before
+        Function<ZoneType, Runnable> zoneActionFactory = (zone) -> {
+            final Runnable toggle = new ZoneAction(matchUI, player, zone);
+            return () -> {
+                final PlayerDetailsPanel details = view.getDetailsPanel();
+                final JComponent tile = details.getZoneLabel(zone);
+                if (details.isCompact() && tile != null && tile.isShowing() && !FloatingZone.isOpen(player, zone)) {
+                    ZonePeek.toggle(matchUI, player, zone, tile);
+                } else {
+                    toggle.run();
+                }
+            };
+        };
 
         final BiConsumer<ZoneType, MouseEvent> zoneRightClick = (zone, e) -> {
             final Localizer localizer = Localizer.getInstance();
