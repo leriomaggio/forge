@@ -8,6 +8,7 @@ import forge.game.phase.PhaseType;
 import forge.game.player.PlayerView;
 import forge.gui.framework.ICDoc;
 import forge.screens.match.CMatchUI;
+import forge.screens.match.TurnColours;
 import forge.screens.match.views.VField;
 import forge.screens.match.views.VPhases;
 import forge.toolbox.special.PhaseLabel;
@@ -40,6 +41,11 @@ public class CPhases implements ICDoc {
     }
 
     /** The current step, or null outside a game. */
+    /** The colour of the turn being played: yours, or the opponents'. */
+    public java.awt.Color turnColour() {
+        return TurnColours.now(matchUI);
+    }
+
     public PhaseType getCurrentPhase() {
         final GameView game = matchUI.getGameView();
         return game == null ? null : game.getPhase();

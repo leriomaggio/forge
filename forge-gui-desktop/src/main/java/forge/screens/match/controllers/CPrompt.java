@@ -45,6 +45,7 @@ import forge.gui.framework.SDisplayUtil;
 import forge.localinstance.properties.ForgePreferences;
 import forge.model.FModel;
 import forge.screens.match.CMatchUI;
+import forge.screens.match.TurnColours;
 import forge.screens.match.views.VPrompt;
 import forge.toolbox.FSkin;
 import forge.util.Localizer;
@@ -65,6 +66,14 @@ public class CPrompt implements ICDoc {
     public final CMatchUI getMatchUI() {
         return matchUI;
     }
+    public boolean isYourTurn() {
+        return TurnColours.isYourTurn(matchUI);
+    }
+
+    public java.awt.Color turnColour() {
+        return TurnColours.yours();
+    }
+
     public final VPrompt getView() {
         return view;
     }
@@ -207,6 +216,7 @@ public class CPrompt implements ICDoc {
     /** Shows the decision panel's intents that apply to the game as it stands. */
     public void updateIntents() {
         FThreads.assertExecutedByEdt(true);
+        view.repaintTurn();
         final GameView game = matchUI.getGameView();
         if (game == null) {
             view.showIntents(false, false, false);

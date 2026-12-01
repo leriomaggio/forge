@@ -36,6 +36,7 @@ import forge.gui.framework.IVDoc;
 import forge.interfaces.IMacroSystem;
 import forge.localinstance.skin.FSkinProp;
 import forge.screens.match.CMatchUI;
+import forge.screens.match.TurnColours;
 import forge.screens.match.controllers.CDock;
 import forge.screens.match.controllers.CDock.ArcState;
 import forge.screens.match.controllers.CPlayerPlate;
@@ -343,7 +344,7 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
                 g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10f, new float[] {5f, 3f}, 0f));
                 g2.draw(ring);
             } else if (isActive()) {
-                g2.setColor(ModernPaint.accent());
+                g2.setColor(TurnColours.of(matchUI, player));
                 g2.setStroke(new BasicStroke(2f));
                 g2.draw(ring);
             }
@@ -373,7 +374,7 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
                 FSkin.drawImage(g2, image, 0, 0, d, d);
                 g2.setClip(clip);
             }
-            g2.setColor(isActive() ? ModernPaint.accent() : FSkin.getColor(FSkin.Colors.CLR_BORDERS).getColor());
+            g2.setColor(isActive() ? TurnColours.of(matchUI, player) : FSkin.getColor(FSkin.Colors.CLR_BORDERS).getColor());
             g2.setStroke(new BasicStroke(isActive() ? 2f : 1f));
             g2.draw(circle);
             final float left = field.getAITimeoutFraction();

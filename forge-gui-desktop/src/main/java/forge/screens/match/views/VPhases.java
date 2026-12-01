@@ -29,6 +29,9 @@ import forge.screens.match.controllers.CPhases;
 import forge.toolbox.FSkin;
 import forge.toolbox.special.PhaseLabel;
 import forge.util.Localizer;
+import forge.view.arcane.motion.MotionStage;
+import forge.view.arcane.util.Animation;
+import forge.view.arcane.util.Easing;
 import net.miginfocom.swing.MigLayout;
 
 /**
@@ -57,6 +60,7 @@ public class VPhases implements IVDoc<CPhases> {
     private DragCell parentCell;
     private final DragTab tab = new DragTab(Localizer.getInstance().getMessage("lblPhasesTab"));
     private final Ladder ladder = new Ladder();
+    private static final long SLIDE_MILLIS = 200;
     private final CPhases controller;
 
     public VPhases(final CPhases controller) {
@@ -263,14 +267,17 @@ public class VPhases implements IVDoc<CPhases> {
             final int rowH = rowHeight();
             // the step names grow with the rows, so the ladder stays readable in a tall panel
             final Font rowFont = FSkin.getRelativeFont(11).getBaseFont().deriveFont((float) Math.max(12, Math.min(15, rowH - 4)));
+            // the current step is filled in the colour of whose turn it is, and slides to the next step
+            final Color turn = controller.turnColour();
+            final float shown = shownStep(nowIndex);
+            if (shown >= 0) {
+                g2.setColor(turn);
+                g2.fill(new RoundRectangle2D.Float(0, headerHeight() + shown * rowH + 1, w - 1, rowH - 2, 8, 8));
+            }
             int y = headerHeight();
             for (int i = 0; i < STEPS.length; i++, y += rowH) {
                 final boolean isNow = i == nowIndex;
-                if (isNow) {
-                    g2.setColor(current);
-                    g2.fill(new RoundRectangle2D.Float(0, y + 1, w - 1, rowH - 2, 8, 8));
-                }
-                final Color fg = isNow ? FSkin.getHighContrastColor(current) : i < nowIndex ? muted : text;
+                final Color fg = isNow ? FSkin.getHighContrastColor(turn) : i < nowIndex ? muted : text;
                 for (int o = 0; o < opponents.size(); o++) {
                     final float cx = opponentX(o, opponents.size());
                     if (controller.isYieldMarked(STEPS[i], opponents.get(o))) {
@@ -294,6 +301,43 @@ public class VPhases implements IVDoc<CPhases> {
             g2.dispose();
         }
 
+        private float shownStep = -1;
+        private int slideTarget = -1;
+        private Animation slide;
+
+        // Where the current-step highlight is drawn: it slides forward to a new step, and jumps
+        // back at a new turn
+        private float shownStep(final int now) {
+            if (now != slideTarget) {
+                final float from = shownStep;
+                slideTarget = now;
+                if (slide != null) {
+                    slide.stop();
+                    slide = null;
+                }
+                if (from < 0 || now < 0 || now < from || !MotionStage.isEnabled()) {
+                    shownStep = now;
+                } else {
+                    slide = new Animation(SLIDE_MILLIS, Easing.EASE_OUT) {
+                        @Override
+                        protected void update(final float p) {
+                            shownStep = from + (now - from) * p;
+                            repaint();
+                        }
+
+                        @Override
+                        protected void onEnd() {
+                            shownStep = now;
+                            slide = null;
+                            repaint();
+                        }
+                    };
+                    slide.run();
+                }
+            }
+            return shownStep;
+        }
+
         // The bar: one column per step, the current one filled; each opponent's dots in a row above, yours below
         private void paintBar(final Graphics g) {
             final Graphics2D g2 = (Graphics2D) g.create();
@@ -311,15 +355,17 @@ public class VPhases implements IVDoc<CPhases> {
             final int nowIndex = indexOf(controller.getCurrentPhase());
             final float colW = getWidth() / (float) STEPS.length;
             final Font font = FSkin.getRelativeFont(11).getBaseFont().deriveFont((float) Math.max(11, Math.min(14, bandH - 6)));
+            final Color turn = controller.turnColour();
+            final float shown = shownStep(nowIndex);
+            if (shown >= 0) {
+                g2.setColor(turn);
+                g2.fill(new RoundRectangle2D.Float(shown * colW + 1, bandTop, colW - 2, bandH, 8, 8));
+            }
             for (int i = 0; i < STEPS.length; i++) {
                 final float x = i * colW;
                 final float cx = x + colW / 2f;
                 final boolean isNow = i == nowIndex;
-                if (isNow) {
-                    g2.setColor(current);
-                    g2.fill(new RoundRectangle2D.Float(x + 1, bandTop, colW - 2, bandH, 8, 8));
-                }
-                final Color fg = isNow ? FSkin.getHighContrastColor(current) : i < nowIndex ? muted : text;
+                final Color fg = isNow ? FSkin.getHighContrastColor(turn) : i < nowIndex ? muted : text;
                 for (int o = 0; o < opponents.size(); o++) {
                     final float cy = o * BAR_DOT_ROW + BAR_DOT_ROW / 2f;
                     if (controller.isYieldMarked(STEPS[i], opponents.get(o))) {

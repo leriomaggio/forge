@@ -17,6 +17,7 @@
  */
 package forge.screens.match.views;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Font;
@@ -29,6 +30,7 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -96,7 +98,33 @@ public class VPrompt implements IVDoc<CPrompt> {
             }
             super.doLayout();
         }
+
+        // On your turn the panel glows in your turn colour, so it never looks the same on both turns
+        @Override
+        protected void paintChildren(final Graphics g) {
+            super.paintChildren(g);
+            if (!controller.isYourTurn()) {
+                return;
+            }
+            final Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            final Color c = controller.turnColour();
+            final int arc = Math.max(8, FSkinStyle.isModern() ? ModernPaint.arc() : 8);
+            g2.setStroke(new BasicStroke(5f));
+            g2.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), 60));
+            g2.draw(new RoundRectangle2D.Float(2.5f, 2.5f, getWidth() - 5f, getHeight() - 5f, arc, arc));
+            g2.setStroke(new BasicStroke(2f));
+            g2.setColor(c);
+            g2.draw(new RoundRectangle2D.Float(1f, 1f, getWidth() - 2f, getHeight() - 2f, arc, arc));
+            g2.dispose();
+        }
     };
+
+    /** Repaints the panel's turn glow. */
+    public void repaintTurn() {
+        decision.repaint();
+    }
+
     private final FHtmlViewer tarMessage = new FHtmlViewer();
     private final FScrollPane messageScroller = new FScrollPane(tarMessage, false,
     		ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
