@@ -291,7 +291,9 @@ public class VPhases implements IVDoc<CPhases> {
             final int nowIndex = indexOf(now);
             final int rowH = rowHeight();
             // the step names grow with the rows, so the ladder stays readable in a tall panel
-            final Font rowFont = FSkin.getRelativeFont(11).getBaseFont().deriveFont((float) Math.max(12, Math.min(15, rowH - 4)));
+            final int nameW = w - left - DOT_ZONE - 4;
+            final Font rowFont = fitFont(g2, Font.PLAIN, Math.max(12, Math.min(15, rowH - 4)), 9, nameW, stepNames());
+            final Font nowFont = fitFont(g2, Font.BOLD, rowFont.getSize2D(), 9, nameW, nowIndex >= 0 && nowIndex < STEPS.length ? shortName(STEPS[nowIndex]) : "");
             // the current step is filled in the colour of whose turn it is, and slides to the next step
             final Color turn = controller.turnColour();
             final float shown = shownStep(nowIndex);
@@ -317,9 +319,9 @@ public class VPhases implements IVDoc<CPhases> {
                     drawDot(g2, w - DOT_ZONE / 2f, y + rowH / 2f, controller.isStop(STEPS[i], you), isNow ? fg : current, muted);
                 }
 
-                g2.setFont(isNow ? rowFont.deriveFont(Font.BOLD) : rowFont);
+                g2.setFont(isNow ? nowFont : rowFont);
                 fm = g2.getFontMetrics();
-                final String name = clip(shortName(STEPS[i]), fm, w - left - DOT_ZONE - 4);
+                final String name = clip(shortName(STEPS[i]), fm, nameW);
                 g2.setColor(fg);
                 g2.drawString(name, left + (w - left - DOT_ZONE - fm.stringWidth(name)) / 2, y + (rowH - fm.getHeight()) / 2 + fm.getAscent());
             }
@@ -389,9 +391,7 @@ public class VPhases implements IVDoc<CPhases> {
             }
 
             // the phases: a soft tint and a coloured name on the current one
-            final Font headFont = smallFont().deriveFont(Font.BOLD, 10f);
-            g2.setFont(headFont);
-            FontMetrics fm = g2.getFontMetrics();
+            FontMetrics fm;
             for (int gi = 0; gi < GROUP_START.length - 1; gi++) {
                 final int first = GROUP_START[gi], last = GROUP_START[gi + 1] - 1;
                 final float x0 = barColumnX(first), x1 = barColumnX(last) + colW;
@@ -400,7 +400,10 @@ public class VPhases implements IVDoc<CPhases> {
                     g2.setColor(new Color(turn.getRed(), turn.getGreen(), turn.getBlue(), 28));
                     g2.fill(new RoundRectangle2D.Float(x0 - 3, 0, x1 - x0 + 6, getHeight(), 8, 8));
                 }
-                final String name = clip(localizer.getMessage(GROUP_KEYS[gi]).toUpperCase(), fm, (int) (x1 - x0));
+                final String head = localizer.getMessage(GROUP_KEYS[gi]).toUpperCase();
+                g2.setFont(fitFont(g2, Font.BOLD, 10, 7, (int) (x1 - x0), head));
+                fm = g2.getFontMetrics();
+                final String name = clip(head, fm, (int) (x1 - x0));
                 g2.setColor(nowHere ? turn : muted);
                 g2.drawString(name, x0 + 2, fm.getAscent());
             }
@@ -413,7 +416,9 @@ public class VPhases implements IVDoc<CPhases> {
                 g2.setColor(turn);
                 g2.fill(new RoundRectangle2D.Float(x + 1, bandTop, colW - 2, bandH, 8, 8));
             }
-            final Font font = FSkin.getRelativeFont(11).getBaseFont().deriveFont((float) Math.max(11, Math.min(13, bandH - 6)));
+            // one size for every step name, the largest at which they all fit their columns
+            final Font font = fitFont(g2, Font.PLAIN, Math.max(11, Math.min(13, bandH - 6)), 8, (int) colW - 4, stepNames());
+            final Font nowFont = fitFont(g2, Font.BOLD, font.getSize2D() + 2f, 8, (int) colW - 4, nowIndex >= 0 && nowIndex < STEPS.length ? shortName(STEPS[nowIndex]) : "");
             for (int i = 0; i < STEPS.length; i++) {
                 final float cx = barColumnX(i) + colW / 2f;
                 final boolean isNow = i == nowIndex;
@@ -433,7 +438,7 @@ public class VPhases implements IVDoc<CPhases> {
                     drawDot(g2, cx, youY, controller.isStop(STEPS[i], you), current, muted);
                 }
                 // the current step is written larger
-                g2.setFont(isNow ? font.deriveFont(Font.BOLD, font.getSize2D() + 2f) : font);
+                g2.setFont(isNow ? nowFont : font);
                 fm = g2.getFontMetrics();
                 final String name = clip(shortName(STEPS[i]), fm, (int) colW - 4);
                 g2.setColor(fg);
@@ -586,6 +591,35 @@ public class VPhases implements IVDoc<CPhases> {
             }
         }
         return phase == PhaseType.UNTAP ? -1 : STEPS.length;
+    }
+
+    private static String[] stepNames() {
+        final String[] names = new String[STEPS.length];
+        for (int i = 0; i < STEPS.length; i++) {
+            names[i] = shortName(STEPS[i]);
+        }
+        return names;
+    }
+
+    // The largest size, from max down to min, at which every text fits the width. Below min a
+    // text is clipped instead.
+    private static Font fitFont(final Graphics2D g2, final int style, final float max, final float min, final int width, final String... texts) {
+        final Font base = FSkin.getRelativeFont(11).getBaseFont().deriveFont(style);
+        for (float size = max; size > min; size -= 0.5f) {
+            final Font font = base.deriveFont(size);
+            final FontMetrics fm = g2.getFontMetrics(font);
+            boolean fits = true;
+            for (final String text : texts) {
+                if (fm.stringWidth(text) > width) {
+                    fits = false;
+                    break;
+                }
+            }
+            if (fits) {
+                return font;
+            }
+        }
+        return base.deriveFont(min);
     }
 
     private static String clip(final String text, final FontMetrics fm, final int width) {
