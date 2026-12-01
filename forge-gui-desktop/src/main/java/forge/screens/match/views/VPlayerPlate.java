@@ -2,6 +2,7 @@ package forge.screens.match.views;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
@@ -13,9 +14,11 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 
 import javax.swing.ButtonGroup;
+import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
@@ -37,6 +40,7 @@ import forge.interfaces.IMacroSystem;
 import forge.localinstance.skin.FSkinProp;
 import forge.screens.match.CMatchUI;
 import forge.screens.match.TurnColours;
+import forge.screens.match.TurnTracker;
 import forge.screens.match.controllers.CDock;
 import forge.screens.match.controllers.CDock.ArcState;
 import forge.screens.match.controllers.CPlayerPlate;
@@ -177,17 +181,21 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
         plate.repaint();
     }
 
+    // Whose turn and the step, with the player's own turn count once it is known
     private String status() {
         final GameView game = matchUI.getGameView();
         final Localizer localizer = Localizer.getInstance();
+        final int own = matchUI.getTurnTracker().ownTurn(player);
         if (game == null || game.getPlayerTurn() == null || !game.getPlayerTurn().equals(player)) {
-            return localizer.getMessage("lblPlateWaiting");
+            return own > 0 ? localizer.getMessage("lblPlateWaitingTurns", String.valueOf(own))
+                    : localizer.getMessage("lblPlateWaiting");
         }
         final String step = game.getPhase() == null ? "" : game.getPhase().nameForUi;
-        final String turn = localizer.getMessage(matchUI.isLocalPlayer(player) ? "lblPlateYourTurn" : "lblPlateTheirTurn", step);
-        // spells cast this turn by anyone, shown on the plate of the player whose turn it is
-        final int storm = game.getStormCount();
-        return storm > 0 ? turn + " \u00b7 " + localizer.getMessage("lblStormChip", String.valueOf(storm)) : turn;
+        final boolean local = matchUI.isLocalPlayer(player);
+        if (own > 0) {
+            return localizer.getMessage(local ? "lblPlateYourNthTurn" : "lblPlateTheirNthTurn", TurnTracker.ordinal(own), step);
+        }
+        return localizer.getMessage(local ? "lblPlateYourTurn" : "lblPlateTheirTurn", step);
     }
 
     // The name, and after it whether the player went first, once that is known
@@ -219,8 +227,66 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
         addCounter(CounterEnumType.EXPERIENCE, FSkinProp.IMG_EXPERIENCE);
         addCounter(CounterEnumType.RAD, FSkinProp.IMG_RAD);
         addCounter(CounterEnumType.TICKET, FSkinProp.IMG_TICKET);
+        addStorm();
         counters.setVisible(counters.getComponentCount() > 0);
         counters.revalidate();
+    }
+
+    // Spells cast this turn by any player, on the plate of the player whose turn it is
+    private void addStorm() {
+        final GameView game = matchUI.getGameView();
+        final int storm = game == null || !isActive() ? 0 : game.getStormCount();
+        if (storm <= 0) {
+            return;
+        }
+        final SkinnedLabel label = new SkinnedLabel(String.valueOf(storm));
+        label.setIcon(new StormIcon(16));
+        label.setFont(FSkin.getBoldFont(12));
+        label.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT));
+        label.setToolTipText(Localizer.getInstance().getMessage("lblStormTip", String.valueOf(storm)));
+        counters.add(label);
+    }
+
+    /** A gold lightning bolt, as no skin has a storm icon. */
+    private static final class StormIcon implements Icon {
+        private static final Color GOLD = new Color(232, 182, 48);
+        private final int size;
+
+        StormIcon(final int size0) {
+            size = size0;
+        }
+
+        @Override
+        public void paintIcon(final Component c, final Graphics g, final int x, final int y) {
+            final Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.translate(x, y);
+            g2.scale(size / 16.0, size / 16.0);
+            final Path2D bolt = new Path2D.Float();
+            bolt.moveTo(10, 0);
+            bolt.lineTo(3, 9);
+            bolt.lineTo(7.5, 9);
+            bolt.lineTo(5.5, 16);
+            bolt.lineTo(13, 6.5);
+            bolt.lineTo(8.5, 6.5);
+            bolt.lineTo(11.5, 0);
+            bolt.closePath();
+            g2.setColor(GOLD);
+            g2.fill(bolt);
+            g2.setColor(GOLD.darker());
+            g2.draw(bolt);
+            g2.dispose();
+        }
+
+        @Override
+        public int getIconWidth() {
+            return size;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return size;
+        }
     }
 
     private void addCounter(final CounterEnumType type, final FSkinProp icon) {

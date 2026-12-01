@@ -14,7 +14,6 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.JPanel;
@@ -26,7 +25,6 @@ import forge.gui.framework.DragCell;
 import forge.gui.framework.DragTab;
 import forge.gui.framework.EDocID;
 import forge.gui.framework.IVDoc;
-import forge.screens.match.TurnTracker;
 import forge.screens.match.controllers.CPhases;
 import forge.toolbox.FSkin;
 import forge.toolbox.special.PhaseLabel;
@@ -59,9 +57,11 @@ public class VPhases implements IVDoc<CPhases> {
     // the height of each row of dots in the bar
     private static final int BAR_DOT_ROW = 14;
     // the bar's turn block, the room between its phases and the height of their names
-    private static final int TURN_BLOCK = 190;
+    private static final int TURN_BLOCK = 150;
     private static final int GROUP_GAP = 10;
-    private static final int GROUP_HEAD = 13;
+    private static final int GROUP_HEAD = 15;
+    // the thin gold frame round each phase
+    private static final Color PHASE_FRAME = new Color(201, 162, 39, 210);
     // where each of the five phases starts in STEPS: beginning, main, combat, main, ending
     private static final int[] GROUP_START = {0, 2, 3, 9, 10, 12};
     private static final String[] GROUP_KEYS = {
@@ -390,7 +390,7 @@ public class VPhases implements IVDoc<CPhases> {
                 paintTurnBlock(g2, tb, turn, text, muted);
             }
 
-            // the phases: a soft tint and a coloured name on the current one
+            // the phases: each in a thin gold frame, the current one tinted and named in the turn colour
             FontMetrics fm;
             for (int gi = 0; gi < GROUP_START.length - 1; gi++) {
                 final int first = GROUP_START[gi], last = GROUP_START[gi + 1] - 1;
@@ -400,12 +400,15 @@ public class VPhases implements IVDoc<CPhases> {
                     g2.setColor(new Color(turn.getRed(), turn.getGreen(), turn.getBlue(), 28));
                     g2.fill(new RoundRectangle2D.Float(x0 - 3, 0, x1 - x0 + 6, getHeight(), 8, 8));
                 }
+                final float left = Math.max(0.5f, x0 - 3), right = Math.min(getWidth() - 0.5f, x1 + 3);
+                g2.setColor(PHASE_FRAME);
+                g2.draw(new RoundRectangle2D.Float(left, 0.5f, right - left, getHeight() - 1f, 8, 8));
                 final String head = localizer.getMessage(GROUP_KEYS[gi]).toUpperCase();
-                g2.setFont(fitFont(g2, Font.BOLD, 10, 7, (int) (x1 - x0), head));
+                g2.setFont(fitFont(g2, Font.BOLD, 10, 7, (int) (x1 - x0) - 4, head));
                 fm = g2.getFontMetrics();
-                final String name = clip(head, fm, (int) (x1 - x0));
+                final String name = clip(head, fm, (int) (x1 - x0) - 4);
                 g2.setColor(nowHere ? turn : muted);
-                g2.drawString(name, x0 + 2, fm.getAscent());
+                g2.drawString(name, x0 + 3, fm.getAscent() + 2);
             }
 
             // the current step is filled in the colour of whose turn it is, and slides to the next step
@@ -447,11 +450,11 @@ public class VPhases implements IVDoc<CPhases> {
             g2.dispose();
         }
 
-        // Turn number, whose turn in that player's colour, their own turn count and seat, and the storm count
+        // The turn number, and whose turn it is in that player's colour. A player's own turn
+        // count, seat and the storm count are on their plate.
         private void paintTurnBlock(final Graphics2D g2, final int tb, final Color turn, final Color text, final Color muted) {
             final Localizer localizer = Localizer.getInstance();
             final PlayerView active = controller.activePlayer();
-            final boolean yours = controller.isLocal(active);
             final int h = getHeight();
             int y = 0;
 
@@ -463,31 +466,14 @@ public class VPhases implements IVDoc<CPhases> {
 
             g2.setFont(FSkin.getRelativeFont(11).getBaseFont().deriveFont(Font.BOLD, (float) Math.max(18, Math.min(30, h * 0.34))));
             fm = g2.getFontMetrics();
-            final String number = String.valueOf(controller.turnNumber());
             g2.setColor(text);
-            g2.drawString(number, 4, y + fm.getAscent() - 2);
-            final int numberRight = 4 + fm.stringWidth(number);
-            final int numberMid = y + fm.getAscent() / 2;
+            g2.drawString(String.valueOf(controller.turnNumber()), 4, y + fm.getAscent() - 2);
             y += fm.getAscent();
-
-            // spells cast this turn, by anyone, next to the turn number
-            final int storm = controller.stormCount();
-            if (storm > 0) {
-                g2.setFont(smallFont().deriveFont(Font.BOLD, 11f));
-                final FontMetrics sm = g2.getFontMetrics();
-                final String chip = localizer.getMessage("lblStormChip", String.valueOf(storm));
-                final int cw = sm.stringWidth(chip) + 12, ch = sm.getHeight() + 2;
-                final int cx = numberRight + 10, cy = numberMid - ch / 2 + 2;
-                g2.setColor(muted);
-                g2.draw(new RoundRectangle2D.Float(cx, cy, cw, ch, 6, 6));
-                g2.setColor(text);
-                g2.drawString(chip, cx + 6, cy + 1 + sm.getAscent());
-            }
 
             if (active != null) {
                 g2.setFont(smallFont().deriveFont(Font.BOLD, 11f));
                 fm = g2.getFontMetrics();
-                final String whose = yours ? localizer.getMessage("lblPhasesYourTurn")
+                final String whose = controller.isLocal(active) ? localizer.getMessage("lblPhasesYourTurn")
                         : localizer.getMessage("lblPhasesTheirTurn", active.getName());
                 final int pw = Math.min(tb - 16, fm.stringWidth(whose) + 16), ph = fm.getHeight() + 2;
                 y += 3;
@@ -495,27 +481,6 @@ public class VPhases implements IVDoc<CPhases> {
                 g2.fill(new RoundRectangle2D.Float(4, y, pw, ph, ph, ph));
                 g2.setColor(FSkin.getHighContrastColor(turn));
                 g2.drawString(clip(whose, fm, pw - 12), 12, y + 1 + fm.getAscent());
-                y += ph + 2;
-
-                // "Your 4th turn · on the play", when known
-                final List<String> parts = new ArrayList<>();
-                final int own = controller.ownTurn(active);
-                if (own > 0) {
-                    parts.add(yours ? localizer.getMessage("lblPhasesYourNthTurn", TurnTracker.ordinal(own))
-                            : localizer.getMessage("lblPhasesTheirNthTurn", active.getName(), TurnTracker.ordinal(own)));
-                }
-                final Boolean play = controller.onThePlay(active);
-                if (play != null) {
-                    parts.add(localizer.getMessage(play ? "lblOnThePlay" : "lblOnTheDraw"));
-                }
-                if (!parts.isEmpty()) {
-                    g2.setFont(smallFont());
-                    fm = g2.getFontMetrics();
-                    if (y + fm.getAscent() <= h) {
-                        g2.setColor(muted);
-                        g2.drawString(clip(String.join(" · ", parts), fm, tb - 12), 4, y + fm.getAscent());
-                    }
-                }
             }
 
             g2.setColor(FSkin.getColor(FSkin.Colors.CLR_BORDERS).getColor());
@@ -524,7 +489,7 @@ public class VPhases implements IVDoc<CPhases> {
 
         // The turn block shows when the bar is wide enough to keep the steps readable beside it
         private int turnBlock() {
-            return getWidth() >= 760 ? TURN_BLOCK : 0;
+            return getWidth() >= 640 ? TURN_BLOCK : 0;
         }
 
         private float barColumnWidth() {
