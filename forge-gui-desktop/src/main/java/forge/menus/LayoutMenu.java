@@ -27,6 +27,8 @@ import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.localinstance.skin.FSkinProp;
 import forge.model.FModel;
+import forge.gui.framework.EDocID;
+import forge.screens.match.MatchPanels;
 import forge.screens.match.VMatchUI;
 import forge.screens.match.views.VField;
 import forge.screens.match.views.VHand;
@@ -90,6 +92,7 @@ public final class LayoutMenu {
 
         menu.addSeparator();
         if (isMatch) {
+            menu.add(getMenu_Panels());
             menu.add(getMenu_HandOptions());
             menu.add(getMenu_LogPane());
         }
@@ -381,6 +384,22 @@ public final class LayoutMenu {
 
     private static void relayoutMatchFields() {
         MenuUtil.withMatchUI(VMatchUI::relayoutMultiplayerFields);
+    }
+
+    // Show or hide the optional match panels; a hidden one stays hidden in later matches
+    private static JMenu getMenu_Panels() {
+        final JMenu menu = new JMenu(localizer.getMessage("lblPanels"));
+        menu.setToolTipText(localizer.getMessage("lblPanelsTip"));
+        for (final EDocID doc : MatchPanels.OPTIONAL) {
+            if (doc.getDoc() == null) {
+                continue;
+            }
+            final JCheckBoxMenuItem item = new JCheckBoxMenuItem(doc.getDoc().getTabLabel().getText());
+            item.setState(MatchPanels.isShown(doc));
+            item.addActionListener(e -> MatchPanels.setShown(doc, item.getState()));
+            menu.add(item);
+        }
+        return menu;
     }
 
     private static JMenu getMenu_LogPane() {

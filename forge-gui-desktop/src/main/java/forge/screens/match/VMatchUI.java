@@ -11,8 +11,6 @@ import forge.Singletons;
 import forge.gui.framework.DragCell;
 import forge.gui.framework.EDocID;
 import forge.gui.framework.FScreen;
-import forge.gui.framework.ICDoc;
-import forge.gui.framework.IVDoc;
 import forge.gui.framework.IVTopLevelUI;
 import forge.gui.framework.RectangleOfDouble;
 import forge.gui.framework.SRearrangingUtil;
@@ -24,7 +22,6 @@ import forge.model.FModel;
 import forge.screens.match.views.VDev;
 import forge.screens.match.views.VField;
 import forge.screens.match.views.VHand;
-import forge.screens.match.views.VPhases;
 import forge.sound.MusicPlaylist;
 import forge.sound.SoundSystem;
 import forge.toolbox.FButton;
@@ -172,30 +169,9 @@ public class VMatchUI implements IVTopLevelUI {
             getControl().getCPrompt().getView().getParentCell().addDoc(vDev);
         }
 
-        // The dock can be switched off in the preferences; its tools are also in the player plate's options
-        final IVDoc<? extends ICDoc> vDock = getControl().getCDock().getView();
-        if (!FModel.getPreferences().getPrefBoolean(FPref.UI_SHOW_DOCK) && vDock.getParentCell() != null) {
-            final DragCell parent = vDock.getParentCell();
-            parent.removeDoc(vDock);
-            vDock.setParentCell(null);
-            if (parent.getDocs().isEmpty()) {
-                SRearrangingUtil.fillGap(parent);
-                FView.SINGLETON_INSTANCE.removeDragCell(parent);
-            } else {
-                parent.setSelected(parent.getDocs().get(0));
-            }
-        }
-
-        // The Phases ladder starts as a tab beside the stack until it is docked somewhere
-        final VPhases vPhases = getControl().getCPhases().getView();
-        if (vPhases.getParentCell() == null) {
-            final DragCell home = getControl().getCStack().getView().getParentCell() != null
-                    ? getControl().getCStack().getView().getParentCell()
-                    : getControl().getCPrompt().getView().getParentCell();
-            if (home != null) {
-                home.addDoc(vPhases);
-            }
-        }
+        // Panels the player hid from Layout > Panels leave the layout, and the others missing
+        // from it come back as tabs beside the stack
+        MatchPanels.applyAll();
 
         //focus first enabled Prompt button if returning to match screen
         if (getBtnOK().isEnabled()) {
@@ -222,8 +198,8 @@ public class VMatchUI implements IVTopLevelUI {
             }
 
             if (i < 2) {
-                // Base fields: use REPORT_LOG's cell as fallback
-                DragCell fallbackCell = EDocID.REPORT_LOG.getDoc().getParentCell();
+                // Base fields: use the cell new tabs go to as fallback, since the log may be hidden
+                DragCell fallbackCell = MatchPanels.homeCell();
                 if (fallbackCell != null) {
                     fallbackCell.addDoc(vField);
                 }
@@ -256,7 +232,7 @@ public class VMatchUI implements IVTopLevelUI {
             }
         }
         if (cellWithHands == null) {
-            cellWithHands = EDocID.REPORT_LOG.getDoc().getParentCell();
+            cellWithHands = MatchPanels.homeCell();
         }
         // Last resort: use any hand cell even if not yet showing (e.g. during
         // initial game load before Swing has realized the components).
