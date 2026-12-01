@@ -253,6 +253,24 @@ public final class DragCell extends JPanel implements ILocalRepaint {
                 this.getW() / contentW, this.getH() / contentH);
     }
 
+    /** The narrowest this cell may be dragged: the framework minimum, or more if one of its docs needs it. */
+    public int getMinW() {
+        int min = SResizingUtil.W_MIN;
+        for (final IVDoc<? extends ICDoc> doc : getDocs()) {
+            min = Math.max(min, doc.getMinimumWidth());
+        }
+        return min;
+    }
+
+    /** The lowest this cell may be dragged: the framework minimum, or more if one of its docs needs it. */
+    public int getMinH() {
+        int min = 0;
+        for (final IVDoc<? extends ICDoc> doc : getDocs()) {
+            min = Math.max(min, doc.getMinimumHeight());
+        }
+        return min == 0 ? SResizingUtil.H_MIN : Math.max(SResizingUtil.H_MIN, min + getHead().getPreferredSize().height + 4);
+    }
+
     /** Explicitly sets percent bounds of this cell.  Will be smoothed
      *  later to avoid pixel rounding errors.
      */

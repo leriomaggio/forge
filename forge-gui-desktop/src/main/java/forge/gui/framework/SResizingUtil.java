@@ -220,11 +220,11 @@ public final class SResizingUtil {
         boolean rightLock = false;
 
         for (final DragCell t : LEFT_PANELS) {
-            if ((t.getW() + dX) < W_MIN) { leftLock = true; break; }
+            if ((t.getW() + dX) < t.getMinW()) { leftLock = true; break; }
         }
 
         for (final DragCell t : RIGHT_PANELS) {
-            if ((t.getW() - dX) < W_MIN) { rightLock = true; break; }
+            if ((t.getW() - dX) < t.getMinW()) { rightLock = true; break; }
         }
 
         if (dX < 0 && leftLock) { return; }
@@ -250,11 +250,11 @@ public final class SResizingUtil {
         boolean bottomLock = false;
 
         for (final DragCell t : TOP_PANELS) {
-            if ((t.getH() + dY) < H_MIN) { topLock = true; break; }
+            if ((t.getH() + dY) < t.getMinH()) { topLock = true; break; }
         }
 
         for (final DragCell t : BOTTOM_PANELS) {
-            if ((t.getH() - dY) < H_MIN) { bottomLock = true; break; }
+            if ((t.getH() - dY) < t.getMinH()) { bottomLock = true; break; }
         }
 
         if (dY < 0 && topLock) { return; }

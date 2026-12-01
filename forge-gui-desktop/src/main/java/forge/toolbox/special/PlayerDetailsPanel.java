@@ -1,8 +1,10 @@
 package forge.toolbox.special;
 
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Insets;
 import java.awt.event.MouseEvent;
 import java.util.*;
 import java.util.function.BiConsumer;
@@ -46,6 +48,9 @@ public class PlayerDetailsPanel extends JPanel {
     private static final EnumSet<ZoneType> MAIN_ZONES = EnumSet.of(ZoneType.Library, ZoneType.Hand, ZoneType.Graveyard, ZoneType.Exile);
     private static final int TILE_H = 40;
     private static final int SMALL_H = 22;
+    private static final int SMALL_W = 44;
+    // the gap between labels in a compact row
+    private static final int ROW_GAP = 6;
     private final JPanel secondaryRow = new JPanel(new MigLayout("insets 0, gap 6px, hidemode 3"));
     private final JPanel manaRow = new JPanel(new MigLayout("insets 0, gap 6px, hidemode 3"));
     private IntConsumer drawListener;
@@ -182,10 +187,12 @@ public class PlayerDetailsPanel extends JPanel {
             // the background icon is about as wide as the label is tall
             label.setBorder(BorderFactory.createEmptyBorder(0, (tile ? TILE_H : SMALL_H) + 2, 0, 0));
             label.maxFontSize = tile ? 20 : 13;
+            label.growToFit = true;
         } else {
             label.setHorizontalAlignment(SwingConstants.RIGHT);
             label.setBorder((Border) label.getClientProperty(NORMAL_BORDER));
             label.maxFontSize = 14;
+            label.growToFit = false;
         }
     }
 
@@ -219,7 +226,8 @@ public class PlayerDetailsPanel extends JPanel {
 
         secondaryRow.removeAll();
         secondaryRow.setOpaque(false);
-        final String small = "w 44px!, h " + SMALL_H + "px!";
+        // at least the small width, wider when the count needs it, as a pool of a hundred mana does
+        final String small = "w " + SMALL_W + "px:pref, h " + SMALL_H + "px!";
         secondaryRow.add(zoneLabels.get(ZoneType.Command), small);
         secondaryRow.add(zoneLabels.get(ZoneType.Flashback), small);
         secondaryRow.add(zoneLabels.get(ZoneType.Sideboard), small);
@@ -232,6 +240,27 @@ public class PlayerDetailsPanel extends JPanel {
             manaRow.add(label, small);
         }
         add(manaRow, "growx");
+    }
+
+    /**
+     * The width the compact layout needs when it is full: the four tiles and the mana row with
+     * every colour, all with two-digit counts. A longer count widens its label while there is room,
+     * and shrinks its font when there is not.
+     */
+    public int getCompactFullWidth() {
+        final JComponent library = zoneLabels.get(ZoneType.Library);
+        final int count = library.getFontMetrics(library.getFont().deriveFont(Font.BOLD, 20f)).stringWidth("88");
+        final int tiles = 4 * (TILE_H + 2 + count + 4) + 3 * 4;
+        final JComponent pool = manaLabels.get(0);
+        final int manaCount = pool.getFontMetrics(pool.getFont().deriveFont(Font.BOLD, 13f)).stringWidth("88");
+        final int manaW = Math.max(SMALL_W, SMALL_H + 2 + manaCount + 4);
+        final int mana = manaLabels.size() * manaW + (manaLabels.size() - 1) * ROW_GAP;
+        return Math.max(tiles, mana);
+    }
+
+    /** The height of the compact layout with all three rows showing. */
+    public int getCompactFullHeight() {
+        return TILE_H + 4 + SMALL_H + 4 + SMALL_H;
     }
 
     public Component getLblLibrary() {
@@ -346,6 +375,29 @@ public class PlayerDetailsPanel extends JPanel {
 
         // the largest size the count is drawn at, before it shrinks to fit
         int maxFontSize = 14;
+        // in the compact layout a label asks for the width its count needs at the largest size
+        boolean growToFit;
+
+        @Override
+        public Dimension getPreferredSize() {
+            final Dimension size = super.getPreferredSize();
+            if (growToFit && !StringUtils.isEmpty(getText())) {
+                final Insets insets = getInsets();
+                size.width = insets.left + insets.right + 4
+                        + getFontMetrics(FSkin.getBoldFont(maxFontSize).getBaseFont()).stringWidth(getText());
+            }
+            return size;
+        }
+
+        // the count is fitted again whenever the width changes, so a widened label gets its full size back
+        @Override
+        public void setBounds(final int x, final int y, final int width, final int height) {
+            final boolean resized = width != getWidth();
+            super.setBounds(x, y, width, height);
+            if (resized) {
+                autoSizeFont();
+            }
+        }
 
         @Override
         public void setText(final String text) {

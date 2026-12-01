@@ -64,6 +64,10 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
     private static final int LIFE_CRITICAL = 5;
     private static final int POISON_CRITICAL = 8;
     private static final int AVATAR = 40;
+    // the room a narrowed plate keeps for the name beside the avatar
+    private static final int NAME_MIN = 60;
+    // the height of the counters row, with its 16 px icons
+    private static final int COUNTERS_H = 20;
 
     private final CMatchUI matchUI;
     private final VField field;
@@ -113,9 +117,10 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
         life.add(lblLifeCaption, "ax right");
 
         header.setOpaque(false);
-        header.add(avatar, "w " + AVATAR + "px!, h " + AVATAR + "px!, ay center");
+        // when the plate is too narrow the name gives way first, then the avatar; the life total never does
+        header.add(avatar, "w 0:" + AVATAR + "px:" + AVATAR + "px, shrinkprio 50, h " + AVATAR + "px!, ay center");
         header.add(names, "gapleft 10px, growx, pushx, wmin 0, ay center");
-        header.add(life, "ay center");
+        header.add(life, "wmin pref, ay center");
         counters.setOpaque(false);
 
         // the header is what the player is picked by, as the field's avatar was; a right-click opens the plate's options
@@ -163,6 +168,25 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
             plate.add(details, "growx, gaptop 8px");
         }
         body.add(plate, "grow, push");
+    }
+
+    // Wide enough for a full plate: the avatar, some of the name and a three-digit life total, or
+    // the zone rows with every mana colour if they need more
+    @Override
+    public int getMinimumWidth() {
+        final int life = Math.max(lblLife.getFontMetrics(lblLife.getFont()).stringWidth("888"),
+                lblLifeCaption.getPreferredSize().width);
+        final int header = AVATAR + 10 + NAME_MIN + life;
+        final int zones = field.getDetailsPanel().getCompactFullWidth();
+        // the plate's own side insets, and the cell's border
+        return Math.max(header, zones) + 20 + 8;
+    }
+
+    // Tall enough for a full plate: the header, the counters row and all three zone rows
+    @Override
+    public int getMinimumHeight() {
+        // the plate's insets, the header, the counters row with its gap, and the gap before the zones
+        return 8 + 10 + (AVATAR + 4) + (4 + COUNTERS_H) + 8 + field.getDetailsPanel().getCompactFullHeight();
     }
 
     /** Shows the current life, counters, turn and selection state. */

@@ -57,4 +57,20 @@ public interface IVDoc<TCDoc extends ICDoc> {
      * Non-cached components can be created dynamically if needed.
      */
     void populate();
+
+    /**
+     * The narrowest width, in pixels, at which this view still shows everything it must.
+     * Dragging a cell edge stops there. 0 leaves the framework's own minimum.
+     */
+    default int getMinimumWidth() {
+        return 0;
+    }
+
+    /**
+     * The lowest height, in pixels, at which this view still shows everything it must, without
+     * its cell's tab row. Dragging a cell edge stops there. 0 leaves the framework's own minimum.
+     */
+    default int getMinimumHeight() {
+        return 0;
+    }
 }
