@@ -18,6 +18,7 @@
 package forge.screens.match;
 
 import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -28,6 +29,7 @@ import java.awt.Shape;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.GeneralPath;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -60,6 +62,7 @@ import forge.view.arcane.motion.MotionStage;
 import forge.view.arcane.util.Animation;
 import forge.view.arcane.util.CardPanelMouseListener;
 import forge.view.arcane.util.Easing;
+import forge.util.collect.FCollection;
 
 /**
  * Semi-transparent overlay panel. Should be used with layered panes.
@@ -457,6 +460,11 @@ public class TargetingOverlay {
     }
 
     private void addArcsForCard(final CardView c, final Map<Integer, Point> endpoints, final CombatView combat) {
+        // What an attacker attacks is drawn even when the card was already visited as the
+        // other end of a block, so arrows on hover and arrows always on agree
+        if (null != combat) {
+            addDefenderArc(c, endpoints, combat);
+        }
         if (!cardsVisualized.add(c)) {
             return; //don't add arcs for cards if card already visualized
         }
@@ -483,23 +491,9 @@ public class TargetingOverlay {
             cardsVisualized.add(paired);
         }
         if (null != combat) {
-            final GameEntityView defender = combat.getDefender(c);
-            // if c is attacking a planeswalker
-            if (defender instanceof CardView) {
-                addArc(endpoints.get(defender.getId()), endpoints.get(c.getId()), ArcConnection.FoesAttacking);
-            }
-            // if c is attacking a player
-            if (defender instanceof PlayerView) {
-                final JComponent avatarArea = matchUI.getFieldViewFor((PlayerView)defender).getAvatarArea();
-                if(avatarArea.isShowing()) {
-                    Point locOnScreen = this.getPanel().getLocationOnScreen();
-                    Point point = getPlayerTargetingArrowPoint((PlayerView)defender, locOnScreen);
-                    addArc(point, endpoints.get(c.getId()), ArcConnection.FoesAttacking);
-                }
-            }
             // if c is a planeswalker that's being attacked
             for (final CardView pwAttacker : combat.getAttackersOf(c)) {
-                addArc(endpoints.get(c.getId()), endpoints.get(pwAttacker.getId()), ArcConnection.FoesAttacking);
+                addDefenderArc(pwAttacker, endpoints, combat);
             }
             for (final CardView attackingCard : combat.getAttackers()) {
                 final Iterable<CardView> cards = combat.getPlannedBlockers(attackingCard);
@@ -512,6 +506,31 @@ public class TargetingOverlay {
                 }
             }
         }
+    }
+
+    // An attacker's edge to what it attacks, unless blockers stand in the way and it
+    // has no trample, since then the attack never reaches the player or planeswalker
+    private void addDefenderArc(final CardView c, final Map<Integer, Point> endpoints, final CombatView combat) {
+        final GameEntityView defender = combat.getDefender(c);
+        if (defender == null || (isBlocked(c, combat) && !c.getCurrentState().hasTrample())) {
+            return;
+        }
+        if (defender instanceof CardView) {
+            addArc(endpoints.get(defender.getId()), endpoints.get(c.getId()), ArcConnection.FoesAttacking);
+        } else if (defender instanceof PlayerView) {
+            final JComponent avatarArea = matchUI.getFieldViewFor((PlayerView) defender).getAvatarArea();
+            if (avatarArea.isShowing()) {
+                final Point locOnScreen = this.getPanel().getLocationOnScreen();
+                addArc(getPlayerTargetingArrowPoint((PlayerView) defender, locOnScreen), endpoints.get(c.getId()),
+                        ArcConnection.FoesAttacking);
+            }
+        }
+    }
+
+    private static boolean isBlocked(final CardView attacker, final CombatView combat) {
+        final FCollection<CardView> blockers = combat.getBlockers(attacker);
+        final FCollection<CardView> planned = combat.getPlannedBlockers(attacker);
+        return (blockers != null && !blockers.isEmpty()) || (planned != null && !planned.isEmpty());
     }
 
     // Repaints where the arrows were last painted and where the assembled ones are,
@@ -657,10 +676,11 @@ public class TargetingOverlay {
         private final boolean useThrottling = FModel.getPreferences().getPrefBoolean(FPref.UI_TIMED_TARGETING_OVERLAY_UPDATES);
 
         private static final int SAMPLES = 32;
-        private static final float TAIL_WIDTH = 5f;
-        private static final float BODY_WIDTH = 11f;
-        private static final float HEAD_LENGTH = 20f;
-        private static final float HEAD_WIDTH = 24f;
+        private static final float LINE_WIDTH = 5f;
+        private static final float SOURCE_DOT = 6f;
+        private static final float TARGET_RING = 9f;
+        private static final float TARGET_HOLE = 5f;
+        private static final Color EDGE_OUTLINE = new Color(0, 0, 0, 140);
 
         // Points along an S curve from start to end, each with the path length so far.
         // The curve leaves the source and reaches the target vertically, so an arrow
@@ -703,75 +723,37 @@ public class TargetingOverlay {
             return new float[] { last[0], last[1], last[2] };
         }
 
-        // The arrow drawn up to a share of its path, in overlay coordinates, or null when
-        // nothing of it shows. The body tapers from the source and the head sits on the tip,
-        // so a growing arrow already follows the curve it will end on.
+        // The edge drawn up to a share of its path, in overlay coordinates, or null when
+        // nothing of it shows: a line along the curve with a dot on the source and a ring on
+        // the tip, so a growing edge already follows the curve it will end on.
         private Shape getArrowShape(int x1, int y1, int x2, int y2, float grown) {
             if (x1 == x2 && y1 == y2) { return null; }
             final float[][] pts = samplePath(x1, y1, x2, y2);
             final float total = pts[SAMPLES][2];
             final float tipLen = total * Math.max(0f, Math.min(1f, grown));
             if (tipLen < 1f) { return null; }
-            final float headLen = Math.min(HEAD_LENGTH, tipLen * 0.6f);
-            final float bodyLen = tipLen - headLen;
 
-            final List<float[]> spine = new ArrayList<>();
-            for (final float[] p : pts) {
-                if (p[2] < bodyLen) {
-                    spine.add(p);
-                }
+            final GeneralPath line = new GeneralPath();
+            line.moveTo(pts[0][0], pts[0][1]);
+            for (int i = 1; i <= SAMPLES && pts[i][2] < tipLen; i++) {
+                line.lineTo(pts[i][0], pts[i][1]);
             }
-            final float[] base = pointAt(pts, bodyLen);
-            spine.add(base);
-
-            final Area area = new Area();
-            final int n = spine.size();
-            if (n >= 2) {
-                final float[] left = new float[n * 2];
-                final float[] right = new float[n * 2];
-                for (int i = 0; i < n; i++) {
-                    final float[] prev = spine.get(Math.max(0, i - 1));
-                    final float[] next = spine.get(Math.min(n - 1, i + 1));
-                    float tx = next[0] - prev[0], ty = next[1] - prev[1];
-                    final float tl = (float) Math.hypot(tx, ty);
-                    if (tl > 0) { tx /= tl; ty /= tl; }
-                    final float half = (TAIL_WIDTH + (BODY_WIDTH - TAIL_WIDTH) * spine.get(i)[2] / total) / 2;
-                    final float[] p = spine.get(i);
-                    left[i * 2] = p[0] - ty * half;
-                    left[i * 2 + 1] = p[1] + tx * half;
-                    right[i * 2] = p[0] + ty * half;
-                    right[i * 2 + 1] = p[1] - tx * half;
-                }
-                final GeneralPath body = new GeneralPath();
-                body.moveTo(left[0], left[1]);
-                for (int i = 1; i < n; i++) {
-                    body.lineTo(left[i * 2], left[i * 2 + 1]);
-                }
-                for (int i = n - 1; i >= 0; i--) {
-                    body.lineTo(right[i * 2], right[i * 2 + 1]);
-                }
-                body.closePath();
-                area.add(new Area(body));
-            }
-
             final float[] tip = pointAt(pts, tipLen);
-            float hx = tip[0] - base[0], hy = tip[1] - base[1];
-            final float hl = (float) Math.hypot(hx, hy);
-            if (hl > 0) {
-                hx /= hl;
-                hy /= hl;
-                final float half = HEAD_WIDTH * (headLen / HEAD_LENGTH) / 2;
-                final GeneralPath head = new GeneralPath();
-                head.moveTo(tip[0], tip[1]);
-                head.lineTo(base[0] - hy * half, base[1] + hx * half);
-                head.lineTo(base[0] + hy * half, base[1] - hx * half);
-                head.closePath();
-                area.add(new Area(head));
-            }
-            return area.isEmpty() ? null : area;
+            line.lineTo(tip[0], tip[1]);
+
+            final Area area = new Area(new BasicStroke(LINE_WIDTH, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                    .createStrokedShape(line));
+            area.add(new Area(circle(pts[0][0], pts[0][1], SOURCE_DOT)));
+            area.add(new Area(circle(tip[0], tip[1], TARGET_RING)));
+            area.subtract(new Area(circle(tip[0], tip[1], TARGET_HOLE)));
+            return area;
         }
 
-        // The box around the curve, widened by half the head and room for the outline
+        private Ellipse2D circle(final float x, final float y, final float r) {
+            return new Ellipse2D.Float(x - r, y - r, r * 2, r * 2);
+        }
+
+        // The box around the curve, widened by the ring and room for the outline
         private Rectangle getArrowBounds(Arc arc) {
             if (arc.x1 == arc.x2 && arc.y1 == arc.y2) { return null; }
             float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
@@ -781,7 +763,7 @@ public class TargetingOverlay {
                 maxX = Math.max(maxX, p[0]);
                 maxY = Math.max(maxY, p[1]);
             }
-            final int pad = (int) Math.ceil(HEAD_WIDTH / 2) + 3;
+            final int pad = (int) Math.ceil(TARGET_RING) + 3;
             return new Rectangle((int) Math.floor(minX) - pad, (int) Math.floor(minY) - pad,
                     (int) Math.ceil(maxX - minX) + pad * 2 + 1, (int) Math.ceil(maxY - minY) + pad * 2 + 1);
         }
@@ -792,7 +774,7 @@ public class TargetingOverlay {
 
             g2d.setColor(color);
             g2d.fill(arrow);
-            g2d.setColor(Color.BLACK);
+            g2d.setColor(EDGE_OUTLINE);
             g2d.draw(arrow);
         }
 
