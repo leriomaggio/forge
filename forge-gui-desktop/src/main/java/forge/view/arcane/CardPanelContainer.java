@@ -77,6 +77,7 @@ public abstract class CardPanelContainer extends SkinnedPanel {
     }
 
     private void mouseWheelZoom(final CardView card) {
+        HoverZoom.dismiss();
         if (canZoom(card)) {
             CardZoomer.SINGLETON_INSTANCE.setCard(card.getCurrentState(), false);
             CardZoomer.SINGLETON_INSTANCE.doMouseWheelZoom();
@@ -118,6 +119,7 @@ public abstract class CardPanelContainer extends SkinnedPanel {
                     return;
                 }
                 this.buttonsDown[button] = true;
+                HoverZoom.dismiss();
                 mouseDownPanel = getCardPanel(evt.getX(), evt.getY());
 
                 if (mouseDownPanel != null && getMouseDragPanel() == null &&
@@ -240,6 +242,7 @@ public abstract class CardPanelContainer extends SkinnedPanel {
 
                 if (hitPanel != null) {
                     matchUI.setCard(hitPanel.getCard());
+                    HoverZoom.over(matchUI, hitPanel);
 
                     hoveredPanel = hitPanel;
                     hoveredPanel.setSelected(true);
@@ -254,6 +257,7 @@ public abstract class CardPanelContainer extends SkinnedPanel {
     }
 
     private void mouseOutPanel(final MouseEvent evt) {
+        HoverZoom.dismiss();
         if (this.hoveredPanel == null) {
             return;
         }

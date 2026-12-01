@@ -111,6 +111,7 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
     private final JCheckBox cbAnimatedCardTapUntap = new OptionsCheckBox(localizer.getMessage("lblAnimatedCardTapUntap"));
     private final JCheckBox cbShowPhaseStrips = new OptionsCheckBox(localizer.getMessage("lblShowPhaseStrips"));
     private final JCheckBox cbShowDock = new OptionsCheckBox(localizer.getMessage("lblShowDock"));
+    private final JCheckBox cbHoverZoom = new OptionsCheckBox(localizer.getMessage("lblHoverZoom"));
     private final JCheckBox cbCompactMainMenu = new OptionsCheckBox(localizer.getMessage("cbCompactMainMenu"));
     private final JCheckBox cbDetailedPaymentDesc = new OptionsCheckBox(localizer.getMessage("cbDetailedPaymentDesc"));
     private final JCheckBox cbGrayText = new OptionsCheckBox(localizer.getMessage("cbGrayText"));
@@ -503,6 +504,9 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
 
         pnlPrefs.add(cbShowDock, titleConstraints);
         pnlPrefs.add(new NoteLabel(localizer.getMessage("nlShowDock")), descriptionConstraints);
+
+        pnlPrefs.add(cbHoverZoom, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlHoverZoom")), descriptionConstraints);
 
         pnlPrefs.add(cbpCounterDisplayType, comboBoxConstraints);
         pnlPrefs.add(new NoteLabel(localizer.getMessage("nlCounterDisplayType")), descriptionConstraints);
@@ -1084,6 +1088,10 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
 
     public JCheckBox getCbAnimatedCardTapUntap() {
         return cbAnimatedCardTapUntap;
+    }
+
+    public JCheckBox getCbHoverZoom() {
+        return cbHoverZoom;
     }
 
     public JCheckBox getCbShowDock() {
