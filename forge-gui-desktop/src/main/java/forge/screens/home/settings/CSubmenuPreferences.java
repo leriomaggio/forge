@@ -27,6 +27,7 @@ import forge.screens.home.quest.DialogChooseSets;
 import forge.screens.home.welcome.WelcomeWizardDialog;
 import forge.sound.MusicPlaylist;
 import forge.sound.SoundSystem;
+import forge.screens.match.MatchPanels;
 import forge.toolbox.FComboBox;
 import forge.toolbox.FComboBoxPanel;
 import forge.toolbox.FLabel;
@@ -181,6 +182,17 @@ public enum CSubmenuPreferences implements ICDoc {
           });
         }
 
+        // Optional match panels: their state lives in a list of hidden panels, not one preference each
+        for (final MatchPanels.Panel panel : MatchPanels.Panel.values()) {
+            final JCheckBox box = view.getCbShowPanel(panel);
+            if (box != null) {
+                box.addItemListener(e -> {
+                    if (updating) { return; }
+                    MatchPanels.setShown(panel, box.isSelected());
+                });
+            }
+        }
+
         view.getCbSmartCardArtSelectionOpt().addItemListener(e -> {
             if (updating) { return; }
             boolean isEnabled = e.getStateChange() == ItemEvent.SELECTED;
@@ -294,6 +306,12 @@ public enum CSubmenuPreferences implements ICDoc {
 
         for(final Pair<JCheckBox, FPref> kv: lstControls) {
             kv.getKey().setSelected(prefs.getPrefBoolean(kv.getValue()));
+        }
+        for (final MatchPanels.Panel panel : MatchPanels.Panel.values()) {
+            final JCheckBox box = view.getCbShowPanel(panel);
+            if (box != null) {
+                box.setSelected(MatchPanels.isShown(panel));
+            }
         }
         view.getTxtActionableHighlightColor().setText(prefs.getPref(FPref.UI_ACTIONABLE_HIGHLIGHT_COLOR));
         // The welcome wizard can change these after the screen was built

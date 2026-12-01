@@ -27,7 +27,6 @@ import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.localinstance.skin.FSkinProp;
 import forge.model.FModel;
-import forge.gui.framework.EDocID;
 import forge.screens.match.MatchPanels;
 import forge.screens.match.VMatchUI;
 import forge.screens.match.views.VField;
@@ -390,13 +389,11 @@ public final class LayoutMenu {
     private static JMenu getMenu_Panels() {
         final JMenu menu = new JMenu(localizer.getMessage("lblPanels"));
         menu.setToolTipText(localizer.getMessage("lblPanelsTip"));
-        for (final EDocID doc : MatchPanels.OPTIONAL) {
-            if (doc.getDoc() == null) {
-                continue;
-            }
-            final JCheckBoxMenuItem item = new JCheckBoxMenuItem(doc.getDoc().getTabLabel().getText());
-            item.setState(MatchPanels.isShown(doc));
-            item.addActionListener(e -> MatchPanels.setShown(doc, item.getState()));
+        for (final MatchPanels.Panel panel : MatchPanels.Panel.values()) {
+            final JCheckBoxMenuItem item = new JCheckBoxMenuItem(panel.getLabel());
+            item.setToolTipText(panel.getTip());
+            item.setState(MatchPanels.isShown(panel));
+            item.addActionListener(e -> MatchPanels.setShown(panel, item.getState()));
             menu.add(item);
         }
         return menu;

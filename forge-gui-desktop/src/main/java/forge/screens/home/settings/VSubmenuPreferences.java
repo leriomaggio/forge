@@ -13,6 +13,7 @@ import forge.model.FModel;
 import forge.screens.home.EMenuGroup;
 import forge.screens.home.IVSubmenu;
 import forge.screens.home.VHomeUI;
+import forge.screens.match.MatchPanels;
 import forge.toolbox.*;
 import forge.toolbox.FSkin.SkinnedLabel;
 import forge.toolbox.FSkin.SkinnedTextField;
@@ -112,6 +113,11 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
     private final JCheckBox cbShowPhaseStrips = new OptionsCheckBox(localizer.getMessage("lblShowPhaseStrips"));
     private final JCheckBox cbShowDock = new OptionsCheckBox(localizer.getMessage("lblShowDock"));
     private final JCheckBox cbHoverZoom = new OptionsCheckBox(localizer.getMessage("lblHoverZoom"));
+    private final JCheckBox cbShowCardPreview = new OptionsCheckBox(localizer.getMessage("lblShowPanelCardPreview"));
+    private final JCheckBox cbShowPhasesPanel = new OptionsCheckBox(localizer.getMessage("lblShowPanelPhases"));
+    private final JCheckBox cbShowLogPanel = new OptionsCheckBox(localizer.getMessage("lblShowPanelLog"));
+    private final JCheckBox cbShowCombatPanel = new OptionsCheckBox(localizer.getMessage("lblShowPanelCombat"));
+    private final JCheckBox cbShowDependenciesPanel = new OptionsCheckBox(localizer.getMessage("lblShowPanelDependencies"));
     private final JCheckBox cbCompactMainMenu = new OptionsCheckBox(localizer.getMessage("cbCompactMainMenu"));
     private final JCheckBox cbDetailedPaymentDesc = new OptionsCheckBox(localizer.getMessage("cbDetailedPaymentDesc"));
     private final JCheckBox cbGrayText = new OptionsCheckBox(localizer.getMessage("cbGrayText"));
@@ -322,6 +328,45 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
         pnlPrefs.add(cbpAutoDecisionMode, comboBoxConstraints);
         pnlPrefs.add(new NoteLabel(localizer.getMessage("nlpAutoDecisionMode")), descriptionConstraints);
 
+        //Game Layout
+        pnlPrefs.add(new SectionLabel(localizer.getMessage("GameLayout")), sectionConstraints);
+
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlShowMatchPanels")), descriptionConstraints);
+        pnlPrefs.add(cbShowPhasesPanel, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("lblPanelPhasesTip")), descriptionConstraints);
+        pnlPrefs.add(cbShowCardPreview, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("lblPanelCardPreviewTip")), descriptionConstraints);
+        pnlPrefs.add(cbShowLogPanel, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("lblPanelLogTip")), descriptionConstraints);
+        pnlPrefs.add(cbShowCombatPanel, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("lblPanelCombatTip")), descriptionConstraints);
+        pnlPrefs.add(cbShowDependenciesPanel, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("lblPanelDependenciesTip")), descriptionConstraints);
+
+        pnlPrefs.add(cbShowDock, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlShowDock")), descriptionConstraints);
+
+        pnlPrefs.add(cbHoverZoom, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlHoverZoom")), descriptionConstraints);
+
+        pnlPrefs.add(cbShowPhaseStrips, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlShowPhaseStrips")), descriptionConstraints);
+
+        pnlPrefs.add(cbCompactPrompt, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlCompactPrompt")), descriptionConstraints);
+
+        pnlPrefs.add(cbTokensInSeparateRow, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlTokensInSeparateRow")), descriptionConstraints);
+
+        pnlPrefs.add(cbpStackGroupPermanents, comboBoxConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlGroupPermanents")), descriptionConstraints);
+
+        pnlPrefs.add(cbpMaxStackDepth, comboBoxConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlMaxStackDepth")), descriptionConstraints);
+
+        pnlPrefs.add(cbSeparateCombatStacks, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlSeparateCombatStacks")), descriptionConstraints);
+
         //Server Preferences
         pnlPrefs.add(new SectionLabel(localizer.getMessage("ServerPreferences")), sectionConstraints);
 
@@ -460,9 +505,6 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
         pnlPrefs.add(cbUiForTouchScreen, titleConstraints);
         pnlPrefs.add(new NoteLabel(localizer.getMessage("nlUiForTouchScreen")), descriptionConstraints);
 
-        pnlPrefs.add(cbCompactPrompt, titleConstraints);
-        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlCompactPrompt")), descriptionConstraints);
-
         /*pnlPrefs.add(cbStackCardView, titleConstraints); TODO: Show this checkbox when setting can support being enabled
         pnlPrefs.add(new NoteLabel("Show cards and abilities on Stack in card view rather than list view."), descriptionConstraints);*/
 
@@ -478,18 +520,6 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
         pnlPrefs.add(cbOpenPacksIndiv, titleConstraints);
         pnlPrefs.add(new NoteLabel(localizer.getMessage("nlOpenPacksIndiv")), descriptionConstraints);
 
-        pnlPrefs.add(cbTokensInSeparateRow, titleConstraints);
-        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlTokensInSeparateRow")), descriptionConstraints);
-
-        pnlPrefs.add(cbpStackGroupPermanents, comboBoxConstraints);
-        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlGroupPermanents")), descriptionConstraints);
-
-        pnlPrefs.add(cbpMaxStackDepth, comboBoxConstraints);
-        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlMaxStackDepth")), descriptionConstraints);
-
-        pnlPrefs.add(cbSeparateCombatStacks, titleConstraints);
-        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlSeparateCombatStacks")), descriptionConstraints);
-
         pnlPrefs.add(cbTimedTargOverlay, titleConstraints);
         pnlPrefs.add(new NoteLabel(localizer.getMessage("nlTimedTargOverlay")), descriptionConstraints);
 
@@ -498,15 +528,6 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
 
         pnlPrefs.add(cbpMotionSpeed, comboBoxConstraints);
         pnlPrefs.add(new NoteLabel(localizer.getMessage("nlMotionSpeed")), descriptionConstraints);
-
-        pnlPrefs.add(cbShowPhaseStrips, titleConstraints);
-        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlShowPhaseStrips")), descriptionConstraints);
-
-        pnlPrefs.add(cbShowDock, titleConstraints);
-        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlShowDock")), descriptionConstraints);
-
-        pnlPrefs.add(cbHoverZoom, titleConstraints);
-        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlHoverZoom")), descriptionConstraints);
 
         pnlPrefs.add(cbpCounterDisplayType, comboBoxConstraints);
         pnlPrefs.add(new NoteLabel(localizer.getMessage("nlCounterDisplayType")), descriptionConstraints);
@@ -1088,6 +1109,18 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
 
     public JCheckBox getCbAnimatedCardTapUntap() {
         return cbAnimatedCardTapUntap;
+    }
+
+    /** The Game Layout checkbox for an optional match panel, or null for the dock, which has its own. */
+    public JCheckBox getCbShowPanel(final MatchPanels.Panel panel) {
+        switch (panel) {
+            case CARD_PREVIEW: return cbShowCardPreview;
+            case PHASES: return cbShowPhasesPanel;
+            case LOG: return cbShowLogPanel;
+            case COMBAT: return cbShowCombatPanel;
+            case DEPENDENCIES: return cbShowDependenciesPanel;
+            default: return null;
+        }
     }
 
     public JCheckBox getCbHoverZoom() {
