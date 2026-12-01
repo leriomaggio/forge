@@ -54,6 +54,8 @@ public final class MotionStage {
     private static final int MAX_DEPARTURES = 12;
     private static final long DYING_MILLIS = 260;
     private static final long VANISH_MILLIS = 220;
+    private static final long DRIFT_MILLIS = 240;
+    private static final double DRIFT_PX = 24;
     private static final int MAX_DRAWS = 10;
     private static final long DRAW_STAGGER_MILLIS = 40;
     private static final double DRAW_START_SCALE = 0.15;
@@ -1310,7 +1312,7 @@ public final class MotionStage {
                     ghost.sprite.setImage(back);
                 }
             }
-            flyInto(ghost, anchor, Easing.EASE_OUT);
+            driftOut(ghost, anchor);
         }
     }
 
@@ -1339,7 +1341,7 @@ public final class MotionStage {
         }.run();
     }
 
-    // M10: the card darkens and sinks a little in place, then drops into the graveyard count
+    // M10: the card darkens and sinks a little in place, then fades out toward the graveyard count
     private void dieInto(final Ghost ghost, final Rectangle2D anchor) {
         final Sprite sprite = ghost.sprite;
         final double startY = sprite.y;
@@ -1355,14 +1357,42 @@ public final class MotionStage {
 
             @Override
             protected void onEnd() {
-                flyInto(ghost, anchor, Easing.EASE_OUT);
+                driftOut(ghost, anchor);
             }
         }.run();
     }
 
-    // M11: the card is drawn into the exile count
+    // M11: the card fades out toward the exile count
     private void exileInto(final Ghost ghost, final Rectangle2D anchor) {
-        flyInto(ghost, anchor, Easing.STANDARD);
+        driftOut(ghost, anchor);
+    }
+
+    // A card leaving the battlefield keeps its size and fades where it was, drifting a little
+    // toward the zone it went to, whose count pulses as it changes
+    private void driftOut(final Ghost ghost, final Rectangle2D anchor) {
+        final Sprite sprite = ghost.sprite;
+        final double startX = sprite.x, startY = sprite.y;
+        final double dx = anchor.getCenterX() - (startX + sprite.width / 2);
+        final double dy = anchor.getCenterY() - (startY + sprite.height / 2);
+        final double dist = Math.hypot(dx, dy);
+        final double reach = dist == 0 ? 0 : Math.min(DRIFT_PX, dist) / dist;
+        final double startAlpha = sprite.alpha;
+        final double startAngle = sprite.angle;
+        new Animation(DRIFT_MILLIS, Easing.STANDARD) {
+            @Override
+            protected void update(final float p) {
+                sprite.x = startX + dx * reach * p;
+                sprite.y = startY + dy * reach * p;
+                sprite.angle = startAngle * (1 - p);
+                sprite.alpha = startAlpha * (1 - p);
+                MotionLayer.get().changed(sprite);
+            }
+
+            @Override
+            protected void onEnd() {
+                MotionLayer.get().remove(sprite);
+            }
+        }.run();
     }
 
     // Shrinks the ghost into a zone count on the player panel, fading on the way; farther counts take longer
