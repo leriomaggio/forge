@@ -1,6 +1,7 @@
 package forge.screens.match;
 
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import forge.Singletons;
@@ -9,8 +10,10 @@ import forge.gui.framework.EDocID;
 import forge.gui.framework.FScreen;
 import forge.gui.framework.ICDoc;
 import forge.gui.framework.IVDoc;
+import forge.gui.framework.RectangleOfDouble;
 import forge.gui.framework.SLayoutIO;
 import forge.gui.framework.SRearrangingUtil;
+import forge.gui.framework.SResizingUtil;
 import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
@@ -20,9 +23,12 @@ import forge.view.FView;
 /**
  * The match panels a player can show or hide, from Layout > Panels in a match or from the Game
  * Layout preferences. A hidden panel leaves the layout and stays hidden in later matches; shown
- * again, it comes back as a tab beside the stack, the prompt or the log.
+ * again, it comes back as a tab beside the stack or the prompt, and the card preview as a
+ * column at the right edge.
  */
 public final class MatchPanels {
+    private static final double COLUMN_W = 0.18;
+
     public enum Panel {
         PHASES("lblPanelPhases", EDocID.REPORT_PHASES),
         CARD_PREVIEW("lblPanelCardPreview", EDocID.CARD_PICTURE, EDocID.CARD_DETAIL),
@@ -98,15 +104,55 @@ public final class MatchPanels {
         return view == null ? null : view.getParentCell();
     }
 
-    // Where a panel shown again goes: the dock beside the prompt, the card preview beside the log
+    // Where a panel shown again goes: the dock beside the prompt, the card preview into a
+    // column of its own, and the rest beside the stack
     private static DragCell homeFor(final Panel panel) {
         if (panel == Panel.DOCK) {
             return cellOf(EDocID.REPORT_MESSAGE);
         }
-        if (panel == Panel.CARD_PREVIEW && cellOf(EDocID.REPORT_LOG) != null) {
-            return cellOf(EDocID.REPORT_LOG);
+        if (panel == Panel.CARD_PREVIEW) {
+            for (final EDocID doc : panel.docs) {
+                final DragCell cell = cellOf(doc);
+                if (cell != null) {
+                    return cell;
+                }
+            }
+            return newRightColumn();
         }
         return homeCell();
+    }
+
+    // A full-height column at the right edge. The cells along that edge give up its width, or,
+    // when one of them is too narrow to, every cell narrows in proportion.
+    private static DragCell newRightColumn() {
+        final List<DragCell> cells = FView.SINGLETON_INSTANCE.getDragCells();
+        boolean roomy = true;
+        for (final DragCell cell : cells) {
+            final RectangleOfDouble r = cell.getRoughBounds();
+            if (atRightEdge(r) && r.getW() < COLUMN_W + 0.1) {
+                roomy = false;
+            }
+        }
+        for (final DragCell cell : cells) {
+            final RectangleOfDouble r = cell.getRoughBounds();
+            if (!roomy) {
+                cell.setRoughBounds(new RectangleOfDouble(r.getX() * (1 - COLUMN_W), r.getY(), r.getW() * (1 - COLUMN_W), r.getH()));
+            } else if (atRightEdge(r)) {
+                cell.setRoughBounds(new RectangleOfDouble(r.getX(), r.getY(), r.getW() - COLUMN_W, r.getH()));
+            }
+        }
+        final DragCell column = new DragCell();
+        column.setRoughBounds(new RectangleOfDouble(1 - COLUMN_W, 0, COLUMN_W, 1));
+        FView.SINGLETON_INSTANCE.addDragCell(column);
+        SResizingUtil.resizeWindow();
+        if (FView.SINGLETON_INSTANCE.getPnlContent().isShowing()) {
+            SRearrangingUtil.updateBorders();
+        }
+        return column;
+    }
+
+    private static boolean atRightEdge(final RectangleOfDouble r) {
+        return r.getX() + r.getW() > 0.999;
     }
 
     // Whether the layout changed. A panel shown again is selected only when the player asked for it.
