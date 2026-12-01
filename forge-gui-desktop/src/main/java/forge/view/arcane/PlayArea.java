@@ -334,6 +334,50 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
         return hasAny(plannedBlockers) ? plannedBlockers : null;
     }
 
+    // Room between combat groups in the red zone, so an attacker and its blockers read as one group
+    private int combatGroupGap() {
+        return getCardWidth() / 2;
+    }
+
+    // Whether the stack at this index starts a new combat group: a different attacker, or the
+    // blockers of a different attacker
+    private boolean startsCombatGroup(final CardStackRow row, final int index) {
+        return row.combat && index > 0 && combatGroupKey(row.get(index)) != combatGroupKey(row.get(index - 1));
+    }
+
+    private int combatGroupKey(final CardStack stack) {
+        if (stack.isEmpty()) {
+            return -1;
+        }
+        final CardView card = stack.get(0).getCard();
+        final GameView gameView = getMatchUI().getGameView();
+        final CombatView combat = gameView == null ? null : gameView.getCombat();
+        if (combat == null || card == null) {
+            return -1;
+        }
+        if (combat.isAttacking(card)) {
+            return card.getId();
+        }
+        for (final CardView attacker : combat.getAttackers()) {
+            final FCollection<CardView> blockers = combat.getBlockers(attacker);
+            final FCollection<CardView> planned = combat.getPlannedBlockers(attacker);
+            if ((blockers != null && blockers.contains(card)) || (planned != null && planned.contains(card))) {
+                return attacker.getId();
+            }
+        }
+        return -1;
+    }
+
+    private int combatGroupGaps(final CardStackRow row) {
+        int gaps = 0;
+        for (int i = 1; i < row.size(); i++) {
+            if (startsCombatGroup(row, i)) {
+                gaps++;
+            }
+        }
+        return gaps;
+    }
+
     private static double getScreenX(final CardPanel panel) {
         try {
             final Point location = panel.getCardLocationOnScreen();
@@ -570,7 +614,7 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
             int rowBottom = 0;
             x = PlayArea.GUTTER_X;
             if (row.combat) {
-                x += RED_ZONE_LABEL_W;
+                x += RED_ZONE_LABEL_W + combatGroupGaps(row) * combatGroupGap();
             }
             for (final CardStack stack : row) {
                 rowBottom = Math.max(rowBottom, y + stack.getHeight());
@@ -603,6 +647,9 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
             x = PlayArea.GUTTER_X + (row.combat ? RED_ZONE_LABEL_W : 0);
             for (int stackIndex = 0, stackCount = row.size(); stackIndex < stackCount; stackIndex++) {
                 final CardStack stack = row.get(stackIndex);
+                if (startsCombatGroup(row, stackIndex)) {
+                    x += combatGroupGap();
+                }
                 // Align others to the right.
                 if (stack.alignRight) {
                     x = (this.playAreaWidth - PlayArea.GUTTER_X) + this.extraCardSpacingX;
@@ -1388,7 +1435,8 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
             for (final CardStack stack : this) {
                 width += stack.getWidth();
             }
-            return (width + (PlayArea.GUTTER_X * 2)) - PlayArea.this.extraCardSpacingX + (combat ? RED_ZONE_LABEL_W : 0);
+            return (width + (PlayArea.GUTTER_X * 2)) - PlayArea.this.extraCardSpacingX
+                    + (combat ? RED_ZONE_LABEL_W + combatGroupGaps(this) * combatGroupGap() : 0);
         }
 
         private int getHeight() {
