@@ -16,6 +16,7 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
@@ -65,6 +66,7 @@ public final class ZonePeek extends JPanel {
             ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
     private final PeekArea area;
     private final FLabel title;
+    private final JPanel header;
 
     private final AWTEventListener outsideClick = event -> {
         if (event.getID() != MouseEvent.MOUSE_PRESSED || !(event.getSource() instanceof Component)) {
@@ -135,14 +137,12 @@ public final class ZonePeek extends JPanel {
         final Localizer localizer = Localizer.getInstance();
         title = new FLabel.Builder().icon(FSkin.getImage(PlayerDetailsPanel.iconFromZone(zone)))
                 .iconScaleFactor(0.8).fontSize(13).build();
-        final FButton popOut = new FButton(localizer.getMessage("lblPeekPopOut"));
-        popOut.setToolTipText(localizer.getMessage("lblPeekPopOutTip"));
+        final FButton popOut = headerButton(localizer.getMessage("lblPeekPopOut"), localizer.getMessage("lblPeekPopOutTip"));
         popOut.addActionListener(e -> {
             close();
             FloatingZone.show(matchUI, player, zone);
         });
-        final FButton dock = new FButton(localizer.getMessage("lblPeekDock"));
-        dock.setToolTipText(localizer.getMessage("lblPeekDockTip"));
+        final FButton dock = headerButton(localizer.getMessage("lblPeekDock"), localizer.getMessage("lblPeekDockTip"));
         dock.addActionListener(e -> {
             close();
             FloatingZone.dock(matchUI, player, zone);
@@ -150,11 +150,11 @@ public final class ZonePeek extends JPanel {
         final FLabel closer = new FLabel.Builder().text("\u00d7").fontSize(18).hoverable()
                 .tooltip(localizer.getMessage("lblPeekCloseTip")).cmdClick(ZonePeek::close).build();
 
-        final JPanel header = new JPanel(new MigLayout("insets 0, gap 6", "[grow][][][]"));
+        header = new JPanel(new MigLayout("insets 0, gap 6", "[grow][][][]"));
         header.setOpaque(false);
         header.add(title, "growx, wmin 0");
-        header.add(popOut, "h 26px!");
-        header.add(dock, "h 26px!");
+        header.add(popOut, "h 26px!, wmin pref");
+        header.add(dock, "h 26px!, wmin pref");
         header.add(closer, "w 26px!, h 26px!");
         add(header, "growx");
 
@@ -191,10 +191,20 @@ public final class ZonePeek extends JPanel {
         lpn.repaint(was);
     }
 
+    // FButton drops its margin with its border, so the text would run over the rounded ends
+    private static FButton headerButton(final String text, final String tip) {
+        final FButton button = new FButton(text);
+        button.setFont(FSkin.getBoldFont(12));
+        button.setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 14));
+        button.setToolTipText(tip);
+        return button;
+    }
+
     // Beside the cell the tile sits in, on the side with more room. Level with the top of a
     // tile in the upper half of the window, and with the bottom of one in the lower half.
     private void place(final JComponent lpn) {
-        final int w = Math.min(MAX_W, lpn.getWidth() * 2 / 5);
+        final int fits = header.getMinimumSize().width + 2 * (SHADOW + 8);
+        final int w = Math.min(lpn.getWidth(), Math.max(fits, Math.min(MAX_W, lpn.getWidth() * 2 / 5)));
         final int h = Math.min(MAX_H, lpn.getHeight() * 3 / 5);
         final Component cell = SwingUtilities.getAncestorOfClass(DragCell.class, anchor);
         final Component side = cell != null ? cell : anchor;

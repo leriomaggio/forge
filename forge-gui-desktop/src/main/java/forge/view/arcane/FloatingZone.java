@@ -56,6 +56,7 @@ import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import forge.screens.match.CMatchUI;
+import forge.screens.match.views.VField;
 import forge.screens.match.views.VHand;
 import forge.screens.match.views.VZone;
 import forge.toolbox.FHtmlViewer;
@@ -390,29 +391,17 @@ public class FloatingZone extends FloatingCardArea {
         return vZone;
     }
 
-    /** Undock a VZone tab and reopen it as a floating window. */
+    /**
+     * Undock a VZone tab and return the zone to where it opens by default: the peek beside
+     * its tile on a player plate, or else a floating window.
+     */
     public static void undockZone(final VZone vZone) {
-        final DragCell cell = vZone.getParentCell();
-        if (cell != null) {
-            cell.removeDoc(vZone);
-            if (cell.getDocs().isEmpty()) {
-                SRearrangingUtil.fillGap(cell);
-                FView.SINGLETON_INSTANCE.removeDragCell(cell);
-            }
+        final VField field = vZone.getMatchUI().getFieldViewFor(vZone.getPlayer());
+        final boolean peeks = field != null && field.getDetailsPanel().isCompact();
+        removeDocked(vZone);
+        if (!peeks) {
+            show(vZone.getMatchUI(), vZone.getPlayer(), vZone.getZone());
         }
-
-        final EDocID docID = vZone.getDocumentID();
-        if (docID != null) {
-            docID.setDoc(null);
-        }
-
-        final int key = getKey(vZone.getPlayer(), vZone.getZone());
-        dockedZones.remove(key);
-
-        SLayoutIO.saveLayout(null);
-
-        // Reopen as floating window
-        show(vZone.getMatchUI(), vZone.getPlayer(), vZone.getZone());
     }
 
     /** Remove a docked zone tab without reopening as floating. */
