@@ -275,6 +275,12 @@ public interface IGuiGame {
     default void openZones(PlayerView controller, Collection<ZoneType> zones, Map<PlayerView, Object> players) {}
 
     /**
+     * Whether the GUI shows the turn, the step, the stack and the storm count outside the prompt,
+     * so the priority prompt can leave them out. Read on the game thread.
+     */
+    default boolean showsTurnInfoElsewhere() { return false; }
+
+    /**
      * Replaces what the active prompt marks. A selection with a maximum of {@code 0} only highlights its cards, for which
      * the GUI opens no zones.
      */

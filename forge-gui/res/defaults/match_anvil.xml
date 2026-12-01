@@ -3,16 +3,16 @@
 	<cell x="0.0" y="0.0" w="0.18" h="0.16">
 		<doc>PLAYER_1</doc>
 	</cell>
-	<cell x="0.0" y="0.16" w="0.18" h="0.30" sel="REPORT_STACK">
+	<cell x="0.0" y="0.16" w="0.18" h="0.32" sel="REPORT_STACK">
 		<doc>REPORT_STACK</doc>
 		<doc>REPORT_LOG</doc>
 		<doc>REPORT_COMBAT</doc>
 		<doc>REPORT_DEPENDENCIES</doc>
 	</cell>
-	<cell x="0.0" y="0.46" w="0.18" h="0.05">
+	<cell x="0.0" y="0.48" w="0.18" h="0.05">
 		<doc>BUTTON_DOCK</doc>
 	</cell>
-	<cell x="0.0" y="0.51" w="0.18" h="0.33">
+	<cell x="0.0" y="0.53" w="0.18" h="0.31">
 		<doc>REPORT_MESSAGE</doc>
 		<doc>DEV_MODE</doc>
 	</cell>

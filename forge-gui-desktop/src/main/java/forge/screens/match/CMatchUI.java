@@ -1060,8 +1060,9 @@ public final class CMatchUI
             if (toFocus != null && !FNetOverlay.SINGLETON_INSTANCE.getTxtInput().hasFocus() ) {
                 toFocus.requestFocus(); // focus here even if another window has focus - shouldn't have to do it this way but some popups grab window focus
             }
-            // a yield starting or ending changes which intents apply
+            // a yield starting or ending changes which intents apply, and priority may have moved
             getCPrompt().updateIntents();
+            getCPrompt().updateText();
         };
 
         if (FThreads.isGuiThread()) { // run this now whether in EDT or not so that it doesn't clobber later stuff
@@ -1557,6 +1558,12 @@ public final class CMatchUI
     @Override
     public void setPlayerAvatar(final LobbyPlayer player, final IHasIcon ihi) {
         avatarImages.put(player.getName(), ihi.getIconImageKey());
+    }
+
+    // The priority prompt leaves out the turn, step, stack and storm count while the Phases panel is on screen
+    @Override
+    public boolean showsTurnInfoElsewhere() {
+        return EDocID.REPORT_PHASES.getDoc() != null && EDocID.REPORT_PHASES.getDoc().getParentCell() != null;
     }
 
     @Override

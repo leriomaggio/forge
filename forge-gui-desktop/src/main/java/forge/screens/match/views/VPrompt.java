@@ -84,14 +84,12 @@ public class VPrompt implements IVDoc<CPrompt> {
     // the play settings a player changes mid-game, as switches under the intents
     private final SwitchRow swAutoPass;
     private final SwitchRow swSkipNoActions;
-    // the panel stacks its buttons once it is this tall
-    private static final int STACKED_HEIGHT = 260;
     private boolean stacked;
     // Lays its content out from its own height each time Swing lays it out, so a resized or redocked cell switches between the two arrangements
     private final JPanel decision = new JPanel() {
         @Override
         public void doLayout() {
-            final boolean tall = getHeight() >= STACKED_HEIGHT;
+            final boolean tall = getHeight() >= stackedHeight();
             if (tall != stacked || getComponentCount() == 0) {
                 stacked = tall;
                 arrange(this, tall);
@@ -153,7 +151,7 @@ public class VPrompt implements IVDoc<CPrompt> {
     public VPrompt(final CPrompt controller) {
         this.controller = controller;
 
-        // the decision panel's title: whose turn and which step
+        // the decision panel's title: who holds priority
         lblGames = new FLabel.Builder()
                 .fontSize(14)
                 .fontStyle(Font.BOLD)
@@ -197,7 +195,7 @@ public class VPrompt implements IVDoc<CPrompt> {
     	ForgePreferences prefs = FModel.getPreferences();
         JPanel container = parentCell.getBody();
 
-        // the title names the turn and step once a game is on, also after switching back from another tab
+        // the title names who holds priority once a game is on, also after switching back from another tab
         lblGames.setText(localizer.getMessage("lblGameSetup"));
         controller.updateText();
         controller.updateIntents();
@@ -234,17 +232,17 @@ public class VPrompt implements IVDoc<CPrompt> {
         final boolean largerButtons = FModel.getPreferences().getPrefBoolean(FPref.UI_TOUCHSCREEN_OPTIMIZE);
         if (tall) {
             // the title, the message, a large OK, then Cancel and each intent on its own row
-            panel.setLayout(new MigLayout("wrap 1, gap 0px!, insets 6px 8px 8px 8px, hidemode 3"));
-            panel.add(lblGames, "w 10:100%, h 24px!");
+            panel.setLayout(new MigLayout("wrap 1, gap 0px!, insets 6px 8px 6px 8px, hidemode 3"));
+            panel.add(lblGames, "w 10:100%, h 22px!");
             panel.add(messageScroller, "w 10:100%, h 0:100%, gaptop 2px!");
-            panel.add(btnOK, "w 10:100%, h " + (largerButtons ? 56 : 40) + "px!, gaptop 6px!");
-            panel.add(btnCancel, "w 10:100%, h " + (largerButtons ? 56 : 40) + "px!, gaptop 4px!");
+            panel.add(btnOK, "w 10:100%, h " + (largerButtons ? 56 : STACKED_OK) + "px!, gaptop 4px!");
+            panel.add(btnCancel, "w 10:100%, h " + (largerButtons ? 56 : STACKED_CANCEL) + "px!, gaptop 4px!");
             for (final KeyedButton intent : intents()) {
                 intent.setHorizontalAlignment(SwingConstants.LEFT);
-                panel.add(intent, "w 10:100%, h 28px!, gaptop 4px!");
+                panel.add(intent, "w 10:100%, h " + STACKED_INTENT + "px!, gaptop 3px!");
             }
-            panel.add(swAutoPass, "w 10:100%, h 24px!, gaptop 6px!");
-            panel.add(swSkipNoActions, "w 10:100%, h 24px!, gaptop 2px!");
+            panel.add(swAutoPass, "w 10:100%, h " + STACKED_SWITCH + "px!, gaptop 4px!");
+            panel.add(swSkipNoActions, "w 10:100%, h " + STACKED_SWITCH + "px!, gaptop 2px!");
             return;
         }
 
@@ -269,6 +267,31 @@ public class VPrompt implements IVDoc<CPrompt> {
         switches.add(swAutoPass, "growx, sizegroupx switch, wmin 10, h 22px!");
         switches.add(swSkipNoActions, "growx, sizegroupx switch, wmin 10, h 22px!");
         panel.add(switches, "span 2, w 10:100%, gaptop 2px!");
+    }
+
+    // The stacked arrangement's row heights, and the least room a message keeps in it
+    private static final int STACKED_OK = 36;
+    private static final int STACKED_CANCEL = 30;
+    private static final int STACKED_INTENT = 26;
+    private static final int STACKED_SWITCH = 22;
+    private static final int STACKED_MESSAGE = 30;
+
+    // The height the stacked arrangement needs for what the panel shows now: the title, the message
+    // if there is one, OK, Cancel, each visible intent and the two switches. A shorter panel puts its
+    // buttons in rows instead.
+    private int stackedHeight() {
+        final boolean largerButtons = FModel.getPreferences().getPrefBoolean(FPref.UI_TOUCHSCREEN_OPTIMIZE);
+        int height = 12 + 22 + 4 + (largerButtons ? 56 : STACKED_OK) + 4 + (largerButtons ? 56 : STACKED_CANCEL)
+                + 4 + STACKED_SWITCH + 2 + STACKED_SWITCH;
+        for (final KeyedButton intent : intents()) {
+            if (intent.isVisible()) {
+                height += 3 + STACKED_INTENT;
+            }
+        }
+        if (messageScroller.isVisible()) {
+            height += 2 + STACKED_MESSAGE;
+        }
+        return height;
     }
 
     /** Repaints the switches, after one was toggled from a key, the dock or a menu. */

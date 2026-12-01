@@ -172,6 +172,14 @@ public class CPrompt implements ICDoc {
         // M30: the old message fades out over the new one
         matchUI.getMotionStage().crossfade(view.getMessageScroller());
         view.getTarMessage().setText(FSkin.encodeSymbols(s0, false));
+        // with the turn and step shown elsewhere a priority prompt has no text, and the buttons move up
+        final boolean hasText = s0 != null && !s0.trim().isEmpty();
+        if (view.getMessageScroller().isVisible() != hasText) {
+            view.getMessageScroller().setVisible(hasText);
+            if (view.getMessageScroller().getParent() != null) {
+                view.getMessageScroller().getParent().revalidate();
+            }
+        }
         view.setCardView(card);
     }
 
@@ -239,19 +247,20 @@ public class CPrompt implements ICDoc {
         if (game == null) {
             return;
         }
-        // The decision panel's title: whose turn and which step
+        // The decision panel's title: who holds priority. The turn and step are on the Phases panel
+        // and the plates; before anyone has priority the title keeps what it says.
         final Localizer localizer = Localizer.getInstance();
-        final StringBuilder text = new StringBuilder(localizer.getMessage("lblTurn")).append(' ').append(game.getTurn());
-        if (game.getPlayerTurn() != null) {
-            text.append(" \u00b7 ").append(game.getPlayerTurn().getName());
+        PlayerView holder = null;
+        for (final PlayerView player : game.getPlayers()) {
+            if (player.getHasPriority()) {
+                holder = player;
+                break;
+            }
         }
-        if (game.getPhase() != null) {
-            text.append(" \u00b7 ").append(game.getPhase().nameForUi);
+        if (holder != null) {
+            view.getLblGames().setText(matchUI.isLocalPlayer(holder) ? localizer.getMessage("lblPromptYourPriority")
+                    : localizer.getMessage("lblPromptTheirPriority", holder.getName()));
         }
-        if (game.getNumGamesInMatch() > 1) {
-            text.append(String.format("  [%d/%d]", game.getNumPlayedGamesInMatch() + 1, game.getNumGamesInMatch()));
-        }
-        view.getLblGames().setText(text.toString());
         view.getLblGames().setToolTipText(String.format("%s: Game #%d of %d, turn %d", game.getGameType(), game.getNumPlayedGamesInMatch() + 1, game.getNumGamesInMatch(), game.getTurn()));
     }
 }

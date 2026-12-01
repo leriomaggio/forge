@@ -159,30 +159,33 @@ public abstract class InputBase implements java.io.Serializable, Input {
         final PhaseHandler ph = game.getPhaseHandler();
         final StringBuilder sb = new StringBuilder();
         Localizer localizer = Localizer.getInstance();
-        sb.append(localizer.getMessage("lblPriority")).append(": ").append(ph.getPriorityPlayer()).append("\n");
-        sb.append(localizer.getMessage("lblTurn")).append(": ").append(ph.getTurn()).append(" (").append(ph.getPlayerTurn()).append(")");
+        // a GUI that shows the turn, step, stack and storm count elsewhere gets only the macro state
+        if (!controller.getGui().showsTurnInfoElsewhere()) {
+            sb.append(localizer.getMessage("lblPriority")).append(": ").append(ph.getPriorityPlayer()).append("\n");
+            sb.append(localizer.getMessage("lblTurn")).append(": ").append(ph.getTurn()).append(" (").append(ph.getPlayerTurn()).append(")");
 
-        if (!game.isNeitherDayNorNight()) {
-            sb.append("  [");
+            if (!game.isNeitherDayNorNight()) {
+                sb.append("  [");
 
-            String dayLabel = game.isDay() ? "Day" : "Night";
+                String dayLabel = game.isDay() ? "Day" : "Night";
 
-            sb.append(Localizer.getInstance().getMessage("lbl" + dayLabel));
-            sb.append("]");
-        }
+                sb.append(Localizer.getInstance().getMessage("lbl" + dayLabel));
+                sb.append("]");
+            }
 
-        sb.append("\n");
-        sb.append(localizer.getMessage("lblPhase")).append(": ").append(ph.getPhase().nameForUi).append("\n");
-        sb.append(localizer.getMessage("lblStack")).append(": ");
-        if (!game.getStack().isEmpty()) {
-            sb.append(game.getStack().size()).append(" ").append(localizer.getMessage("lbltoResolve"));
-        } else {
-            sb.append(localizer.getMessage("lblEmpty"));
-        }
-        if (FModel.getPreferences().getPrefBoolean(ForgePreferences.FPref.UI_SHOW_STORM_COUNT_IN_PROMPT)) {
-            int stormCount = game.getView().getStormCount();
-            if (stormCount > 0) {
-                sb.append("\n").append(localizer.getMessage("lblStormCount")).append(": ").append(stormCount);
+            sb.append("\n");
+            sb.append(localizer.getMessage("lblPhase")).append(": ").append(ph.getPhase().nameForUi).append("\n");
+            sb.append(localizer.getMessage("lblStack")).append(": ");
+            if (!game.getStack().isEmpty()) {
+                sb.append(game.getStack().size()).append(" ").append(localizer.getMessage("lbltoResolve"));
+            } else {
+                sb.append(localizer.getMessage("lblEmpty"));
+            }
+            if (FModel.getPreferences().getPrefBoolean(ForgePreferences.FPref.UI_SHOW_STORM_COUNT_IN_PROMPT)) {
+                int stormCount = game.getView().getStormCount();
+                if (stormCount > 0) {
+                    sb.append("\n").append(localizer.getMessage("lblStormCount")).append(": ").append(stormCount);
+                }
             }
         }
 
@@ -190,7 +193,9 @@ public abstract class InputBase implements java.io.Serializable, Input {
             boolean isRecording = controller.macros().isRecording();
             String pbText = controller.macros().playbackText();
             if (pbText != null) {
-                sb.append("\n");
+                if (sb.length() > 0) {
+                    sb.append("\n");
+                }
                 if (isRecording) {
                     sb.append("Macro Recording -- ");
                 } else {
@@ -199,7 +204,10 @@ public abstract class InputBase implements java.io.Serializable, Input {
 
                 sb.append(pbText);
             } else if (isRecording) {
-                sb.append("\n").append("Macro Recording -- ");
+                if (sb.length() > 0) {
+                    sb.append("\n");
+                }
+                sb.append("Macro Recording -- ");
             }
         }
 
