@@ -1,5 +1,6 @@
 package forge.toolbox.special;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -18,6 +19,8 @@ import javax.swing.Timer;
 
 import forge.gui.MouseUtil;
 import forge.toolbox.FSkin;
+import forge.toolbox.FSkinStyle;
+import forge.toolbox.ModernPaint;
 
 /**
  * Shows phase labels, handles repainting and on/off states. A PhaseLabel
@@ -183,34 +186,44 @@ public class PhaseLabel extends JLabel {
         final int h = this.getHeight();
 
         // Precedence: hover > yieldMarked > active/enabled combinations.
+        final Color fill;
         if (this.hover) {
-            FSkin.setGraphicsColor(g, FSkin.getColor(FSkin.Colors.CLR_HOVER));
-            g.fillRoundRect(1, 1, w - 2, h - 2, 5, 5);
+            fill = FSkin.getColor(FSkin.Colors.CLR_HOVER).getColor();
         }
         else if (this.yieldMarked) {
-            g.setColor(YIELD_MARKER_COLOR);
-            g.fillRoundRect(1, 1, w - 2, h - 2, 5, 5);
+            fill = YIELD_MARKER_COLOR;
         }
         else if (this.active && this.enabled) {
-            FSkin.setGraphicsColor(g, FSkin.getColor(FSkin.Colors.CLR_PHASE_ACTIVE_ENABLED));
-            g.fillRoundRect(1, 1, w - 2, h - 2, 5, 5);
+            fill = FSkin.getColor(FSkin.Colors.CLR_PHASE_ACTIVE_ENABLED).getColor();
         }
         else if (!this.active && this.enabled) {
-            FSkin.setGraphicsColor(g, FSkin.getColor(FSkin.Colors.CLR_PHASE_INACTIVE_ENABLED));
-            g.fillRoundRect(1, 1, w - 2, h - 2, 5, 5);
+            fill = FSkin.getColor(FSkin.Colors.CLR_PHASE_INACTIVE_ENABLED).getColor();
         }
         else if (this.active && !this.enabled) {
-            FSkin.setGraphicsColor(g, FSkin.getColor(FSkin.Colors.CLR_PHASE_ACTIVE_DISABLED));
-            g.fillRoundRect(1, 1, w - 2, h - 2, 5, 5);
+            fill = FSkin.getColor(FSkin.Colors.CLR_PHASE_ACTIVE_DISABLED).getColor();
         }
         else {
-            FSkin.setGraphicsColor(g, FSkin.getColor(FSkin.Colors.CLR_PHASE_INACTIVE_DISABLED));
-            g.fillRoundRect(1, 1, w - 2, h - 2, 5, 5);
+            fill = FSkin.getColor(FSkin.Colors.CLR_PHASE_INACTIVE_DISABLED).getColor();
         }
 
-        // raised = stop; hover previews the toggle, holding dips to pressed for click feedback
-        final boolean raised = !this.pressed && (this.hover ? !this.enabled : this.enabled);
-        drawBevel(g, w, h, raised);
+        if (FSkinStyle.isModern()) {
+            // Modern skins: a flat rounded chip, with an accent ring on the current phase
+            ModernPaint.fill(g, fill, 1, 1, w - 2, h - 2);
+            if (this.active) {
+                final Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(ModernPaint.accent());
+                g2.setStroke(new BasicStroke(1.5f));
+                g2.draw(new RoundRectangle2D.Float(1.5f, 1.5f, w - 3f, h - 3f, ModernPaint.arc(), ModernPaint.arc()));
+                g2.dispose();
+            }
+        } else {
+            g.setColor(fill);
+            g.fillRoundRect(1, 1, w - 2, h - 2, 5, 5);
+            // raised = stop; hover previews the toggle, holding dips to pressed for click feedback
+            final boolean raised = !this.pressed && (this.hover ? !this.enabled : this.enabled);
+            drawBevel(g, w, h, raised);
+        }
         if (this.pressed) {
             drawPressOverlay(g, w, h);
         }
