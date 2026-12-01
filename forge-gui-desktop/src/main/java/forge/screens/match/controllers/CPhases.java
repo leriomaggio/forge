@@ -66,6 +66,36 @@ public class CPhases implements ICDoc {
     }
 
     /** The player whose turns the right-hand column covers. */
+    public int turnNumber() {
+        final GameView game = matchUI.getGameView();
+        return game == null ? 0 : game.getTurn();
+    }
+
+    public PlayerView activePlayer() {
+        final GameView game = matchUI.getGameView();
+        return game == null ? null : game.getPlayerTurn();
+    }
+
+    public boolean isLocal(final PlayerView player) {
+        return player != null && matchUI.isLocalPlayer(player);
+    }
+
+    /** The player's own turn count, or 0 when unknown. */
+    public int ownTurn(final PlayerView player) {
+        return matchUI.getTurnTracker().ownTurn(player);
+    }
+
+    /** True on the play, false on the draw, null when unknown. */
+    public Boolean onThePlay(final PlayerView player) {
+        return matchUI.getTurnTracker().onThePlay(player);
+    }
+
+    /** Spells cast this turn, by any player. */
+    public int stormCount() {
+        final GameView game = matchUI.getGameView();
+        return game == null ? 0 : game.getStormCount();
+    }
+
     public PlayerView getYou() {
         final GameView game = matchUI.getGameView();
         if (game != null) {

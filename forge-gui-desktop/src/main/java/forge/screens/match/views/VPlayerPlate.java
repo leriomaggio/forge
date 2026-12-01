@@ -170,6 +170,7 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
         } else {
             lblLife.setForeground(Color.RED);
         }
+        lblName.setText(nameLine());
         lblStatus.setText(status());
         header.setToolTipText(field.getDetailsTooltip());
         refreshCounters();
@@ -183,7 +184,27 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
             return localizer.getMessage("lblPlateWaiting");
         }
         final String step = game.getPhase() == null ? "" : game.getPhase().nameForUi;
-        return localizer.getMessage(matchUI.isLocalPlayer(player) ? "lblPlateYourTurn" : "lblPlateTheirTurn", step);
+        final String turn = localizer.getMessage(matchUI.isLocalPlayer(player) ? "lblPlateYourTurn" : "lblPlateTheirTurn", step);
+        // spells cast this turn by anyone, shown on the plate of the player whose turn it is
+        final int storm = game.getStormCount();
+        return storm > 0 ? turn + " \u00b7 " + localizer.getMessage("lblStormChip", String.valueOf(storm)) : turn;
+    }
+
+    // The name, and after it whether the player went first, once that is known
+    private String nameLine() {
+        final Boolean play = matchUI.getTurnTracker().onThePlay(player);
+        if (play == null) {
+            return player.getName();
+        }
+        final Color muted = FSkin.getColor(FSkin.Colors.CLR_TEXT).alphaColor(150).getColor();
+        final String hex = String.format("#%02x%02x%02x", muted.getRed(), muted.getGreen(), muted.getBlue());
+        final String seat = Localizer.getInstance().getMessage(play ? "lblOnThePlay" : "lblOnTheDraw");
+        return "<html>" + escape(player.getName()) + "<span style='font-weight:normal; color:" + hex + "'> \u00b7 "
+                + escape(seat) + "</span></html>";
+    }
+
+    private static String escape(final String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private boolean isActive() {

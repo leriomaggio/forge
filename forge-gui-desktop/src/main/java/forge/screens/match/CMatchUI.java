@@ -192,6 +192,7 @@ public final class CMatchUI
     private final CLog cLog = new CLog(this);
     private final CPrompt cPrompt = new CPrompt(this);
     private final CStack cStack = new CStack(this);
+    private final TurnTracker turnTracker = new TurnTracker();
     private int nextNotifiableStackIndex = 0;
     private boolean stackModalOpen;
     private static final int STACK_MODAL_RETRY_MILLIS = 150;
@@ -1081,8 +1082,14 @@ public final class CMatchUI
         getCPrompt().alert();
     }
 
+    /** Each player's own turn count and who took the first turn. */
+    public TurnTracker getTurnTracker() {
+        return turnTracker;
+    }
+
     @Override
     public void updatePhase(boolean saveState) {
+        turnTracker.observe(getGameView());
         final PhaseType ph = getGameView().getPhase();
         if (ph == null) {
             // this should never happen, but I've seen it periodically... so, need to get to the bottom of it
@@ -1169,6 +1176,13 @@ public final class CMatchUI
         FThreads.invokeInEdtNowOrLater(() -> {
             getCStack().update();
             getCPrompt().updateIntents();
+            // a cast changes the storm count, shown on the Phases bar and the active player's plate
+            cPhases.update();
+            if (getFieldViews() != null) {
+                for (final VField f : getFieldViews()) {
+                    if (f.getPlate() != null) { f.getPlate().refresh(); }
+                }
+            }
         });
     }
 

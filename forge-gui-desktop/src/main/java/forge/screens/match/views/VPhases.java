@@ -14,6 +14,7 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.JPanel;
@@ -25,6 +26,7 @@ import forge.gui.framework.DragCell;
 import forge.gui.framework.DragTab;
 import forge.gui.framework.EDocID;
 import forge.gui.framework.IVDoc;
+import forge.screens.match.TurnTracker;
 import forge.screens.match.controllers.CPhases;
 import forge.toolbox.FSkin;
 import forge.toolbox.special.PhaseLabel;
@@ -56,6 +58,23 @@ public class VPhases implements IVDoc<CPhases> {
     private static final int OPP_COLUMN = 14;
     // the height of each row of dots in the bar
     private static final int BAR_DOT_ROW = 14;
+    // the bar's turn block, the room between its phases and the height of their names
+    private static final int TURN_BLOCK = 190;
+    private static final int GROUP_GAP = 10;
+    private static final int GROUP_HEAD = 13;
+    // where each of the five phases starts in STEPS: beginning, main, combat, main, ending
+    private static final int[] GROUP_START = {0, 2, 3, 9, 10, 12};
+    private static final String[] GROUP_KEYS = {
+            "lblPhaseGroupBeginning", "lblPhaseGroupMain", "lblPhaseGroupCombat", "lblPhaseGroupMain", "lblPhaseGroupEnding" };
+
+    private static int groupOf(final int step) {
+        for (int g = GROUP_START.length - 2; g >= 0; g--) {
+            if (step >= GROUP_START[g]) {
+                return g;
+            }
+        }
+        return 0;
+    }
 
     private DragCell parentCell;
     private final DragTab tab = new DragTab(Localizer.getInstance().getMessage("lblPhasesTab"));
@@ -164,8 +183,14 @@ public class VPhases implements IVDoc<CPhases> {
             if (!horizontal()) {
                 return rowAt(y);
             }
-            final int column = x * STEPS.length / Math.max(1, getWidth());
-            return column >= 0 && column < STEPS.length ? column : -1;
+            final float colW = barColumnWidth();
+            for (int i = 0; i < STEPS.length; i++) {
+                final float x0 = barColumnX(i);
+                if (x >= x0 && x < x0 + colW) {
+                    return i;
+                }
+            }
+            return -1;
         }
 
         private PlayerView playerAt(final int x, final int y) {
@@ -174,8 +199,8 @@ public class VPhases implements IVDoc<CPhases> {
             }
             final List<PlayerView> opponents = controller.getOpponents();
             final int oppRows = Math.max(1, opponents.size());
-            if (y < oppRows * BAR_DOT_ROW) {
-                final int index = y / BAR_DOT_ROW;
+            if (y >= GROUP_HEAD && y < GROUP_HEAD + oppRows * BAR_DOT_ROW) {
+                final int index = (y - GROUP_HEAD) / BAR_DOT_ROW;
                 return index < opponents.size() ? opponents.get(index) : null;
             }
             return y >= getHeight() - BAR_DOT_ROW ? controller.getYou() : null;
@@ -338,36 +363,63 @@ public class VPhases implements IVDoc<CPhases> {
             return shownStep;
         }
 
-        // The bar: one column per step, the current one filled; each opponent's dots in a row above, yours below
+        // The bar, as option A on the canvas: the turn on the left, then the steps grouped in the
+        // five phases with the current one filled; each opponent's dots in a row above, yours below
         private void paintBar(final Graphics g) {
             final Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            final Localizer localizer = Localizer.getInstance();
             final Color text = FSkin.getColor(FSkin.Colors.CLR_TEXT).getColor();
             final Color muted = new Color(text.getRed(), text.getGreen(), text.getBlue(), 150);
             final Color current = FSkin.getColor(FSkin.Colors.CLR_PHASE_ACTIVE_ENABLED).getColor();
             final Color oppOn = FSkin.getColor(FSkin.Colors.CLR_PHASE_INACTIVE_ENABLED).getColor();
+            final Color turn = controller.turnColour();
             final List<PlayerView> opponents = controller.getOpponents();
             final PlayerView you = controller.getYou();
             final int oppRows = Math.max(1, opponents.size());
-            final int bandTop = oppRows * BAR_DOT_ROW;
+            final int bandTop = GROUP_HEAD + oppRows * BAR_DOT_ROW;
             final int bandH = Math.max(14, getHeight() - bandTop - BAR_DOT_ROW);
             final int nowIndex = indexOf(controller.getCurrentPhase());
-            final float colW = getWidth() / (float) STEPS.length;
-            final Font font = FSkin.getRelativeFont(11).getBaseFont().deriveFont((float) Math.max(11, Math.min(14, bandH - 6)));
-            final Color turn = controller.turnColour();
-            final float shown = shownStep(nowIndex);
-            if (shown >= 0) {
-                g2.setColor(turn);
-                g2.fill(new RoundRectangle2D.Float(shown * colW + 1, bandTop, colW - 2, bandH, 8, 8));
+            final float colW = barColumnWidth();
+            final int tb = turnBlock();
+
+            if (tb > 0) {
+                paintTurnBlock(g2, tb, turn, text, muted);
             }
+
+            // the phases: a soft tint and a coloured name on the current one
+            final Font headFont = smallFont().deriveFont(Font.BOLD, 10f);
+            g2.setFont(headFont);
+            FontMetrics fm = g2.getFontMetrics();
+            for (int gi = 0; gi < GROUP_START.length - 1; gi++) {
+                final int first = GROUP_START[gi], last = GROUP_START[gi + 1] - 1;
+                final float x0 = barColumnX(first), x1 = barColumnX(last) + colW;
+                final boolean nowHere = nowIndex >= first && nowIndex <= last;
+                if (nowHere) {
+                    g2.setColor(new Color(turn.getRed(), turn.getGreen(), turn.getBlue(), 28));
+                    g2.fill(new RoundRectangle2D.Float(x0 - 3, 0, x1 - x0 + 6, getHeight(), 8, 8));
+                }
+                final String name = clip(localizer.getMessage(GROUP_KEYS[gi]).toUpperCase(), fm, (int) (x1 - x0));
+                g2.setColor(nowHere ? turn : muted);
+                g2.drawString(name, x0 + 2, fm.getAscent());
+            }
+
+            // the current step is filled in the colour of whose turn it is, and slides to the next step
+            final float shown = shownStep(nowIndex);
+            if (shown >= 0 && shown < STEPS.length) {
+                final int lo = (int) Math.floor(shown), hi = Math.min(STEPS.length - 1, lo + 1);
+                final float x = barColumnX(lo) + (barColumnX(hi) - barColumnX(lo)) * (shown - lo);
+                g2.setColor(turn);
+                g2.fill(new RoundRectangle2D.Float(x + 1, bandTop, colW - 2, bandH, 8, 8));
+            }
+            final Font font = FSkin.getRelativeFont(11).getBaseFont().deriveFont((float) Math.max(11, Math.min(13, bandH - 6)));
             for (int i = 0; i < STEPS.length; i++) {
-                final float x = i * colW;
-                final float cx = x + colW / 2f;
+                final float cx = barColumnX(i) + colW / 2f;
                 final boolean isNow = i == nowIndex;
                 final Color fg = isNow ? FSkin.getHighContrastColor(turn) : i < nowIndex ? muted : text;
                 for (int o = 0; o < opponents.size(); o++) {
-                    final float cy = o * BAR_DOT_ROW + BAR_DOT_ROW / 2f;
+                    final float cy = GROUP_HEAD + o * BAR_DOT_ROW + BAR_DOT_ROW / 2f;
                     if (controller.isYieldMarked(STEPS[i], opponents.get(o))) {
                         drawMarker(g2, cx, cy);
                     } else {
@@ -380,13 +432,102 @@ public class VPhases implements IVDoc<CPhases> {
                 } else {
                     drawDot(g2, cx, youY, controller.isStop(STEPS[i], you), current, muted);
                 }
-                g2.setFont(isNow ? font.deriveFont(Font.BOLD) : font);
-                final FontMetrics fm = g2.getFontMetrics();
-                final String name = clip(shortName(STEPS[i]), fm, (int) colW - 6);
+                // the current step is written larger
+                g2.setFont(isNow ? font.deriveFont(Font.BOLD, font.getSize2D() + 2f) : font);
+                fm = g2.getFontMetrics();
+                final String name = clip(shortName(STEPS[i]), fm, (int) colW - 4);
                 g2.setColor(fg);
                 g2.drawString(name, cx - fm.stringWidth(name) / 2f, bandTop + (bandH - fm.getHeight()) / 2f + fm.getAscent());
             }
             g2.dispose();
+        }
+
+        // Turn number, whose turn in that player's colour, their own turn count and seat, and the storm count
+        private void paintTurnBlock(final Graphics2D g2, final int tb, final Color turn, final Color text, final Color muted) {
+            final Localizer localizer = Localizer.getInstance();
+            final PlayerView active = controller.activePlayer();
+            final boolean yours = controller.isLocal(active);
+            final int h = getHeight();
+            int y = 0;
+
+            g2.setFont(smallFont().deriveFont(Font.BOLD, 10f));
+            FontMetrics fm = g2.getFontMetrics();
+            g2.setColor(muted);
+            g2.drawString(localizer.getMessage("lblPhasesTurn").toUpperCase(), 4, y + fm.getAscent());
+            y += fm.getHeight();
+
+            g2.setFont(FSkin.getRelativeFont(11).getBaseFont().deriveFont(Font.BOLD, (float) Math.max(18, Math.min(30, h * 0.34))));
+            fm = g2.getFontMetrics();
+            final String number = String.valueOf(controller.turnNumber());
+            g2.setColor(text);
+            g2.drawString(number, 4, y + fm.getAscent() - 2);
+            final int numberRight = 4 + fm.stringWidth(number);
+            final int numberMid = y + fm.getAscent() / 2;
+            y += fm.getAscent();
+
+            // spells cast this turn, by anyone, next to the turn number
+            final int storm = controller.stormCount();
+            if (storm > 0) {
+                g2.setFont(smallFont().deriveFont(Font.BOLD, 11f));
+                final FontMetrics sm = g2.getFontMetrics();
+                final String chip = localizer.getMessage("lblStormChip", String.valueOf(storm));
+                final int cw = sm.stringWidth(chip) + 12, ch = sm.getHeight() + 2;
+                final int cx = numberRight + 10, cy = numberMid - ch / 2 + 2;
+                g2.setColor(muted);
+                g2.draw(new RoundRectangle2D.Float(cx, cy, cw, ch, 6, 6));
+                g2.setColor(text);
+                g2.drawString(chip, cx + 6, cy + 1 + sm.getAscent());
+            }
+
+            if (active != null) {
+                g2.setFont(smallFont().deriveFont(Font.BOLD, 11f));
+                fm = g2.getFontMetrics();
+                final String whose = yours ? localizer.getMessage("lblPhasesYourTurn")
+                        : localizer.getMessage("lblPhasesTheirTurn", active.getName());
+                final int pw = Math.min(tb - 16, fm.stringWidth(whose) + 16), ph = fm.getHeight() + 2;
+                y += 3;
+                g2.setColor(turn);
+                g2.fill(new RoundRectangle2D.Float(4, y, pw, ph, ph, ph));
+                g2.setColor(FSkin.getHighContrastColor(turn));
+                g2.drawString(clip(whose, fm, pw - 12), 12, y + 1 + fm.getAscent());
+                y += ph + 2;
+
+                // "Your 4th turn · on the play", when known
+                final List<String> parts = new ArrayList<>();
+                final int own = controller.ownTurn(active);
+                if (own > 0) {
+                    parts.add(yours ? localizer.getMessage("lblPhasesYourNthTurn", TurnTracker.ordinal(own))
+                            : localizer.getMessage("lblPhasesTheirNthTurn", active.getName(), TurnTracker.ordinal(own)));
+                }
+                final Boolean play = controller.onThePlay(active);
+                if (play != null) {
+                    parts.add(localizer.getMessage(play ? "lblOnThePlay" : "lblOnTheDraw"));
+                }
+                if (!parts.isEmpty()) {
+                    g2.setFont(smallFont());
+                    fm = g2.getFontMetrics();
+                    if (y + fm.getAscent() <= h) {
+                        g2.setColor(muted);
+                        g2.drawString(clip(String.join(" · ", parts), fm, tb - 12), 4, y + fm.getAscent());
+                    }
+                }
+            }
+
+            g2.setColor(FSkin.getColor(FSkin.Colors.CLR_BORDERS).getColor());
+            g2.drawLine(tb - 8, 2, tb - 8, h - 2);
+        }
+
+        // The turn block shows when the bar is wide enough to keep the steps readable beside it
+        private int turnBlock() {
+            return getWidth() >= 760 ? TURN_BLOCK : 0;
+        }
+
+        private float barColumnWidth() {
+            return Math.max(1f, (getWidth() - turnBlock() - GROUP_GAP * (GROUP_START.length - 2)) / (float) STEPS.length);
+        }
+
+        private float barColumnX(final int step) {
+            return turnBlock() + step * barColumnWidth() + groupOf(step) * GROUP_GAP;
         }
 
         // A yield marker: a chevron in the strip's marker colour, pointing at the step it passes to
