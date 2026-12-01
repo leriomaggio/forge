@@ -76,6 +76,7 @@ import forge.toolbox.FSkinStyle;
 import forge.toolbox.IDisposable;
 import forge.toolbox.ModernPaint;
 import forge.util.CardTranslation;
+import forge.util.Localizer;
 import forge.view.arcane.motion.MotionStage;
 import forge.view.arcane.util.Animation;
 import forge.view.arcane.util.Easing;
@@ -864,6 +865,30 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
             && localY >= badgeY && localY <= badgeY + badgeHeight;
     }
 
+    // M23, M24: an "Attacking" or "Blocking" tag across the top of the card, in its frame colour
+    private void drawCombatTag(final Graphics g, final boolean attacking) {
+        if (cardWidth < 60) {
+            return;
+        }
+        final Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        final String text = Localizer.getInstance().getMessage(attacking ? "lblCombatTagAttacking" : "lblCombatTagBlocking").toUpperCase();
+        g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, Math.max(9, Math.min(13, cardWidth / 10))));
+        final FontMetrics fm = g2.getFontMetrics();
+        final int padX = 6, h = fm.getHeight() + 2;
+        final int w = Math.min(cardWidth - 8, fm.stringWidth(text) + padX * 2);
+        final int x = cardXOffset + (cardWidth - w) / 2;
+        final int y = cardYOffset + Math.round(cardHeight * 0.12f);
+        final Color fill = attacking ? frameColor(ATTACKER_FRAME, FSkin.Colors.CLR_COMBAT_TARGETING_ARROW)
+                : frameColor(BLOCKER_FRAME, FSkin.Colors.CLR_PWATTK_TARGETING_ARROW);
+        g2.setColor(new Color(fill.getRed(), fill.getGreen(), fill.getBlue(), 235));
+        g2.fill(new RoundRectangle2D.Float(x, y, w, h, h, h));
+        g2.setColor(FSkin.getHighContrastColor(fill));
+        g2.drawString(text, x + (w - fm.stringWidth(text)) / 2, y + (h - fm.getHeight()) / 2 + fm.getAscent());
+        g2.dispose();
+    }
+
     private void displayIconOverlay(final Graphics g, final boolean canShow) {
         if (canShow && showCardManaCostOverlay() && cardWidth < 200) {
             final boolean showSplitMana = card.isSplitCard() && card.getZone() != ZoneType.Battlefield;
@@ -915,6 +940,9 @@ public class CardPanel extends SkinnedPanel implements CardContainer, IDisposabl
         }
         else if (card.isBlocking()) {
             CardFaceSymbols.drawSymbol("defend", g, combatXSymbols, ySymbols);
+        }
+        if (ZoneType.Battlefield.equals(card.getZone()) && (card.isAttacking() || card.isBlocking())) {
+            drawCombatTag(g, card.isAttacking());
         }
 
         if (card.isSick()) {

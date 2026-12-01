@@ -55,6 +55,9 @@ public final class MotionStage {
     private static final long DYING_MILLIS = 260;
     private static final long VANISH_MILLIS = 220;
     private static final long DRIFT_MILLIS = 240;
+    private static final long SHAKE_MILLIS = 400;
+    private static final double SHAKE_PX = 2.5;
+    private final java.util.Set<Component> shaking = new java.util.HashSet<>();
     private static final double DRIFT_PX = 24;
     private static final int MAX_DRAWS = 10;
     private static final long DRAW_STAGGER_MILLIS = 40;
@@ -743,7 +746,32 @@ public final class MotionStage {
             if (ringRect != null) {
                 ring(ringRect, color, PULSE_MILLIS);
             }
+            if (delta < 0) {
+                shake(lifeLabel);
+            }
         }));
+    }
+
+    // M18: a lost life total shakes sideways by a couple of pixels and settles where it was
+    private void shake(final Component label) {
+        if (!label.isShowing() || shaking.contains(label)) {
+            return;
+        }
+        shaking.add(label);
+        final int homeX = label.getX();
+        new Animation(SHAKE_MILLIS, Easing.LINEAR) {
+            @Override
+            protected void update(final float p) {
+                final double dx = SHAKE_PX * Math.sin(p * Math.PI * 6) * (1 - p);
+                label.setLocation(homeX + (int) Math.round(dx), label.getY());
+            }
+
+            @Override
+            protected void onEnd() {
+                label.setLocation(homeX, label.getY());
+                shaking.remove(label);
+            }
+        }.run();
     }
 
     /**
