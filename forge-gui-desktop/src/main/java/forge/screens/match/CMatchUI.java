@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map.Entry;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JOptionPane;
 import javax.swing.Timer;
@@ -139,6 +140,7 @@ import forge.util.collect.FCollectionView;
 import forge.view.FView;
 import forge.view.arcane.CardPanel;
 import forge.view.arcane.FloatingZone;
+import forge.view.arcane.ZonePeek;
 import forge.view.arcane.motion.MotionStage;
 
 import net.miginfocom.layout.LinkHandler;
@@ -753,17 +755,44 @@ public final class CMatchUI
         }
     }
 
+    // A single zone beside a player plate opens as a peek at its tile, as a click on the tile
+    // would, and stays until the choice or reveal ends. Other zones open in their windows.
     private List<PlayerZoneUpdate> tempShowZones(final Iterable<PlayerZoneUpdate> zonesToUpdate) {
-        final List<PlayerZoneUpdate> shown = Lists.newArrayList();
+        final List<PlayerZoneUpdate> wanted = Lists.newArrayList();
         for (final PlayerZoneUpdate update : zonesToUpdate) {
-            final PlayerView player = update.getPlayer();
             for (final ZoneType zone : update.getZones()) {
-                if (needsFloatingZone(player, zone) && FloatingZone.show(this, player, zone)) {
-                    shown.add(new PlayerZoneUpdate(player, zone));
+                if (needsFloatingZone(update.getPlayer(), zone)) {
+                    wanted.add(new PlayerZoneUpdate(update.getPlayer(), zone));
                 }
             }
         }
+        if (wanted.size() == 1) {
+            final PlayerView player = wanted.get(0).getPlayer();
+            final ZoneType zone = wanted.get(0).getZones().iterator().next();
+            final JComponent tile = plateTile(player, zone);
+            if (tile != null && !FloatingZone.isOpen(player, zone)) {
+                ZonePeek.pin(this, player, zone, tile);
+                return Lists.newArrayList();
+            }
+        }
+        final List<PlayerZoneUpdate> shown = Lists.newArrayList();
+        for (final PlayerZoneUpdate update : wanted) {
+            final ZoneType zone = update.getZones().iterator().next();
+            if (FloatingZone.show(this, update.getPlayer(), zone)) {
+                shown.add(update);
+            }
+        }
         return shown;
+    }
+
+    // The zone's tile on the player's plate, when the plate is on screen
+    private JComponent plateTile(final PlayerView player, final ZoneType zone) {
+        final VField field = getFieldViewFor(player);
+        if (field == null || !field.getDetailsPanel().isCompact()) {
+            return null;
+        }
+        final JComponent tile = field.getDetailsPanel().getZoneLabel(zone);
+        return tile != null && tile.isShowing() ? tile : null;
     }
 
     // a hand initHandViews already docked needs no window of its own, whoever controls that player
@@ -850,6 +879,7 @@ public final class CMatchUI
                 if (selection.cards().isEmpty()) {
                     hideZones(selectionZonesShown);
                     selectionZonesShown.clear();
+                    ZonePeek.unpin();
                     FloatingZone.clearAllHotkeyAffordance();
                 } else if (!zones.isEmpty()) {
                     updateZones(zones);
@@ -889,6 +919,7 @@ public final class CMatchUI
         FThreads.invokeInEdtNowOrLater(() -> {
             hideZones(revealZonesShown);
             revealZonesShown.clear();
+            ZonePeek.unpin();
         });
     }
 

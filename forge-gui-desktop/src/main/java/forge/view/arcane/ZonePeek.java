@@ -57,6 +57,8 @@ public final class ZonePeek extends JPanel {
     private static final int MAX_H = 460;
 
     private static ZonePeek open;
+    // opened for a choice: it stays until the choice ends, the player closes it or hands it on
+    private boolean pinned;
 
     private final CMatchUI matchUI;
     private final PlayerView player;
@@ -77,11 +79,13 @@ public final class ZonePeek extends JPanel {
                 || SwingUtilities.getAncestorOfClass(JPopupMenu.class, source) != null) {
             return;
         }
-        close();
+        if (!pinned) {
+            close();
+        }
     };
 
     private static final KeyEventDispatcher ESCAPE = e -> {
-        if (open != null && e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+        if (open != null && !open.pinned && e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() == KeyEvent.VK_ESCAPE) {
             close();
             return true;
         }
@@ -102,6 +106,26 @@ public final class ZonePeek extends JPanel {
         close();
         open = new ZonePeek(matchUI, player, zone, anchor);
         open.attach();
+    }
+
+    /**
+     * Opens a peek at the zone for a choice from its cards. It stays open through clicks
+     * elsewhere and Esc until {@link #unpin} ends the choice.
+     */
+    public static void pin(final CMatchUI matchUI, final PlayerView player, final ZoneType zone, final JComponent anchor) {
+        if (!isShowing(player, zone)) {
+            close();
+            open = new ZonePeek(matchUI, player, zone, anchor);
+            open.attach();
+        }
+        open.pinned = true;
+    }
+
+    /** Closes the peek a choice opened, unless the player has closed or handed it on already. */
+    public static void unpin() {
+        if (open != null && open.pinned) {
+            close();
+        }
     }
 
     /** Closes the peek, if one is showing. */
