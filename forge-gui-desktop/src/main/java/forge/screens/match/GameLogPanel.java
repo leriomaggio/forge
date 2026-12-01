@@ -2,7 +2,6 @@ package forge.screens.match;
 
 import java.awt.AWTEvent;
 import java.awt.Component;
-import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -46,7 +45,6 @@ public class GameLogPanel extends JPanel {
 
     private final LayerUI<FScrollPane> layerUI = new GameLogPanelLayerUI();
     private JLayer<FScrollPane> layer;
-    private boolean isScrollBarVisible = false;
     private Consumer<CardView> onCardHover;
 
     public GameLogPanel() {
@@ -63,15 +61,6 @@ public class GameLogPanel extends JPanel {
     public void reset() {
         scrollablePanel.removeAll();
         scrollablePanel.validate();
-    }
-
-    protected void setVerticalScrollbarVisibility() {
-        if (isScrollBarVisible) {
-            scrollPane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS);
-        } else {
-            scrollPane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
-        }
-        forceVerticalScrollbarToMax();
     }
 
     private void setMyLayout() {
@@ -94,7 +83,7 @@ public class GameLogPanel extends JPanel {
      */
     private void addNewScrollPane() {
         scrollPane = new FScrollPane(false);
-        scrollPane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
+        scrollPane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
         scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scrollPane.getViewport().add(scrollablePanel);
         layer = new JLayer<>(scrollPane, layerUI);
@@ -165,15 +154,20 @@ public class GameLogPanel extends JPanel {
         // not be sized correctly using MigLayout.
         // (http://stackoverflow.com/questions/6023145/line-wrap-in-a-jtextarea-causes-jscrollpane-to-missbehave-with-miglayout)
         final String importantWidthConstraint = "w 10:100%";
+        final boolean wasAtBottom = isAtBottom();
         scrollablePanel.add(tar, importantWidthConstraint);
 
-        // Automatically hide scrollbar (if visible).
-        if (isScrollBarVisible) {
-            isScrollBarVisible = false;
-            setVerticalScrollbarVisibility();
+        // Follow the newest entry, unless the player scrolled up to read an older one
+        if (wasAtBottom) {
+            forceVerticalScrollbarToMax();
+        } else {
+            scrollPane.validate();
         }
+    }
 
-        forceVerticalScrollbarToMax();
+    private boolean isAtBottom() {
+        final JScrollBar bar = scrollPane.getVerticalScrollBar();
+        return bar.getValue() + bar.getVisibleAmount() >= bar.getMaximum() - 4;
     }
 
     public void setTextFont(final SkinFont newFont) {
@@ -290,15 +284,11 @@ public class GameLogPanel extends JPanel {
 
         @Override
         protected void processMouseEvent(final MouseEvent e, final JLayer<? extends FScrollPane> l) {
-            final boolean isScrollBarRequired = scrollPane.getVerticalScrollBar().getMaximum() > getHeight();
             final boolean isHoveringOverLogEntry = e.getSource() instanceof JTextArea;
 
             switch (e.getID()) {
             case MouseEvent.MOUSE_ENTERED:
                 if (isHoveringOverLogEntry) {
-                    if (isScrollBarRequired) {
-                        MouseUtil.setCursor(Cursor.HAND_CURSOR);
-                    }
                     // Trigger card hover callback
                     if (onCardHover != null) {
                         final Object cardProp = ((JComponent) e.getSource()).getClientProperty(CARD_VIEW_KEY);
@@ -310,12 +300,6 @@ public class GameLogPanel extends JPanel {
                 break;
             case MouseEvent.MOUSE_EXITED:
                 MouseUtil.resetCursor();
-                break;
-            case MouseEvent.MOUSE_RELEASED:
-                if (e.getButton() == 1 && isHoveringOverLogEntry) {
-                    isScrollBarVisible = isScrollBarRequired && !isScrollBarVisible;
-                    setVerticalScrollbarVisibility();
-                }
                 break;
             }
         }
