@@ -40,7 +40,6 @@ import forge.interfaces.IMacroSystem;
 import forge.localinstance.skin.FSkinProp;
 import forge.screens.match.CMatchUI;
 import forge.screens.match.TurnColours;
-import forge.screens.match.TurnTracker;
 import forge.screens.match.controllers.CDock;
 import forge.screens.match.controllers.CDock.ArcState;
 import forge.screens.match.controllers.CPlayerPlate;
@@ -54,9 +53,10 @@ import forge.util.Localizer;
 import net.miginfocom.swing.MigLayout;
 
 /**
- * A dockable plate for one player: avatar, name, whose turn it is, a large
- * life total, counters, and the zone and mana counts. When it is docked, the
- * player's field gives up its own avatar column and shows only the battlefield.
+ * A dockable plate for one player: avatar, name, seat, a large life total,
+ * counters with the turns taken and the storm count, and the zone and mana
+ * counts. When it is docked, the player's field gives up its own avatar column
+ * and shows only the battlefield.
  * The header stands in for the field's avatar area, so targeting, arrows and
  * motion all use it.
  */
@@ -81,7 +81,6 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
     private final JPanel header = new JPanel(new MigLayout("insets 0, gap 0, fill"));
     private final Avatar avatar = new Avatar();
     private final SkinnedLabel lblName = new SkinnedLabel();
-    private final SkinnedLabel lblStatus = new SkinnedLabel();
     private final SkinnedLabel lblLife = new SkinnedLabel();
     private final SkinnedLabel lblLifeCaption = new SkinnedLabel();
     private final JPanel counters = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
@@ -98,8 +97,6 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
         lblName.setText(player.getName());
         lblName.setFont(FSkin.getBoldFont(13));
         lblName.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT));
-        lblStatus.setFont(FSkin.getFont(11));
-        lblStatus.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT).alphaColor(150));
         lblLife.setFont(FSkin.getBoldFont(28));
         lblLife.setHorizontalAlignment(SwingConstants.RIGHT);
         lblLifeCaption.setText(Localizer.getInstance().getMessage("lblPlateLife"));
@@ -110,7 +107,6 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
         final JPanel names = new JPanel(new MigLayout("insets 0, gap 0, wrap 1"));
         names.setOpaque(false);
         names.add(lblName, "growx, wmin 0");
-        names.add(lblStatus, "growx, wmin 0");
         final JPanel life = new JPanel(new MigLayout("insets 0, gap 0, wrap 1, ax right"));
         life.setOpaque(false);
         life.add(lblLife, "ax right");
@@ -199,27 +195,9 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
             lblLife.setForeground(Color.RED);
         }
         lblName.setText(nameLine());
-        lblStatus.setText(status());
         header.setToolTipText(field.getDetailsTooltip());
         refreshCounters();
         plate.repaint();
-    }
-
-    // Whose turn and the step, with the player's own turn count once it is known
-    private String status() {
-        final GameView game = matchUI.getGameView();
-        final Localizer localizer = Localizer.getInstance();
-        final int own = matchUI.getTurnTracker().ownTurn(player);
-        if (game == null || game.getPlayerTurn() == null || !game.getPlayerTurn().equals(player)) {
-            return own > 0 ? localizer.getMessage("lblPlateWaitingTurns", String.valueOf(own))
-                    : localizer.getMessage("lblPlateWaiting");
-        }
-        final String step = game.getPhase() == null ? "" : game.getPhase().nameForUi;
-        final boolean local = matchUI.isLocalPlayer(player);
-        if (own > 0) {
-            return localizer.getMessage(local ? "lblPlateYourNthTurn" : "lblPlateTheirNthTurn", TurnTracker.ordinal(own), step);
-        }
-        return localizer.getMessage(local ? "lblPlateYourTurn" : "lblPlateTheirTurn", step);
     }
 
     // The name, and after it whether the player went first, once that is known
@@ -251,9 +229,63 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
         addCounter(CounterEnumType.EXPERIENCE, FSkinProp.IMG_EXPERIENCE);
         addCounter(CounterEnumType.RAD, FSkinProp.IMG_RAD);
         addCounter(CounterEnumType.TICKET, FSkinProp.IMG_TICKET);
+        addTurns();
         addStorm();
         counters.setVisible(counters.getComponentCount() > 0);
         counters.revalidate();
+    }
+
+    // The turns this player has taken, once the screen has seen them all
+    private void addTurns() {
+        final int own = matchUI.getTurnTracker().ownTurn(player);
+        if (own <= 0) {
+            return;
+        }
+        final SkinnedLabel label = new SkinnedLabel(String.valueOf(own));
+        label.setIcon(new TurnIcon(16, FSkin.getColor(FSkin.Colors.CLR_TEXT).alphaColor(170).getColor()));
+        label.setFont(FSkin.getBoldFont(12));
+        label.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT));
+        label.setToolTipText(Localizer.getInstance().getMessage("lblPlateTurnsTip", String.valueOf(own)));
+        counters.add(label);
+    }
+
+    /** A circular arrow, for the turns a player has taken. */
+    private static final class TurnIcon implements Icon {
+        private final int size;
+        private final Color colour;
+
+        TurnIcon(final int size0, final Color colour0) {
+            size = size0;
+            colour = colour0;
+        }
+
+        @Override
+        public void paintIcon(final Component c, final Graphics g, final int x, final int y) {
+            final Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.translate(x, y);
+            g2.scale(size / 16.0, size / 16.0);
+            g2.setColor(colour);
+            g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.draw(new Arc2D.Float(2.5f, 2.5f, 11f, 11f, 100, 290, Arc2D.OPEN));
+            final Path2D head = new Path2D.Float();
+            head.moveTo(8.2, 0);
+            head.lineTo(12.2, 2.6);
+            head.lineTo(8.2, 5.4);
+            head.closePath();
+            g2.fill(head);
+            g2.dispose();
+        }
+
+        @Override
+        public int getIconWidth() {
+            return size;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return size;
+        }
     }
 
     // Spells cast this turn by any player, on the plate of the player whose turn it is
