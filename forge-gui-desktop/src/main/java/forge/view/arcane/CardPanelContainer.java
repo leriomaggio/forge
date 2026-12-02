@@ -168,6 +168,9 @@ public abstract class CardPanelContainer extends SkinnedPanel {
                         mouseRightClicked(panel, evt);
                     }
                 } else {
+                    if (panel == null && mouseDownPanel == null && SwingUtilities.isRightMouseButton(evt)) {
+                        emptySpaceRightClicked(evt);
+                    }
                     // reeval cursor hover
                     mml.mouseMoved(evt);
                 }
@@ -399,6 +402,10 @@ public abstract class CardPanelContainer extends SkinnedPanel {
         for (final CardPanelMouseListener listener : this.listeners) {
             listener.mouseLeftClicked(panel, evt);
         }
+    }
+
+    /** A right-click on no card. Nothing by default. */
+    protected void emptySpaceRightClicked(final MouseEvent evt) {
     }
 
     public void mouseRightClicked(final CardPanel panel, final MouseEvent evt) {

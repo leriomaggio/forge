@@ -23,6 +23,12 @@ import static forge.screens.match.views.VDock.DockButton.DisplayState.RAISED;
 
 import java.util.Map;
 
+import javax.swing.ButtonGroup;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+import javax.swing.JRadioButtonMenuItem;
+
 import com.google.common.primitives.Ints;
 
 import forge.Singletons;
@@ -206,4 +212,38 @@ public class CDock implements ICDoc {
         refreshMacroButtons();
     }
 
+    /**
+     * Adds the game tools from the dock to a menu: yield settings, auto-yields, macros and
+     * targeting arrows. The battlefield's right-click menu holds them.
+     */
+    public void addGameItems(final JPopupMenu menu) {
+        final Localizer localizer = Localizer.getInstance();
+        menu.add(menuItem(localizer.getMessage("lblYieldSettings") + "\u2026", true, () -> run(DockButtonId.YIELD_SETTINGS)));
+        menu.add(menuItem(localizer.getMessage("lblAutoYieldsAndTriggers") + "\u2026", true, () -> run(DockButtonId.AUTO_YIELDS)));
+        final IMacroSystem macros = matchUI.getGameController() == null ? null : matchUI.getGameController().macros();
+        if (macros != null) {
+            final boolean recording = macros.isRecording(), replaying = macros.isReplaying();
+            menu.add(menuItem(localizer.getMessage(recording ? "lblMacroRecordStopTooltip" : "lblMacroRecordStartTooltip"),
+                    !replaying, () -> run(DockButtonId.MACRO_RECORD)));
+            menu.add(menuItem(localizer.getMessage("lblMacroPlayTooltip"),
+                    macros.hasRememberedActions() && !recording && !replaying, () -> run(DockButtonId.MACRO_PLAY)));
+        }
+        final JMenu arrows = new JMenu(localizer.getMessage("lblTargetingArcs"));
+        final ButtonGroup group = new ButtonGroup();
+        for (final ArcState state : ArcState.values()) {
+            final String key = state == ArcState.OFF ? "lblOff" : state == ArcState.MOUSEOVER ? "lblCardMouseOver" : "lblAlwaysOn";
+            final JRadioButtonMenuItem item = new JRadioButtonMenuItem(localizer.getMessage(key), getArcState() == state);
+            item.addActionListener(e -> setArcState(state));
+            group.add(item);
+            arrows.add(item);
+        }
+        menu.add(arrows);
+    }
+
+    private static JMenuItem menuItem(final String text, final boolean enabled, final Runnable action) {
+        final JMenuItem item = new JMenuItem(text);
+        item.setEnabled(enabled);
+        item.addActionListener(e -> action.run());
+        return item;
+    }
 }

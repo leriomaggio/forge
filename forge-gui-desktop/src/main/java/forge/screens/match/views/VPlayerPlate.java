@@ -17,14 +17,11 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 
-import javax.swing.ButtonGroup;
 import javax.swing.Icon;
 import javax.swing.JComponent;
-import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
-import javax.swing.JRadioButtonMenuItem;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
@@ -36,12 +33,9 @@ import forge.gui.framework.DragTab;
 import forge.gui.framework.EDocID;
 import forge.gui.framework.IOptionsDoc;
 import forge.gui.framework.IVDoc;
-import forge.interfaces.IMacroSystem;
 import forge.localinstance.skin.FSkinProp;
 import forge.screens.match.CMatchUI;
 import forge.screens.match.TurnColours;
-import forge.screens.match.controllers.CDock;
-import forge.screens.match.controllers.CDock.ArcState;
 import forge.screens.match.controllers.CPlayerPlate;
 import forge.screens.match.views.VDock.DockButtonId;
 import forge.toolbox.FSkin;
@@ -363,36 +357,16 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
     }
 
     /**
-     * Your plate's options hold the game tools from the dock: yield settings, auto-yields, macros,
-     * targeting arrows and the deck list. Every human player's plate also has their full control settings.
+     * A plate's options are about its player: your deck list, and every human player's full control
+     * settings. The game tools, yields, macros and arrows, are on the battlefield's right-click menu.
      */
     @Override
     public JPopupMenu getOptionsMenu() {
         final Localizer localizer = Localizer.getInstance();
         final JPopupMenu menu = new JPopupMenu();
         if (matchUI.isLocalPlayer(player)) {
-            final CDock dock = matchUI.getCDock();
-            menu.add(menuItem(localizer.getMessage("lblYieldSettings") + "\u2026", true, () -> dock.run(DockButtonId.YIELD_SETTINGS)));
-            menu.add(menuItem(localizer.getMessage("lblAutoYieldsAndTriggers") + "\u2026", true, () -> dock.run(DockButtonId.AUTO_YIELDS)));
-            final IMacroSystem macros = matchUI.getGameController() == null ? null : matchUI.getGameController().macros();
-            if (macros != null) {
-                final boolean recording = macros.isRecording(), replaying = macros.isReplaying();
-                menu.add(menuItem(localizer.getMessage(recording ? "lblMacroRecordStopTooltip" : "lblMacroRecordStartTooltip"),
-                        !replaying, () -> dock.run(DockButtonId.MACRO_RECORD)));
-                menu.add(menuItem(localizer.getMessage("lblMacroPlayTooltip"),
-                        macros.hasRememberedActions() && !recording && !replaying, () -> dock.run(DockButtonId.MACRO_PLAY)));
-            }
-            final JMenu arrows = new JMenu(localizer.getMessage("lblTargetingArcs"));
-            final ButtonGroup group = new ButtonGroup();
-            for (final ArcState state : ArcState.values()) {
-                final String key = state == ArcState.OFF ? "lblOff" : state == ArcState.MOUSEOVER ? "lblCardMouseOver" : "lblAlwaysOn";
-                final JRadioButtonMenuItem item = new JRadioButtonMenuItem(localizer.getMessage(key), dock.getArcState() == state);
-                item.addActionListener(e -> dock.setArcState(state));
-                group.add(item);
-                arrows.add(item);
-            }
-            menu.add(arrows);
-            menu.add(menuItem(localizer.getMessage("lblViewDeckList"), true, () -> dock.run(DockButtonId.VIEW_DECK_LIST)));
+            menu.add(menuItem(localizer.getMessage("lblViewDeckList"), true,
+                    () -> matchUI.getCDock().run(DockButtonId.VIEW_DECK_LIST)));
         }
         if (!player.isAI()) {
             if (menu.getComponentCount() > 0) {

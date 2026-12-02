@@ -31,6 +31,8 @@ import java.awt.event.MouseEvent;
 import java.util.*;
 import java.util.function.BiPredicate;
 
+import javax.swing.JPopupMenu;
+
 import com.google.common.collect.Lists;
 
 import forge.game.GameEntityView;
@@ -985,6 +987,17 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
             return;
         }
         super.mouseLeftClicked(panel, evt);
+    }
+
+    // A right-click on empty battlefield opens the game tools: yields, auto-yields, macros and arrows
+    @Override
+    protected void emptySpaceRightClicked(final MouseEvent evt) {
+        if (getMatchUI() == null || getMatchUI().getGameController() == null) {
+            return;
+        }
+        final JPopupMenu menu = new JPopupMenu();
+        getMatchUI().getCDock().addGameItems(menu);
+        menu.show(this, evt.getX(), evt.getY());
     }
 
     @Override
