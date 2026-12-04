@@ -7,7 +7,7 @@
 - [Network Configuration](#network-configuration)
   - [Local Network Setup](#local-network-setup)
   - [Remote Network Setup](#remote-network-setup)
-  - [VPN / Software-Defined Networks](#vpn--software-defined-networks)
+  - [Private Networks](#private-networks)
 - [Known Limitations](#known-limitations)
 - [Network Logs](#network-logs)
 ---
@@ -33,7 +33,7 @@
 | **Network** | Local (same Wi-Fi, Wi-Fi Direct, Ethernet) or Remote (IPv4 internet) |
 | **Port** | Default: **36743** (TCP). Can be changed in Forge's network preferences. |
 | **Firewall** | Host must allow Forge or the server port through its firewall. Do **not** disable the firewall entirely. |
-| **Port Forward** | Required for remote play — forward the server port on the host's router, or use UPnP (see below) |
+| **Port Forward** | Required for remote play — forward the server port on the host's router, or use UPnP (see below). Not needed over a [private network](#private-networks). |
 | **IP Version** | IPv4 required. IPv6 with full Dual Stack works; Dual Stack Lite does **not**. |
 
 ---
@@ -232,37 +232,11 @@ Here's how a typical network topology might look, when playing through Firewall 
 
 If after this you **still** can't reach your device through its external IP, you may wish to try one of the options below.
 
-## VPN / Software-Defined Networks
+## Private Networks
 
-If you cannot configure port forwarding — for example on a cellular connection, public Wi-Fi hotspot, or a network you don't control — you can use a **Virtual Private Network (VPN)** or **Software-Defined Network (SDN)** to create a private network between players.
+If port forwarding is not possible, for example on mobile data, behind carrier-grade NAT, or on a network you do not control, you can play over a **private network app** such as Tailscale, ZeroTier or NetBird. Every player installs the same app, and Forge then works as if everyone were on the same local network.
 
-> [!CAUTION]
-> Forge cannot provide support for third-party VPN or SDN software. Refer to each provider's documentation for setup help.
-
-### How It Works
-
-A VPN or SDN creates a virtual local network between devices over the internet. Once connected, all players appear to be on the same LAN — so you can follow the **[Local Network Setup](#local-network-setup)** steps instead of dealing with port forwarding.
-
-### Recommended Options
-
-| Tool | Type | Cost | Notes |
-|---|---|---|---|
-| [ZeroTier](https://www.zerotier.com/download/) | SDN | Free (personal use) | Easiest setup. Create a network, share the network ID, approve joiners. No server needed. |
-| [RadminVPN](https://www.radmin-vpn.com/) | VPN | Free | Simple LAN-style VPN. Install on both devices and join the same network. |
-| [Hamachi](https://www.vpn.net/) | VPN | Free (up to 5 devices) | Established option, but requires a LogMeIn account. |
-
-For self-hosted options (e.g. OpenVPN on your own server or router), you will need control of a network or a rented server with a public IP. Both players install the VPN client and connect to that server. This adds complexity but gives full control.
-
-### Quick Setup (ZeroTier Example)
-
-1. All players install [ZeroTier](https://www.zerotier.com/download/).
-2. One player creates a network at [my.zerotier.com](https://my.zerotier.com) and shares the **Network ID**.
-3. All other players join using that Network ID.
-4. The network creator approves each device in the ZeroTier web console.
-5. Once connected, follow the **[Local Network Setup](#local-network-setup)** — use the ZeroTier-assigned IP addresses instead of your normal LAN IP.
-
-### Security Note
-Any player on a shared private network can see other devices on that network. Only share access with people you trust, and disconnect when you're not playing.
+Forge's **Server URL** dialog checks your network after you host and suggests this when the direct route cannot work. The **[Playing over a Private Network](Network-Play-Private-Networks.md)** page compares the free apps and explains how to set each one up.
 
 ---
 

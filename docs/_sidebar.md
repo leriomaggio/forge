@@ -5,6 +5,7 @@
   - [SteamDeck/Bazzite](Steam-Deck-and-Bazzite-Install.md)
   - [AI](ai.md)
   - [Network Play](network-play.md)
+  - [Private Networks](Network-Play-Private-Networks.md)
   - [Advanced search](Advanced-Search.md)
   - [Advanced Yield Options](Advanced-Yield-Options.md)
   - [Excluded Sets](Excluded-Sets.md)
