@@ -55,6 +55,7 @@ public class FGameClient implements IToServer, IHasForgeLog {
     static final int READER_IDLE_SECONDS = 45;
     private static final int[] BACKOFF_SECONDS = {1, 5, 15, 45, 60};
     private static final int RESUME_WATCH_SECONDS = 5;
+    private static final int CONNECT_TIMEOUT_MILLIS = 10_000;
     private final IGuiGame clientGui;
     private final String hostname;
     private final Integer port;
@@ -103,6 +104,8 @@ public class FGameClient implements IToServer, IHasForgeLog {
             final Bootstrap b = new Bootstrap()
              .group(group)
              .channel(NioSocketChannel.class)
+             // Fail a wrong or unreachable address sooner than Netty's 30 s default; a reconnect retries on its own schedule
+             .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, CONNECT_TIMEOUT_MILLIS)
              .handler(new ChannelInitializer<SocketChannel>() {
                 @Override
                 public void initChannel(final SocketChannel ch) throws Exception {
