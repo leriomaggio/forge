@@ -33,6 +33,10 @@ public class ReplyPool {
         synchronized (pool) {
             future = pool.get(index);
         }
+        // cancelAll ran between initialize and get, for example on a disconnect
+        if (future == null) {
+            return null;
+        }
         try {
             return future.get();
         } catch (final InterruptedException | ExecutionException e) {

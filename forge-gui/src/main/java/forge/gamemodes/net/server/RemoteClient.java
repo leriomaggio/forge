@@ -127,13 +127,15 @@ public final class RemoteClient implements IToClient, IHasForgeLog {
 
     @Override
     public Object sendAndWait(final IdentifiableNetEvent event) {
-        replies.initialize(event.getId());
+        // A reconnect swaps in a new pool: register, complete and wait on the same one
+        final ReplyPool pool = replies;
+        pool.initialize(event.getId());
         final Channel ch = channel;
         recordSendIfSaturated(ch);
         final ByteBuf encoded = encodeOnCallingThread(event);
         if (encoded == null) {
-            replies.complete(event.getId(), null);
-            return replies.get(event.getId());
+            pool.complete(event.getId(), null);
+            return pool.get(event.getId());
         }
         ch.writeAndFlush(encoded).addListener(f -> {
             if (!f.isSuccess()) {
@@ -145,10 +147,10 @@ public final class RemoteClient implements IToClient, IHasForgeLog {
                     netLog.error("sendAndWait write failed for {} (event: {}, cause: {})",
                             username, event, f.isCancelled() ? "cancelled" : "no cause");
                 }
-                replies.complete(event.getId(), null);
+                pool.complete(event.getId(), null);
             }
         });
-        return replies.get(event.getId());
+        return pool.get(event.getId());
     }
 
     public String getUsername() {
