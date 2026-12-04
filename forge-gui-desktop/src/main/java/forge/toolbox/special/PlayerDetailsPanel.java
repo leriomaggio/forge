@@ -196,21 +196,19 @@ public class PlayerDetailsPanel extends JPanel {
         }
     }
 
-    // The other zones show only while they hold cards, and the mana pool only the colours it has
+    // The other zones show only while they hold cards. The mana pool always shows every colour,
+    // so its counts keep their places as the pool fills and empties.
     private void refreshCompactVisibility() {
         for (final Map.Entry<ZoneType, DetailLabelZone> entry : zoneLabels.entrySet()) {
             if (!MAIN_ZONES.contains(entry.getKey())) {
                 entry.getValue().setVisible(entry.getValue().shownCount > 0);
             }
         }
-        boolean anyMana = false;
         for (final DetailLabelMana label : manaLabels) {
-            final boolean show = label.shownCount > 0;
-            label.setVisible(show);
-            anyMana |= show;
+            label.setVisible(true);
         }
-        // the row of other zones stays, so the extra zones menu is always reachable
-        manaRow.setVisible(anyMana);
+        // the row of other zones stays too, so the extra zones menu is always reachable
+        manaRow.setVisible(true);
         revalidate();
     }
 
