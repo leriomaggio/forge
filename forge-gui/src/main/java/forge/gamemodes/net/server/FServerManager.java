@@ -989,7 +989,8 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
                     return; // Suppress slash commands from remote clients
                 }
                 final RemoteClient client = clients.get(ctx.channel());
-                if (client == null) {
+                // Before login a peer has no name, and a message with no sender shows as a system notice
+                if (client == null || !client.hasValidSlot()) {
                     return;
                 }
                 // Strip control characters before echoing to other players: a
@@ -1166,6 +1167,12 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
                 }
                 return;
             } else if (msg instanceof DraftPickEvent pickEvent) {
+                // handleDraftPick skips the seat owner check for a negative slot, which is how the host's own picks arrive
+                if (!client.hasValidSlot()) {
+                    netLog.warn("Ignoring draft pick from unregistered peer at {}",
+                            ctx.channel().remoteAddress());
+                    return;
+                }
                 if (localLobby != null) {
                     localLobby.handleDraftPick(pickEvent, client.getIndex());
                 }
