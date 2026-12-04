@@ -785,14 +785,10 @@ public final class CMatchUI
         return shown;
     }
 
-    // The zone's tile on the player's plate, when the plate is on screen
+    // The zone's tile on the player's plate, or its count on a folded row, when the plate is on screen
     private JComponent plateTile(final PlayerView player, final ZoneType zone) {
         final VField field = getFieldViewFor(player);
-        if (field == null || !field.getDetailsPanel().isCompact()) {
-            return null;
-        }
-        final JComponent tile = field.getDetailsPanel().getZoneLabel(zone);
-        return tile != null && tile.isShowing() ? tile : null;
+        return field == null ? null : field.getZoneAnchor(zone);
     }
 
     // a hand initHandViews already docked needs no window of its own, whoever controls that player

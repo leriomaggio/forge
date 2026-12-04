@@ -16,18 +16,22 @@ import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
 import forge.game.GameView;
 import forge.game.card.CounterEnumType;
 import forge.game.player.PlayerView;
+import forge.game.zone.ZoneType;
 import forge.gui.framework.DragCell;
 import forge.gui.framework.DragTab;
 import forge.gui.framework.EDocID;
@@ -38,11 +42,13 @@ import forge.screens.match.CMatchUI;
 import forge.screens.match.TurnColours;
 import forge.screens.match.controllers.CPlayerPlate;
 import forge.screens.match.views.VDock.DockButtonId;
+import forge.toolbox.FScrollPane;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinImage;
 import forge.toolbox.FSkin.SkinnedLabel;
 import forge.toolbox.FSkinStyle;
 import forge.toolbox.ModernPaint;
+import forge.toolbox.special.PlayerDetailsPanel;
 import forge.util.Localizer;
 import net.miginfocom.swing.MigLayout;
 
@@ -78,7 +84,16 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
     private final SkinnedLabel lblLife = new SkinnedLabel();
     private final SkinnedLabel lblLifeCaption = new SkinnedLabel();
     private final JPanel counters = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+    private final SkinnedLabel lblCollapse = new SkinnedLabel("\u25b4");
     private boolean hovered;
+
+    // With more opponents than docked plates, an opponent's docked plate shows the others too:
+    // one compact row each, and the one the player opened in full
+    private final Row row = new Row();
+    // the docked plate whose cell shows this one, while it is grouped
+    private VPlayerPlate host;
+    // on a host: the grouped plate shown in full, or none
+    private VPlayerPlate expanded;
 
     public VPlayerPlate(final CMatchUI matchUI, final EDocID id0, final VField field) {
         this.matchUI = matchUI;
@@ -111,6 +126,10 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
         header.add(avatar, "w 0:" + AVATAR + "px:" + AVATAR + "px, shrinkprio 50, h " + AVATAR + "px!, ay center");
         header.add(names, "gapleft 10px, growx, pushx, wmin 0, ay center");
         header.add(life, "wmin pref, ay center");
+        lblCollapse.setFont(FSkin.getFont(12));
+        lblCollapse.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT).alphaColor(150));
+        lblCollapse.setVisible(false);
+        header.add(lblCollapse, "gapleft 6px, ay top, hidemode 3");
         counters.setOpaque(false);
 
         // the header is what the player is picked by, as the field's avatar was; a right-click opens the plate's options
@@ -119,9 +138,10 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
             @Override
             public void mousePressed(final MouseEvent e) {
                 if (SwingUtilities.isRightMouseButton(e)) {
-                    if (parentCell != null) {
-                        parentCell.showOptions(header, e.getX(), e.getY());
-                    }
+                    showOptions(header, e);
+                } else if (host != null && !matchUI.isSelectable(player)) {
+                    // a grouped plate shown in full folds back to its row
+                    host.toggle(VPlayerPlate.this);
                 } else {
                     pick.mousePressed(e);
                 }
@@ -152,12 +172,107 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
         final JPanel body = parentCell.getBody();
         body.removeAll();
         body.setLayout(new MigLayout("insets 0, gap 0, fill"));
+        final List<VPlayerPlate> group = group();
+        if (group.size() <= 1) {
+            ungroup();
+            attachDetails();
+            body.add(plate, "grow, push");
+            body.revalidate();
+            body.repaint();
+            return;
+        }
+        // several opponents: a row each, and the one the player opened in full
+        final JPanel list = new JPanel(new MigLayout("insets 0, gap 0 4px, wrap 1, fillx"));
+        list.setOpaque(false);
+        for (final VPlayerPlate member : group) {
+            final boolean joined = member.host != this;
+            member.host = this;
+            member.attachDetails();
+            member.refresh();
+            list.add(member == expanded ? member.plate : member.row, member == expanded ? "growx" : "growx, h " + Row.HEIGHT + "px!");
+            if (joined && member != this) {
+                // the field gives its avatar and counts to the group
+                SwingUtilities.invokeLater(member.field::repopulate);
+            }
+        }
+        final FScrollPane scroller = new FScrollPane(list, false,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroller.setOpaque(false);
+        scroller.getViewport().setOpaque(false);
+        body.add(scroller, "grow, push");
+        body.revalidate();
+        body.repaint();
+    }
+
+    // This plate and every other opponent's plate that has no cell of its own, in seat order.
+    // Only an opponent's docked plate gathers the others.
+    private List<VPlayerPlate> group() {
+        final List<VPlayerPlate> group = new ArrayList<>();
+        if (parentCell == null || matchUI.isLocalPlayer(player)) {
+            group.add(this);
+            return group;
+        }
+        for (final VField other : matchUI.getFieldViews()) {
+            final VPlayerPlate plate0 = other.getPlate();
+            if (plate0 != null && !matchUI.isLocalPlayer(other.getPlayer()) && (plate0 == this || plate0.parentCell == null)) {
+                group.add(plate0);
+            }
+        }
+        return group;
+    }
+
+    // Lets go of the plates this one showed, so their fields take their avatars back
+    private void ungroup() {
+        expanded = null;
+        for (final VField other : matchUI.getFieldViews()) {
+            final VPlayerPlate plate0 = other.getPlate();
+            if (plate0 != null && plate0.host == this) {
+                plate0.host = null;
+                plate0.refresh();
+                if (plate0 != this) {
+                    SwingUtilities.invokeLater(plate0.field::repopulate);
+                }
+            }
+        }
+    }
+
+    // Opens a grouped plate in full, or folds it back to its row, closing any other one
+    private void toggle(final VPlayerPlate member) {
+        expanded = expanded == member ? null : member;
+        if (parentCell != null) {
+            populate();
+        }
+    }
+
+    // The field's zone and mana counts move into the plate, laid out compact
+    private void attachDetails() {
         final JComponent details = field.getDetailsPanel();
         field.getDetailsPanel().setCompact(true);
         if (details.getParent() != plate) {
             plate.add(details, "growx, gaptop 8px");
         }
-        body.add(plate, "grow, push");
+    }
+
+    /** Whether the plate is on screen: docked in a cell, or shown in another opponent's group. */
+    public boolean isShown() {
+        return parentCell != null || host != null;
+    }
+
+    // A grouped plate shown as its row, not in full
+    private boolean isFolded() {
+        return host != null && host.expanded != this;
+    }
+
+    // The plate's own options; a grouped plate has no cell, so it shows them itself
+    private void showOptions(final JComponent invoker, final MouseEvent e) {
+        if (parentCell != null) {
+            parentCell.showOptions(invoker, e.getX(), e.getY());
+            return;
+        }
+        final JPopupMenu menu = getOptionsMenu();
+        if (menu != null && menu.getComponentCount() > 0) {
+            menu.show(invoker, e.getX(), e.getY());
+        }
     }
 
     // Wide enough for a full plate: the avatar, some of the name and a three-digit life total, or
@@ -172,9 +287,14 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
         return Math.max(header, zones) + 20 + 8;
     }
 
-    // Tall enough for a full plate: the header, the counters row and all three zone rows
+    // Tall enough for a full plate: the header, the counters row and all three zone rows. A plate
+    // showing a group needs room for its rows; the one opened in full scrolls.
     @Override
     public int getMinimumHeight() {
+        final int members = parentCell == null ? 1 : group().size();
+        if (members > 1) {
+            return members * Row.HEIGHT + (members - 1) * 4;
+        }
         // the plate's insets, the header, the counters row with its gap, and the gap before the zones
         return 8 + 10 + (AVATAR + 4) + (4 + COUNTERS_H) + 8 + field.getDetailsPanel().getCompactFullHeight();
     }
@@ -190,7 +310,9 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
         }
         lblName.setText(nameLine());
         header.setToolTipText(field.getDetailsTooltip());
+        lblCollapse.setVisible(host != null);
         refreshCounters();
+        row.refresh();
         plate.repaint();
     }
 
@@ -384,13 +506,22 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
         return item;
     }
 
-    /** The part of the plate that stands for the player: picked, targeted and ringed. */
+    /** The zone's tile, or on a folded row its count, or the row itself for a zone the row leaves out. */
+    public JComponent getZoneAnchor(final ZoneType zone) {
+        if (isFolded()) {
+            final JComponent count = row.count(zone);
+            return count != null ? count : row;
+        }
+        return field.getDetailsPanel().getZoneLabel(zone);
+    }
+
+    /** The part of the plate that stands for the player: picked, targeted and ringed. A folded plate's row. */
     public JComponent getHeader() {
-        return header;
+        return isFolded() ? row : header;
     }
 
     public JComponent getLifeLabel() {
-        return lblLife;
+        return isFolded() ? row.life : lblLife;
     }
 
     @Override
@@ -411,6 +542,9 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
     @Override
     public void setParentCell(final DragCell cell0) {
         final boolean changed = (parentCell == null) != (cell0 == null);
+        if (cell0 == null && parentCell != null) {
+            ungroup();
+        }
         parentCell = cell0;
         if (changed) {
             // the field gives its avatar and counts to the plate, or takes them back
@@ -466,6 +600,116 @@ public class VPlayerPlate implements IVDoc<CPlayerPlate>, IOptionsDoc {
                 g2.draw(ring);
             }
             g2.dispose();
+        }
+    }
+
+    /**
+     * A grouped opponent in one line: avatar, name, life, and the library, hand, graveyard and
+     * exile counts. It has the plate's rings, and a click opens the full plate, unless the player
+     * can be picked, when it picks them.
+     */
+    private final class Row extends Plate {
+        static final int HEIGHT = 40;
+        private static final int ROW_AVATAR = 28;
+        private final ZoneType[] zones = {ZoneType.Library, ZoneType.Hand, ZoneType.Graveyard, ZoneType.Exile};
+        private final SkinnedLabel name = new SkinnedLabel();
+        final SkinnedLabel life = new SkinnedLabel();
+        private final SkinnedLabel[] counts = new SkinnedLabel[zones.length];
+
+        Row() {
+            setLayout(new MigLayout("insets 4px 8px 4px 8px, gap 0, fill"));
+            name.setFont(FSkin.getBoldFont(12));
+            name.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT));
+            life.setFont(FSkin.getBoldFont(18));
+            add(new Avatar(), "w " + ROW_AVATAR + "px!, h " + ROW_AVATAR + "px!, ay center");
+            add(name, "gapleft 8px, growx, pushx, wmin 0, ay center");
+            add(life, "wmin pref, gapleft 6px, ay center");
+            for (int i = 0; i < zones.length; i++) {
+                counts[i] = new SkinnedLabel();
+                counts[i].setIcon(FSkin.getImage(PlayerDetailsPanel.iconFromZone(zones[i]), 14, 14));
+                counts[i].setFont(FSkin.getBoldFont(11));
+                counts[i].setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT).alphaColor(200));
+                counts[i].setIconTextGap(2);
+                add(counts[i], "wmin pref, gapleft 8px, ay center");
+            }
+            // a count opens its zone as on the full plate; while the player can be picked, it picks them
+            for (int i = 0; i < zones.length; i++) {
+                final ZoneType zone = zones[i];
+                counts[i].addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseReleased(final MouseEvent e) {
+                        if (!SwingUtilities.isRightMouseButton(e) && matchUI.isSelectable(player)) {
+                            return;
+                        }
+                        if (e.getComponent().contains(e.getPoint())) {
+                            field.zoneClicked(zone, e);
+                        }
+                    }
+
+                    @Override
+                    public void mousePressed(final MouseEvent e) {
+                        if (!SwingUtilities.isRightMouseButton(e) && matchUI.isSelectable(player)) {
+                            field.getLayoutControl().getAvatarListener().mousePressed(e);
+                        }
+                    }
+                });
+            }
+            final SkinnedLabel open = new SkinnedLabel("\u25be");
+            open.setFont(FSkin.getFont(12));
+            open.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT).alphaColor(150));
+            add(open, "gapleft 8px, ay center");
+
+            final MouseListener pick = field.getLayoutControl().getAvatarListener();
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mousePressed(final MouseEvent e) {
+                    if (SwingUtilities.isRightMouseButton(e)) {
+                        showOptions(Row.this, e);
+                    } else if (matchUI.isSelectable(player) || host == null) {
+                        pick.mousePressed(e);
+                    } else {
+                        host.toggle(VPlayerPlate.this);
+                    }
+                }
+
+                @Override
+                public void mouseEntered(final MouseEvent e) {
+                    hovered = true;
+                    repaint();
+                }
+
+                @Override
+                public void mouseExited(final MouseEvent e) {
+                    hovered = false;
+                    repaint();
+                }
+            });
+        }
+
+        JComponent count(final ZoneType zone) {
+            for (int i = 0; i < zones.length; i++) {
+                if (zones[i] == zone) {
+                    return counts[i];
+                }
+            }
+            return null;
+        }
+
+        void refresh() {
+            name.setText(player.getName());
+            final int lifeTotal = player.getLife();
+            life.setText(String.valueOf(lifeTotal));
+            if (lifeTotal > LIFE_CRITICAL) {
+                life.setForeground(FSkin.getColor(FSkin.Colors.CLR_TEXT));
+            } else {
+                life.setForeground(Color.RED);
+            }
+            for (int i = 0; i < zones.length; i++) {
+                counts[i].setText(String.valueOf(player.getZoneSize(zones[i])));
+                counts[i].setToolTipText(zones[i].getTranslatedName());
+            }
+            setToolTipText(field.getDetailsTooltip());
+            repaint();
         }
     }
 

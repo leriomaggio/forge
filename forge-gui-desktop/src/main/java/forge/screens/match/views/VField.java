@@ -28,6 +28,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
@@ -92,6 +94,9 @@ public class VField implements IVDoc<CField> {
     private SkinImage avatarImage;
     private String detailsTooltip;
     private String commanderBracketTooltipLine;
+    // the zone clicks of the counts panel, which a folded row on the plate uses too
+    private Function<ZoneType, Runnable> zoneActions;
+    private BiConsumer<ZoneType, MouseEvent> zoneMenu;
 
     // Top-level containers
     private final FScrollPane scroller = new FScrollPane(false);
@@ -314,9 +319,38 @@ public class VField implements IVDoc<CField> {
         return plate;
     }
 
-    /** True while the player's plate is docked, holding the avatar and counts. */
+    /** Sets what a click and a right-click on one of the player's zone counts do. */
+    public void setZoneActions(final Function<ZoneType, Runnable> actions, final BiConsumer<ZoneType, MouseEvent> menu) {
+        zoneActions = actions;
+        zoneMenu = menu;
+    }
+
+    /** Runs the click on a zone count from outside the counts panel, as the plate's folded row does. */
+    public void zoneClicked(final ZoneType zone, final MouseEvent e) {
+        if (SwingUtilities.isRightMouseButton(e)) {
+            if (zoneMenu != null) {
+                zoneMenu.accept(zone, e);
+            }
+        } else if (zoneActions != null) {
+            zoneActions.apply(zone).run();
+        }
+    }
+
+    /**
+     * Where a peek at the zone opens beside, while the plate is on screen: the zone's tile, or
+     * its count on a folded row. Null when the plate is not on screen.
+     */
+    public JComponent getZoneAnchor(final ZoneType zone) {
+        if (!isPlateShown()) {
+            return null;
+        }
+        final JComponent anchor = plate.getZoneAnchor(zone);
+        return anchor != null && anchor.isShowing() ? anchor : null;
+    }
+
+    /** True while the player's plate is on screen, docked or in another opponent's group, holding the avatar and counts. */
     public boolean isPlateShown() {
-        return plate != null && plate.getParentCell() != null;
+        return plate != null && plate.isShown();
     }
 
     public SkinImage getAvatarImage() {
@@ -373,6 +407,8 @@ public class VField implements IVDoc<CField> {
     }
     public void updateZones() {
         detailsPanel.updateZones();
+        // a grouped plate's row shows the main zone counts too
+        if (plate != null) { plate.refresh(); }
     }
 
     public void updateTabLabel() {
