@@ -152,6 +152,22 @@ public class TrackerLifecycleShould {
                 .as("undo").containsExactlyInAnyOrderElementsOf(everyObject);
     }
 
+    // Fails if a client that keeps requesting a resync makes every sync a full resend
+    @Test
+    public void ignoreAResyncRequestRightAfterAnother() {
+        final List<GuiGameEvent> sent = new ArrayList<>();
+        final ProtocolGuiGame host = recordingHost(sent);
+        final GameView view = gameWith("Lightning Bolt").game.getView();
+        host.setGameView(view);
+        host.openView(seat(view));
+        newObjectsSentBy(sent, host::updateGameView);
+
+        assertThat(newObjectsSentBy(sent, () -> { host.setResyncPending(); host.updateGameView(); }))
+                .as("first request").isNotEmpty();
+        assertThat(newObjectsSentBy(sent, () -> { host.setResyncPending(); host.updateGameView(); }))
+                .as("a request right after the first").isEmpty();
+    }
+
     // Fails if a reconnect sends more than one full view, or the client's new view does not get the game's log back
     @Test
     public void replayTheLogAfterAReconnect() {

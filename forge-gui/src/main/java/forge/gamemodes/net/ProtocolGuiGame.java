@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -66,6 +67,9 @@ public class ProtocolGuiGame extends NetworkGuiGame implements IHasForgeLog {
     private int boundGameId = -1;
     private volatile boolean paused;
     private volatile boolean resyncPending;
+    // A client still out of step asks again at its next checksum, a few packets later; faster requests only repeat the full resend
+    private static final long MIN_RESYNC_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(2);
+    private volatile long lastResyncRequestNanos = System.nanoTime() - MIN_RESYNC_INTERVAL_NANOS;
 
     private GameEventForwarder forwarder;
     private boolean flushing;
@@ -234,6 +238,13 @@ public class ProtocolGuiGame extends NetworkGuiGame implements IHasForgeLog {
      * Called from the Netty thread; the actual send happens on the game thread.
      */
     public void setResyncPending() {
+        final long now = System.nanoTime();
+        if (now - lastResyncRequestNanos < MIN_RESYNC_INTERVAL_NANOS) {
+            netLog.info("[DeltaSync] Ignoring a resync request within {}s of the last one",
+                    TimeUnit.NANOSECONDS.toSeconds(MIN_RESYNC_INTERVAL_NANOS));
+            return;
+        }
+        lastResyncRequestNanos = now;
         resyncPending = true;
         syncManager.onResyncRequested();
     }
