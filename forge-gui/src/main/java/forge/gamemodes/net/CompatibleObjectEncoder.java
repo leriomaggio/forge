@@ -110,7 +110,10 @@ public class CompatibleObjectEncoder extends MessageToByteEncoder<Serializable> 
 
         int bytesSent = endIdx - startIdx;
         if (byteTracker != null) {
-            String messageType = msg.getClass().getSimpleName();
+            // Every game message is a GuiGameEvent, so the method name is what tells a delta from a full state
+            String messageType = msg instanceof GuiGameEvent gameEvent
+                    ? gameEvent.getMethod().name()
+                    : msg.getClass().getSimpleName();
             byteTracker.recordBytesSent(bytesSent, messageType);
         }
         if (msgSize > LARGE_MESSAGE_LOG_THRESHOLD_BYTES) {
