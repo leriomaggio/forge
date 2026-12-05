@@ -714,12 +714,16 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
         return false;
     }
 
+    private static final int EXTERNAL_ADDRESS_TIMEOUT_MILLIS = 5_000;
+
     public static String getExternalAddress() {
         BufferedReader in = null;
         try {
-            URL whatismyip = new URL("https://checkip.amazonaws.com");
-            in = new BufferedReader(new InputStreamReader(
-                    whatismyip.openStream()));
+            URLConnection connection = new URL("https://checkip.amazonaws.com").openConnection();
+            // Without timeouts a slow or blocked lookup keeps the server address dialog waiting
+            connection.setConnectTimeout(EXTERNAL_ADDRESS_TIMEOUT_MILLIS);
+            connection.setReadTimeout(EXTERNAL_ADDRESS_TIMEOUT_MILLIS);
+            in = new BufferedReader(new InputStreamReader(connection.getInputStream()));
             return in.readLine();
         } catch (IOException e) {
             netLog.error(e, "Failed to get external address");
