@@ -20,6 +20,7 @@ import forge.gamemodes.net.ChatMessage;
 import forge.gamemodes.net.NetConnectUtil;
 import forge.gui.FNetOverlay;
 import forge.gui.FThreads;
+import forge.gui.GuiBase;
 import forge.gui.SOverlayUtils;
 import forge.gui.error.BugReporter;
 import forge.gui.framework.EDocID;
@@ -111,10 +112,22 @@ public enum CSubmenuOnlineLobby implements ICDoc, IMenuProvider {
         final JPanel panel = new JPanel(new MigLayout("insets 0, gap 4 6, wrap 3", "[pref]30[pref]30[pref]"));
         panel.setOpaque(false);
 
+        // One line on whether remote players can reach this host; the explanation is one click away
+        final JPanel status = new JPanel(new MigLayout("insets 0, gap 10", "[grow][pref]"));
+        status.setOpaque(false);
+        status.add(new FLabel.Builder()
+                .text(NetConnectUtil.describeVerdict(addresses.advice))
+                .fontSize(14).fontStyle(Font.BOLD).fontAlign(SwingConstants.LEFT).build(), "growx");
+        final FButton btnDetails = new FButton(localizer.getMessage("lblNetDetails"));
+        btnDetails.setFont(FSkin.getFont(12));
+        btnDetails.addActionListener(e -> showConnectionCheck(addresses));
+        status.add(btnDetails, "w 90!, h 26!");
+        panel.add(status, "span 3, growx");
+
         panel.add(new FLabel.Builder()
                 .text(localizer.getMessage("lblChooseAddressToCopy"))
                 .fontSize(12).fontAlign(SwingConstants.LEFT).build(),
-                "span 3, growx, gapbottom 10");
+                "span 3, growx, gaptop 10, gapbottom 10");
 
         panel.add(new FLabel.Builder().text(localizer.getMessage("lblInterface")).fontStyle(Font.BOLD).fontSize(12).fontAlign(SwingConstants.LEFT).build(), "growx");
         panel.add(new FLabel.Builder().text(localizer.getMessage("lblAddress")).fontStyle(Font.BOLD).fontSize(12).fontAlign(SwingConstants.LEFT).build(), "growx");
@@ -148,12 +161,67 @@ public enum CSubmenuOnlineLobby implements ICDoc, IMenuProvider {
         holder[0] = new FOptionPane(
                 null,
                 localizer.getMessage("lblServerURL"),
-                FOptionPane.INFORMATION_ICON,
+                verdictIcon(NetConnectUtil.verdict(addresses.advice)),
                 panel,
                 ImmutableList.of(localizer.getMessage("lblOK")),
                 0);
         holder[0].setVisible(true);
         holder[0].dispose();
+    }
+
+    private static FSkin.SkinImage verdictIcon(final NetConnectUtil.Verdict verdict) {
+        return switch (verdict) {
+            case READY, PRIVATE_NETWORK_READY -> FOptionPane.INFORMATION_ICON;
+            case IN_DOUBT -> FOptionPane.WARNING_ICON;
+            case BLOCKED -> FOptionPane.ERROR_ICON;
+        };
+    }
+
+    private static FLabel paragraph(final String text, final int fontSize, final int fontStyle) {
+        return new FLabel.Builder()
+                .text("<html><div style='width:460px'>" + text + "</div></html>")
+                .fontSize(fontSize).fontStyle(fontStyle).fontAlign(SwingConstants.LEFT).build();
+    }
+
+    private static void showConnectionCheck(final NetConnectUtil.ServerAddressList addresses) {
+        final Localizer localizer = Localizer.getInstance();
+        final JPanel panel = new JPanel(new MigLayout("insets 0, gap 0 6, wrap 1", "[grow]"));
+        panel.setOpaque(false);
+        panel.add(paragraph(localizer.getMessage("lblYourNetwork"), 14, Font.BOLD), "growx");
+        panel.add(paragraph(NetConnectUtil.describeNetwork(addresses), 14, Font.PLAIN), "growx, gapbottom 12");
+        final List<String> options = NetConnectUtil.describeOptions(addresses);
+        panel.add(paragraph(NetConnectUtil.describeOptionsHeading(options.size()), 14, Font.BOLD), "growx");
+        for (int i = 0; i < options.size(); i++) {
+            panel.add(paragraph(NetConnectUtil.numberOption(i, options.size()) + options.get(i), 14, Font.PLAIN), "growx");
+        }
+        // The setup steps sit in the same window, so the host never juggles a third dialog
+        if (NetConnectUtil.shouldOfferPrivateNetworkGuide(addresses.advice)) {
+            panel.add(paragraph(localizer.getMessage("lblPrivateNetworkGuide"), 14, Font.BOLD), "growx, gaptop 12");
+            final List<String> steps = NetConnectUtil.privateNetworkSteps();
+            for (int i = 0; i < steps.size(); i++) {
+                panel.add(paragraph((i + 1) + ". " + steps.get(i), 14, Font.PLAIN), "growx");
+            }
+            panel.add(linkButton(localizer.getMessage("lblOpenFullGuide"), ForgeConstants.PRIVATE_NETWORKS_WIKI_URL),
+                    "h 30!, wmin 250, gaptop 8");
+        }
+        // No button row: the close box in the title bar dismisses it
+        final FOptionPane pane = new FOptionPane(null, localizer.getMessage("lblConnectionCheck"),
+                verdictIcon(NetConnectUtil.verdict(addresses.advice)), panel, ImmutableList.of(), 0);
+        pane.setVisible(true);
+        pane.dispose();
+    }
+
+    private static FButton linkButton(final String text, final String url) {
+        final FButton button = new FButton(text);
+        button.setFont(FSkin.getFont(12));
+        button.addActionListener(e -> {
+            try {
+                GuiBase.getInterface().browseToUrl(url);
+            } catch (final Exception ex) {
+                BugReporter.reportException(ex);
+            }
+        });
+        return button;
     }
 
     private static void copyToClipboard(final String text) {

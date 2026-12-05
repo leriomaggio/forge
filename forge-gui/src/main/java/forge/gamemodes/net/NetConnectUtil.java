@@ -122,18 +122,25 @@ public class NetConnectUtil {
 
     /**
      * Snapshot of the hosted server's reachable addresses, used by the desktop and mobile
-     * server-URL dialogs. {@code starIndex} is the row to auto-copy and visually mark — either
-     * the previously remembered URL (if still present) or the first row as a fallback.
+     * server-URL dialogs. {@code starIndex} is the row to auto-copy and visually mark: the previously
+     * remembered URL if it is still listed, else the private network address when the advice prefers it,
+     * else the first row.
      */
     public static final class ServerAddressList {
         public final List<String> labels;
         public final List<String> urls;
         public final int starIndex;
+        public final NetworkDiagnosis.Advice advice;
+        /** The address the host's router reported on its internet side, or null; the target of an outer router forward. */
+        public final String routerWanAddress;
 
-        ServerAddressList(final List<String> labels, final List<String> urls, final int starIndex) {
+        ServerAddressList(final List<String> labels, final List<String> urls, final int starIndex,
+                final NetworkDiagnosis.Advice advice, final String routerWanAddress) {
             this.labels = labels;
             this.urls = urls;
             this.starIndex = starIndex;
+            this.advice = advice;
+            this.routerWanAddress = routerWanAddress;
         }
     }
 
@@ -154,11 +161,20 @@ public class NetConnectUtil {
         }
 
         final String rememberedUrl = netPrefs.getPref(ForgeNetPreferences.FNetPref.NET_LAST_COPIED_URL);
+        final NetworkDiagnosis.Advice advice = NetworkDiagnosis.advise(
+                FServerManager.getInstance().diagnoseNetwork(externalAddress), FServerManager.detectPrivateNetwork());
         int starIndex = urls.indexOf(rememberedUrl);
         if (starIndex < 0) {
-            starIndex = urls.isEmpty() ? -1 : 0;
+            // Copy the address the advice points to: the private network when the direct route is in doubt and one is up
+            final int privateIndex = advice.privateNetwork() == null
+                    ? -1 : urls.indexOf(advice.privateNetwork().address() + ":" + port);
+            if (advice.preferPrivateNetworkAddress() && privateIndex >= 0) {
+                starIndex = privateIndex;
+            } else {
+                starIndex = urls.isEmpty() ? -1 : 0;
+            }
         }
-        return new ServerAddressList(labels, urls, starIndex);
+        return new ServerAddressList(labels, urls, starIndex, advice, FServerManager.getInstance().getRouterWanAddress());
     }
 
     public static void rememberCopiedServerUrl(final String url) {
@@ -168,6 +184,93 @@ public class NetConnectUtil {
     }
 
     private static final int TEST_CONNECTION_TIMEOUT_MILLIS = 5_000;
+
+    /** How the network check rates the host's reach, for the one-line status in the address dialog. */
+    public enum Verdict { READY, PRIVATE_NETWORK_READY, IN_DOUBT, BLOCKED }
+
+    public static Verdict verdict(final NetworkDiagnosis.Advice advice) {
+        // A connected private network app reaches players on it whatever the router does
+        if (advice.preferPrivateNetworkAddress()) {
+            return Verdict.PRIVATE_NETWORK_READY;
+        }
+        return switch (advice.route()) {
+            case DIRECT -> Verdict.READY;
+            case PRIVATE_NETWORK -> Verdict.BLOCKED;
+            case FORWARD_OUTER_ROUTER, FORWARD_MANUALLY -> Verdict.IN_DOUBT;
+        };
+    }
+
+    public static String describeVerdict(final NetworkDiagnosis.Advice advice) {
+        return Localizer.getInstance().getMessage(switch (verdict(advice)) {
+            case READY -> "lblNetVerdictReady";
+            case PRIVATE_NETWORK_READY -> "lblNetVerdictPrivateNetworkReady";
+            case IN_DOUBT -> "lblNetVerdictInDoubt";
+            case BLOCKED -> "lblNetVerdictBlocked";
+        });
+    }
+
+    /** What the check found about the host's network, for the Connection check dialog. */
+    public static String describeNetwork(final ServerAddressList addresses) {
+        final Localizer localizer = Localizer.getInstance();
+        return switch (addresses.advice.route()) {
+            case DIRECT -> localizer.getMessage("lblNetworkDirect", hostedPort());
+            case FORWARD_OUTER_ROUTER -> localizer.getMessage("lblNetworkDoubleNat", addresses.routerWanAddress);
+            case PRIVATE_NETWORK -> localizer.getMessage("lblNetworkCgnat");
+            case FORWARD_MANUALLY -> localizer.getMessage("lblNetworkUnknown");
+        };
+    }
+
+    /** What the host can do about it, best option first, for the Connection check dialog. */
+    public static List<String> describeOptions(final ServerAddressList addresses) {
+        final Localizer localizer = Localizer.getInstance();
+        final List<String> options = new ArrayList<>();
+        switch (addresses.advice.route()) {
+            case DIRECT -> options.add(localizer.getMessage("lblOptionShareExternal"));
+            case FORWARD_OUTER_ROUTER -> options.add(
+                    localizer.getMessage("lblOptionForwardOuter", hostedPort(), addresses.routerWanAddress));
+            case FORWARD_MANUALLY -> options.add(
+                    localizer.getMessage("lblOptionForwardManually", hostedPort(), FServerManager.getLocalAddress()));
+            case PRIVATE_NETWORK -> { }
+        }
+        if (addresses.advice.route() != NetworkDiagnosis.Route.DIRECT) {
+            final NetworkDiagnosis.PrivateNetwork privateNetwork = addresses.advice.privateNetwork();
+            if (privateNetwork == null) {
+                options.add(localizer.getMessage("lblOptionPrivateNetwork"));
+            } else {
+                final String app = NetworkDiagnosis.GENERIC_PRIVATE_NETWORK.equals(privateNetwork.label())
+                        ? localizer.getMessage("lblYourPrivateNetwork") : privateNetwork.label();
+                options.add(localizer.getMessage("lblOptionPrivateNetworkUp", app, privateNetwork.address()));
+            }
+        }
+        return options;
+    }
+
+    /** The heading above the options: with more than one, it says the host only needs one of them. */
+    public static String describeOptionsHeading(final int optionCount) {
+        return Localizer.getInstance().getMessage(optionCount > 1 ? "lblPickOneOption" : "lblWhatYouCanDo");
+    }
+
+    /** "Option 1: " and so on when there are alternatives, nothing for a single option. */
+    public static String numberOption(final int index, final int optionCount) {
+        return optionCount > 1 ? Localizer.getInstance().getMessage("lblOptionNumber", String.valueOf(index + 1)) + " " : "";
+    }
+
+    /** Whether to offer the private network guide: the direct route cannot work, or may not. */
+    public static boolean shouldOfferPrivateNetworkGuide(final NetworkDiagnosis.Advice advice) {
+        return advice.route() != NetworkDiagnosis.Route.DIRECT;
+    }
+
+    /** The short version of the private network guide; the wiki page has the full one. */
+    public static List<String> privateNetworkSteps() {
+        final Localizer localizer = Localizer.getInstance();
+        return List.of(localizer.getMessage("lblPrivateNetworkStep1"), localizer.getMessage("lblPrivateNetworkStep2"),
+                localizer.getMessage("lblPrivateNetworkStep3"), localizer.getMessage("lblPrivateNetworkStep4"));
+    }
+
+    private static String hostedPort() {
+        return String.valueOf(FModel.getNetPreferences().getPrefInt(ForgeNetPreferences.FNetPref.NET_PORT));
+    }
+
 
     /** Tries to reach a "host[:port]" address the way joining would, without logging in. Call it off the UI thread. */
     public static NetworkDiagnosis.Reachability testConnection(final String url) {

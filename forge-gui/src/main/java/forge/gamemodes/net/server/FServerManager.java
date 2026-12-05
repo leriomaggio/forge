@@ -69,6 +69,7 @@ import java.io.InputStreamReader;
 import java.net.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -161,6 +162,8 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
     private EventLoopGroup workerGroup;
     private UpnpService upnpService = null;
     private volatile String routerWanAddress = null;
+    // Released by the first UPnP result, so the network diagnosis can wait for a mapping still in progress
+    private volatile CountDownLatch upnpResult = new CountDownLatch(0);
     // A lease lets the router drop the mapping on its own if Forge dies without removing it
     private static final int UPNP_LEASE_SECONDS = 3600;
     private static final int UPNP_ERROR_ONLY_PERMANENT_LEASES = 725;
@@ -777,6 +780,7 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
             }
 
             routerWanAddress = null;
+            upnpResult = new CountDownLatch(1);
 
             // Gateways routinely break the UPnP spec in ways jupnp tolerates; don't log each one
             SpecificationViolationReporter.disableReporting();
@@ -837,6 +841,10 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
         }
     }
 
+    public String getRouterWanAddress() {
+        return routerWanAddress;
+    }
+
     /**
      * Classifies the host's network from the WAN address the router reported during the UPnP mapping.
      * Looks up the public address over the internet, so call it off the UI thread.
@@ -846,8 +854,22 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
         return wan == null ? NetworkDiagnosis.Kind.UNKNOWN : NetworkDiagnosis.classify(wan, getExternalAddress());
     }
 
+    /**
+     * Same as {@link #diagnoseNetwork()} with a public address already looked up, after waiting for a UPnP
+     * mapping still in progress. Blocks for up to the UPnP timeout, so call it off the UI thread.
+     */
+    public NetworkDiagnosis.Kind diagnoseNetwork(final String publicAddress) {
+        try {
+            upnpResult.await(UPNP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return NetworkDiagnosis.classify(routerWanAddress, publicAddress);
+    }
+
     /** @param errorCode the router's UPnP error code, or -1 when the failure carried none */
     private void onUPnPRefused(int errorCode) {
+        upnpResult.countDown();
         if (errorCode < 0) {
             onUPnPResult(false);
             return;
@@ -864,6 +886,7 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
     }
 
     private void onUPnPResult(boolean success) {
+        upnpResult.countDown();
         if (success) {
             // A mapping on a router that is itself behind another NAT opens nothing to the internet
             final NetworkDiagnosis.Kind kind = diagnoseNetwork();
