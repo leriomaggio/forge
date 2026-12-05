@@ -46,7 +46,37 @@ public final class NetworkDiagnosis {
         INVALID_ADDRESS
     }
 
+    /** How remote players should reach this host, best first. Players on the same network always use the local address. */
+    public enum Route {
+        /** The router has a public address and Forge mapped the port: players join on the external address. */
+        DIRECT,
+        /** A second router sits in front: forward the port on it as well, or use a private network app. */
+        FORWARD_OUTER_ROUTER,
+        /** The provider shares the public address between customers: only a private network app works. */
+        PRIVATE_NETWORK,
+        /** Forge could not read the router: forward the port by hand, or use a private network app. */
+        FORWARD_MANUALLY
+    }
+
+    /** The route to suggest, and the private network app the host is already on, or null. */
+    public record Advice(Route route, PrivateNetwork privateNetwork) {
+        /** Whether to offer the private network address first: the direct route cannot work, or may not, and one is up. */
+        public boolean preferPrivateNetworkAddress() {
+            return route != Route.DIRECT && privateNetwork != null;
+        }
+    }
+
     private NetworkDiagnosis() {
+    }
+
+    public static Advice advise(final Kind network, final PrivateNetwork privateNetwork) {
+        final Route route = switch (network) {
+            case PUBLIC -> Route.DIRECT;
+            case DOUBLE_NAT -> Route.FORWARD_OUTER_ROUTER;
+            case CGNAT -> Route.PRIVATE_NETWORK;
+            case UNKNOWN -> Route.FORWARD_MANUALLY;
+        };
+        return new Advice(route, privateNetwork);
     }
 
     /** Opens and closes a TCP connection without speaking the netplay protocol. Blocks for up to the timeout. */

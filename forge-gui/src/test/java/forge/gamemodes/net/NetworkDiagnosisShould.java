@@ -2,6 +2,7 @@ package forge.gamemodes.net;
 
 import forge.gamemodes.net.NetworkDiagnosis.Kind;
 import forge.gamemodes.net.NetworkDiagnosis.Reachability;
+import forge.gamemodes.net.NetworkDiagnosis.Route;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -89,5 +90,22 @@ public class NetworkDiagnosisShould {
         Assert.assertEquals(NetworkDiagnosis.testConnection("no-such-host.invalid", 36743, 2_000), Reachability.UNKNOWN_HOST);
         Assert.assertEquals(NetworkDiagnosis.testConnection("", 36743, 2_000), Reachability.INVALID_ADDRESS);
         Assert.assertEquals(NetworkDiagnosis.testConnection("127.0.0.1", 0, 2_000), Reachability.INVALID_ADDRESS);
+    }
+
+    @Test
+    public void routeEachNetworkKindToItsAdvice() {
+        Assert.assertEquals(NetworkDiagnosis.advise(Kind.PUBLIC, null).route(), Route.DIRECT);
+        Assert.assertEquals(NetworkDiagnosis.advise(Kind.DOUBLE_NAT, null).route(), Route.FORWARD_OUTER_ROUTER);
+        Assert.assertEquals(NetworkDiagnosis.advise(Kind.CGNAT, null).route(), Route.PRIVATE_NETWORK);
+        Assert.assertEquals(NetworkDiagnosis.advise(Kind.UNKNOWN, null).route(), Route.FORWARD_MANUALLY);
+    }
+
+    @Test
+    public void preferThePrivateNetworkAddressOnlyWhenTheDirectRouteIsInDoubtAndOneIsUp() {
+        final NetworkDiagnosis.PrivateNetwork zeroTier = new NetworkDiagnosis.PrivateNetwork("ZeroTier", "10.147.17.5");
+        Assert.assertFalse(NetworkDiagnosis.advise(Kind.PUBLIC, zeroTier).preferPrivateNetworkAddress());
+        Assert.assertTrue(NetworkDiagnosis.advise(Kind.CGNAT, zeroTier).preferPrivateNetworkAddress());
+        Assert.assertTrue(NetworkDiagnosis.advise(Kind.UNKNOWN, zeroTier).preferPrivateNetworkAddress());
+        Assert.assertFalse(NetworkDiagnosis.advise(Kind.CGNAT, null).preferPrivateNetworkAddress());
     }
 }
