@@ -10,6 +10,8 @@ import forge.assets.FSkinImage;
 import forge.gamemodes.net.NetConnectUtil;
 import forge.gui.FThreads;
 import forge.gui.GuiBase;
+import forge.gui.error.BugReporter;
+import forge.localinstance.properties.ForgeConstants;
 import forge.toolbox.FButton;
 import forge.toolbox.FLabel;
 import forge.toolbox.FOptionPane;
@@ -17,6 +19,8 @@ import forge.toolbox.FScrollPane;
 import forge.toolbox.FTextArea;
 import forge.util.Localizer;
 import forge.util.Utils;
+
+import java.util.List;
 
 /**
  * Mobile equivalent of the desktop "Server URL" dialog. Lists every reachable address
@@ -49,18 +53,71 @@ public final class ServerAddressesDialog {
             GuiBase.getInterface().copyToClipboard(addresses.urls.get(addresses.starIndex));
         }
 
+        // One line on whether remote players can reach this host; Details explains it
+        final String prompt = NetConnectUtil.describeVerdict(addresses.advice)
+                + "\n\n" + localizer.getMessage("lblChooseAddressToCopy");
         final FOptionPane[] holder = new FOptionPane[1];
         final AddressList list = new AddressList(addresses, holder, localizer);
         holder[0] = new FOptionPane(
-                localizer.getMessage("lblChooseAddressToCopy"),
-                FSkinFont.get(12),
+                prompt,
+                FSkinFont.get(14),
                 localizer.getMessage("lblServerURL"),
-                FOptionPane.INFORMATION_ICON,
+                verdictIcon(NetConnectUtil.verdict(addresses.advice)),
                 list,
-                ImmutableList.of(localizer.getMessage("lblOK")),
+                ImmutableList.of(localizer.getMessage("lblOK"), localizer.getMessage("lblNetDetails")),
                 0,
-                null);
+                result -> {
+                    if (result != null && result == 1) {
+                        showConnectionCheck(addresses);
+                    }
+                });
         holder[0].show();
+    }
+
+    private static void showConnectionCheck(final NetConnectUtil.ServerAddressList addresses) {
+        final Localizer localizer = Localizer.getInstance();
+        final List<String> options = NetConnectUtil.describeOptions(addresses);
+        final StringBuilder text = new StringBuilder()
+                .append(localizer.getMessage("lblYourNetwork")).append('\n')
+                .append(NetConnectUtil.describeNetwork(addresses)).append("\n\n")
+                .append(NetConnectUtil.describeOptionsHeading(options.size()));
+        for (int i = 0; i < options.size(); i++) {
+            text.append('\n').append(NetConnectUtil.numberOption(i, options.size())).append(options.get(i));
+        }
+        // The setup steps sit in the same dialog, so the host never juggles a third one
+        final boolean offerGuide = NetConnectUtil.shouldOfferPrivateNetworkGuide(addresses.advice);
+        if (offerGuide) {
+            text.append("\n\n").append(localizer.getMessage("lblPrivateNetworkGuide"));
+            final List<String> steps = NetConnectUtil.privateNetworkSteps();
+            for (int i = 0; i < steps.size(); i++) {
+                text.append('\n').append(i + 1).append(". ").append(steps.get(i));
+            }
+        }
+        final List<String> buttons = offerGuide
+                ? ImmutableList.of(localizer.getMessage("lblOpenFullGuide"), localizer.getMessage("lblClose"))
+                : ImmutableList.of(localizer.getMessage("lblClose"));
+        FOptionPane.showOptionDialog(text.toString(), FSkinFont.get(14), localizer.getMessage("lblConnectionCheck"),
+                verdictIcon(NetConnectUtil.verdict(addresses.advice)), buttons, buttons.size() - 1, result -> {
+                    if (offerGuide && result != null && result == 0) {
+                        browse(ForgeConstants.PRIVATE_NETWORKS_WIKI_URL);
+                    }
+                });
+    }
+
+    private static FSkinImage verdictIcon(final NetConnectUtil.Verdict verdict) {
+        return switch (verdict) {
+            case READY, PRIVATE_NETWORK_READY -> FOptionPane.INFORMATION_ICON;
+            case IN_DOUBT -> FOptionPane.WARNING_ICON;
+            case BLOCKED -> FOptionPane.ERROR_ICON;
+        };
+    }
+
+    private static void browse(final String url) {
+        try {
+            GuiBase.getInterface().browseToUrl(url);
+        } catch (final Exception e) {
+            BugReporter.reportException(e);
+        }
     }
 
     private static final class AddressList extends FScrollPane {
