@@ -344,6 +344,13 @@ public class NetConnectUtil {
     /**
      * Generate a user-friendly error message for connection failures.
      */
+    // A timeout or missing route usually means the host's network does not let players in, or the private network is not up
+    private static void appendUnreachableHint(final StringBuilder sb, final String hostname) {
+        sb.append("\n\n");
+        sb.append(Localizer.getInstance().getMessage(NetworkDiagnosis.isSharedAddressSpace(hostname)
+                ? "lblUnreachablePrivateNetworkHint" : "lblUnreachableHostHint"));
+    }
+
     private static String getConnectionErrorMessage(Exception ex, String hostname, int port) {
         Localizer localizer = Localizer.getInstance();
         StringBuilder sb = new StringBuilder();
@@ -362,8 +369,10 @@ public class NetConnectUtil {
             sb.append(localizer.getMessage("lblUnknownHost"));
         } else if (causeName.contains("Timeout") || causeName.contains("TimedOut")) {
             sb.append(localizer.getMessage("lblConnectionTimeout"));
+            appendUnreachableHint(sb, hostname);
         } else if (causeName.contains("NoRouteToHost")) {
             sb.append(localizer.getMessage("lblNoRouteToHost"));
+            appendUnreachableHint(sb, hostname);
         } else {
             // Generic error with the exception message
             String msg = cause.getMessage();
