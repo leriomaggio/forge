@@ -1,0 +1,44 @@
+package forge.gamemodes.net;
+
+import forge.gamemodes.net.NetworkDiagnosis.Kind;
+import org.testng.Assert;
+import org.testng.annotations.Test;
+
+public class NetworkDiagnosisShould {
+
+    @Test
+    public void callAPublicRouterAddressThatTheInternetSeesPublic() {
+        Assert.assertEquals(NetworkDiagnosis.classify("203.0.113.7", "203.0.113.7"), Kind.PUBLIC);
+        Assert.assertEquals(NetworkDiagnosis.classify(" 203.0.113.7 ", null), Kind.PUBLIC);
+    }
+
+    @Test
+    public void callTheSharedAddressSpaceCgnat() {
+        Assert.assertEquals(NetworkDiagnosis.classify("100.64.0.1", "203.0.113.7"), Kind.CGNAT);
+        Assert.assertEquals(NetworkDiagnosis.classify("100.127.255.254", null), Kind.CGNAT);
+        Assert.assertEquals(NetworkDiagnosis.classify("100.128.0.1", null), Kind.PUBLIC);
+    }
+
+    @Test
+    public void callAPublicRouterAddressTheInternetDoesNotSeeCgnat() {
+        Assert.assertEquals(NetworkDiagnosis.classify("198.51.100.20", "203.0.113.7"), Kind.CGNAT);
+    }
+
+    @Test
+    public void callAPrivateRouterAddressDoubleNat() {
+        Assert.assertEquals(NetworkDiagnosis.classify("192.168.1.2", "203.0.113.7"), Kind.DOUBLE_NAT);
+        Assert.assertEquals(NetworkDiagnosis.classify("10.0.0.2", null), Kind.DOUBLE_NAT);
+        Assert.assertEquals(NetworkDiagnosis.classify("172.31.0.2", null), Kind.DOUBLE_NAT);
+        Assert.assertEquals(NetworkDiagnosis.classify("172.32.0.2", null), Kind.PUBLIC);
+    }
+
+    @Test
+    public void callAMissingOrUnusableRouterAddressUnknown() {
+        Assert.assertEquals(NetworkDiagnosis.classify(null, "203.0.113.7"), Kind.UNKNOWN);
+        Assert.assertEquals(NetworkDiagnosis.classify("0.0.0.0", "203.0.113.7"), Kind.UNKNOWN);
+        Assert.assertEquals(NetworkDiagnosis.classify("169.254.10.1", null), Kind.UNKNOWN);
+        Assert.assertEquals(NetworkDiagnosis.classify("router.local", null), Kind.UNKNOWN);
+        Assert.assertEquals(NetworkDiagnosis.classify("256.1.1.1", null), Kind.UNKNOWN);
+        Assert.assertEquals(NetworkDiagnosis.classify("1.2.3", null), Kind.UNKNOWN);
+    }
+}

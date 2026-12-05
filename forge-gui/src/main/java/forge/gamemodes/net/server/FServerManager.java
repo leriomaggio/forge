@@ -15,6 +15,7 @@ import forge.gamemodes.net.ChatMessage;
 import forge.gamemodes.net.CompatibleObjectDecoder;
 import forge.gamemodes.net.CompatibleObjectEncoder;
 import forge.gamemodes.net.EventPhase;
+import forge.gamemodes.net.NetworkDiagnosis;
 import forge.gamemodes.net.NetworkLogConfig;
 import forge.gamemodes.net.draft.BoosterDraftHost;
 import forge.util.IHasForgeLog;
@@ -48,9 +49,13 @@ import io.netty.handler.timeout.IdleStateHandler;
 
 import org.jupnp.UpnpService;
 import org.jupnp.UpnpServiceImpl;
+import org.jupnp.model.action.ActionInvocation;
+import org.jupnp.model.message.UpnpResponse;
 import org.jupnp.model.meta.Device;
+import org.jupnp.model.meta.Service;
 import org.jupnp.registry.Registry;
 import org.jupnp.support.igd.PortMappingListener;
+import org.jupnp.support.igd.callback.GetExternalIP;
 import org.jupnp.support.model.PortMapping;
 import org.jupnp.util.SpecificationViolationReporter;
 
@@ -151,6 +156,7 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
     private EventLoopGroup bossGroup;
     private EventLoopGroup workerGroup;
     private UpnpService upnpService = null;
+    private volatile String routerWanAddress = null;
     private ServerGameLobby localLobby;
     private ILobbyListener lobbyListener;
     private IDraftEventHandler draftHandler;
@@ -748,6 +754,8 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
                 upnpService.shutdown();
             }
 
+            routerWanAddress = null;
+
             // Gateways routinely break the UPnP spec in ways jupnp tolerates; don't log each one
             SpecificationViolationReporter.disableReporting();
 
@@ -782,7 +790,28 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
         }
     }
 
+    /**
+     * Classifies the host's network from the WAN address the router reported during the UPnP mapping.
+     * Looks up the public address over the internet, so call it off the UI thread.
+     */
+    public NetworkDiagnosis.Kind diagnoseNetwork() {
+        final String wan = routerWanAddress;
+        return wan == null ? NetworkDiagnosis.Kind.UNKNOWN : NetworkDiagnosis.classify(wan, getExternalAddress());
+    }
+
     private void onUPnPResult(boolean success) {
+        if (success) {
+            // A mapping on a router that is itself behind another NAT opens nothing to the internet
+            final NetworkDiagnosis.Kind kind = diagnoseNetwork();
+            if (kind == NetworkDiagnosis.Kind.CGNAT || kind == NetworkDiagnosis.Kind.DOUBLE_NAT) {
+                netLog.warn("UPnP: port {} mapped, but the router is behind {}", port, kind);
+                if (lobbyListener != null) {
+                    final String key = kind == NetworkDiagnosis.Kind.CGNAT ? "lblUPnPBehindCgnat" : "lblUPnPBehindDoubleNat";
+                    broadcast(MessageEvent.warning(localizer.getMessage(key, String.valueOf(port))));
+                }
+                return;
+            }
+        }
         String msg = success
             ? localizer.getMessage("lblUPnPSuccess", String.valueOf(port))
             : localizer.getMessage("lblUPnPFailed", String.valueOf(port));
@@ -808,6 +837,7 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
             super.deviceAdded(registry, device);
             if (!completed && !activePortMappings.isEmpty()) {
                 completed = true;
+                readRouterWanAddress(registry, device);
                 onUPnPResult(true);
             }
         }
@@ -818,6 +848,29 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
             if (!completed) {
                 completed = true;
                 onUPnPResult(false);
+            }
+        }
+
+        private void readRouterWanAddress(Registry registry, Device device) {
+            final Service<?, ?> connectionService = discoverConnectionService(device);
+            if (connectionService == null) {
+                return;
+            }
+            try {
+                new GetExternalIP(connectionService) {
+                    @Override
+                    protected void success(String externalIPAddress) {
+                        routerWanAddress = externalIPAddress;
+                    }
+
+                    @Override
+                    public void failure(ActionInvocation invocation, UpnpResponse operation, String defaultMsg) {
+                        netLog.info("UPnP: router did not report its WAN address: {}", defaultMsg);
+                    }
+                }.setControlPoint(registry.getUpnpService().getControlPoint()).run();
+            } catch (RuntimeException e) {
+                // A router without GetExternalIPAddress, or one that answers without the address, must not hide the mapping result
+                netLog.info("UPnP: router did not report its WAN address: {}", e.toString());
             }
         }
 
