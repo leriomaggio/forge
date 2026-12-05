@@ -49,13 +49,17 @@ import io.netty.handler.timeout.IdleStateHandler;
 
 import org.jupnp.UpnpService;
 import org.jupnp.UpnpServiceImpl;
+import org.jupnp.controlpoint.ControlPoint;
 import org.jupnp.model.action.ActionInvocation;
 import org.jupnp.model.message.UpnpResponse;
 import org.jupnp.model.meta.Device;
 import org.jupnp.model.meta.Service;
+import org.jupnp.model.types.UDN;
+import org.jupnp.model.types.UnsignedIntegerFourBytes;
 import org.jupnp.registry.Registry;
 import org.jupnp.support.igd.PortMappingListener;
 import org.jupnp.support.igd.callback.GetExternalIP;
+import org.jupnp.support.igd.callback.PortMappingAdd;
 import org.jupnp.support.model.PortMapping;
 import org.jupnp.util.SpecificationViolationReporter;
 
@@ -157,6 +161,12 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
     private EventLoopGroup workerGroup;
     private UpnpService upnpService = null;
     private volatile String routerWanAddress = null;
+    // A lease lets the router drop the mapping on its own if Forge dies without removing it
+    private static final int UPNP_LEASE_SECONDS = 3600;
+    private static final int UPNP_ERROR_ONLY_PERMANENT_LEASES = 725;
+    // Not the server's own monitor: stopServer holds that while jupnp threads may be scheduling a renewal
+    private final Object upnpLeaseLock = new Object();
+    private Timer upnpLeaseRenewal = null;
     private ServerGameLobby localLobby;
     private ILobbyListener lobbyListener;
     private IDraftEventHandler draftHandler;
@@ -339,6 +349,7 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
         } catch (final InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+        cancelUPnPLeaseRenewal();
         if (upnpService != null) {
             try {
                 upnpService.shutdown();
@@ -749,6 +760,8 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
         try {
             final String localAddress = getLocalAddress();
             final PortMapping portMapping = new PortMapping(port, localAddress, PortMapping.Protocol.TCP, "Forge");
+            portMapping.setLeaseDurationSeconds(new UnsignedIntegerFourBytes(UPNP_LEASE_SECONDS));
+            cancelUPnPLeaseRenewal();
             // Shutdown existing UPnP service if already running
             if (upnpService != null) {
                 upnpService.shutdown();
@@ -790,6 +803,30 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
         }
     }
 
+    private void scheduleUPnPLeaseRenewal(final Runnable renewal) {
+        final long period = TimeUnit.SECONDS.toMillis(UPNP_LEASE_SECONDS / 2);
+        synchronized (upnpLeaseLock) {
+            if (upnpLeaseRenewal == null) {
+                upnpLeaseRenewal = new Timer("upnp-lease-renewal", true);
+            }
+            upnpLeaseRenewal.schedule(new TimerTask() {
+                @Override
+                public void run() {
+                    renewal.run();
+                }
+            }, period, period);
+        }
+    }
+
+    private void cancelUPnPLeaseRenewal() {
+        synchronized (upnpLeaseLock) {
+            if (upnpLeaseRenewal != null) {
+                upnpLeaseRenewal.cancel();
+                upnpLeaseRenewal = null;
+            }
+        }
+    }
+
     /**
      * Classifies the host's network from the WAN address the router reported during the UPnP mapping.
      * Looks up the public address over the internet, so call it off the UI thread.
@@ -822,24 +859,73 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
 
     /**
      * Extends jupnp's PortMappingListener to report mapping success or failure.
-     * The superclass runs port mapping actions synchronously inside deviceAdded(),
-     * so by the time super.deviceAdded() returns, the result is known.
+     * Port mapping actions run synchronously inside deviceAdded(),
+     * so by the time it returns, the result is known.
      */
     private class ForgePortMappingListener extends PortMappingListener {
         private volatile boolean completed = false;
+        // jupnp drops a gateway whose announcements lapse and adds it again on the next one
+        private final Set<UDN> mappedGateways = new HashSet<>();
 
         ForgePortMappingListener(PortMapping portMapping) {
             super(portMapping);
         }
 
+        // Maps the port like super.deviceAdded, but falls back to a permanent mapping and keeps a lease renewed
         @Override
         public synchronized void deviceAdded(Registry registry, Device device) {
-            super.deviceAdded(registry, device);
-            if (!completed && !activePortMappings.isEmpty()) {
+            final Service<?, ?> connectionService = discoverConnectionService(device);
+            if (connectionService == null || !mappedGateways.add(device.getIdentity().getUdn())) {
+                return;
+            }
+            final ControlPoint controlPoint = registry.getUpnpService().getControlPoint();
+            final PortMapping portMapping = portMappings[0];
+            int error = addPortMapping(connectionService, controlPoint, portMapping);
+            if (error == UPNP_ERROR_ONLY_PERMANENT_LEASES) {
+                netLog.info("UPnP: router only accepts permanent mappings");
+                portMapping.setLeaseDurationSeconds(new UnsignedIntegerFourBytes(0));
+                error = addPortMapping(connectionService, controlPoint, portMapping);
+            }
+            if (error != 0) {
+                handleFailureMessage("Failed to add port mapping: " + portMapping + " (UPnP error " + error + ")");
+                return;
+            }
+            // super.beforeShutdown removes what is listed here, so the list must stay mutable
+            activePortMappings.put(connectionService, new ArrayList<>(Collections.singletonList(portMapping)));
+            if (portMapping.getLeaseDurationSeconds().getValue() > 0) {
+                scheduleUPnPLeaseRenewal(() -> {
+                    if (addPortMapping(connectionService, controlPoint, portMapping) != 0) {
+                        netLog.warn("UPnP: could not renew the mapping for port {}", port);
+                    }
+                });
+            }
+            if (!completed) {
                 completed = true;
                 readRouterWanAddress(registry, device);
                 onUPnPResult(true);
             }
+        }
+
+        /** @return 0 on success, the UPnP error code on failure, or -1 when the failure carries none */
+        private int addPortMapping(Service<?, ?> service, ControlPoint controlPoint, PortMapping portMapping) {
+            final int[] result = {0};
+            new PortMappingAdd(service, controlPoint, portMapping) {
+                @Override
+                public void success(ActionInvocation invocation) {
+                }
+
+                @Override
+                public void failure(ActionInvocation invocation, UpnpResponse operation, String defaultMsg) {
+                    result[0] = invocation.getFailure() != null ? invocation.getFailure().getErrorCode() : -1;
+                    netLog.info("UPnP: AddPortMapping failed: {}", defaultMsg);
+                }
+            }.run();
+            return result[0];
+        }
+
+        // Keep the record when jupnp drops a gateway: the mapping stays under its lease, and shutdown must remove it
+        @Override
+        public synchronized void deviceRemoved(Registry registry, Device device) {
         }
 
         @Override
