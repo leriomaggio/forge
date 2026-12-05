@@ -164,6 +164,8 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
     // A lease lets the router drop the mapping on its own if Forge dies without removing it
     private static final int UPNP_LEASE_SECONDS = 3600;
     private static final int UPNP_ERROR_ONLY_PERMANENT_LEASES = 725;
+    // Discovery plus the description fetch can take several seconds on slow routers
+    private static final long UPNP_TIMEOUT_MILLIS = 10_000;
     // Not the server's own monitor: stopServer holds that while jupnp threads may be scheduling a renewal
     private final Object upnpLeaseLock = new Object();
     private Timer upnpLeaseRenewal = null;
@@ -781,17 +783,18 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
             // Trigger device discovery
             upnpService.getControlPoint().search();
 
-            // If no IGD responds within 5 seconds, report failure
+            // If no IGD responds in time, report failure; a mapping that succeeds later is still reported
             new Timer("upnp-timeout", true).schedule(new TimerTask() {
                 @Override
                 public void run() {
                     if (!listener.isCompleted()) {
                         listener.setCompleted();
-                        netLog.warn("UPnP: no gateway confirmed a mapping for port {} within 5 seconds", port);
+                        netLog.warn("UPnP: no gateway confirmed a mapping for port {} within {} seconds",
+                                port, TimeUnit.MILLISECONDS.toSeconds(UPNP_TIMEOUT_MILLIS));
                         onUPnPResult(false);
                     }
                 }
-            }, 5000);
+            }, UPNP_TIMEOUT_MILLIS);
         } catch (LinkageError | Exception e) {
             // UPnP port mapping is optional (it makes the host reachable from the
             // internet; LAN/direct hosting works without it). jupnp is unavailable
@@ -864,6 +867,7 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
      */
     private class ForgePortMappingListener extends PortMappingListener {
         private volatile boolean completed = false;
+        private volatile boolean mapped = false;
         // jupnp drops a gateway whose announcements lapse and adds it again on the next one
         private final Set<UDN> mappedGateways = new HashSet<>();
 
@@ -899,7 +903,12 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
                     }
                 });
             }
-            if (!completed) {
+            // Report the first mapping even after the timeout said it failed; otherwise the port opens silently
+            if (!mapped) {
+                if (completed) {
+                    netLog.info("UPnP: a gateway mapped port {} after the timeout", port);
+                }
+                mapped = true;
                 completed = true;
                 readRouterWanAddress(registry, device);
                 onUPnPResult(true);
