@@ -7,7 +7,9 @@ import java.net.NoRouteToHostException;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -132,6 +134,26 @@ public final class NetworkDiagnosis {
             return GENERIC_PRIVATE_NETWORK;
         }
         return null;
+    }
+
+    /**
+     * The IPv6 addresses of one interface worth sharing. With privacy extensions an interface has a stable address
+     * and a temporary one that changes about daily, and the system sends from the temporary one; so when an
+     * interface has several, the outgoing address is dropped. A single address is always kept.
+     */
+    public static List<String> stableIpv6Addresses(final List<String> onInterface, final String outgoing) {
+        if (onInterface.size() < 2 || outgoing == null || !onInterface.contains(outgoing)) {
+            return onInterface;
+        }
+        final List<String> stable = new ArrayList<>(onInterface);
+        stable.remove(outgoing);
+        return stable;
+    }
+
+    /** An IPv6 address without its %scope suffix. */
+    public static String withoutScope(final String ip) {
+        final int scope = ip.indexOf('%');
+        return scope < 0 ? ip : ip.substring(0, scope);
     }
 
     /** True for 100.64.0.0/10, which carriers use for CGNAT and private network apps such as Tailscale use too. */

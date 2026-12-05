@@ -160,6 +160,12 @@ public class NetConnectUtil {
             urls.add(entry.getValue() + ":" + port);
         }
 
+        // Brackets keep the port apart from the address, and URLValidator and InetAddress accept that form
+        for (final String ipv6 : FServerManager.getGlobalIpv6Addresses()) {
+            labels.add("IPv6");
+            urls.add("[" + ipv6 + "]:" + port);
+        }
+
         final String rememberedUrl = netPrefs.getPref(ForgeNetPreferences.FNetPref.NET_LAST_COPIED_URL);
         final NetworkDiagnosis.Advice advice = NetworkDiagnosis.advise(
                 FServerManager.getInstance().diagnoseNetwork(externalAddress), FServerManager.detectPrivateNetwork());

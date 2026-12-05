@@ -9,6 +9,7 @@ import org.testng.annotations.Test;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.util.List;
 
 public class NetworkDiagnosisShould {
 
@@ -67,6 +68,16 @@ public class NetworkDiagnosisShould {
     public void treatACarrierAddressOnWiFiAsAnOrdinaryNetwork() {
         Assert.assertNull(NetworkDiagnosis.privateNetworkApp("en0", "en0", "100.72.10.5"));
         Assert.assertNull(NetworkDiagnosis.privateNetworkApp("en0", "en0", "192.168.0.175"));
+    }
+
+    @Test
+    public void dropTheTemporaryIpv6AddressWhenAnInterfaceHasSeveral() {
+        final List<String> both = List.of("2a00:23c4::f04d", "2a00:23c4::18a2");
+        Assert.assertEquals(NetworkDiagnosis.stableIpv6Addresses(both, "2a00:23c4::18a2"), List.of("2a00:23c4::f04d"));
+        Assert.assertEquals(NetworkDiagnosis.stableIpv6Addresses(both, null), both);
+        Assert.assertEquals(NetworkDiagnosis.stableIpv6Addresses(both, "2001:db8::1"), both);
+        Assert.assertEquals(NetworkDiagnosis.stableIpv6Addresses(List.of("2a00:23c4::18a2"), "2a00:23c4::18a2"),
+                List.of("2a00:23c4::18a2"));
     }
 
     @Test(timeOut = 10_000)

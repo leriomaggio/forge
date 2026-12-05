@@ -66,6 +66,7 @@ import org.jupnp.util.SpecificationViolationReporter;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.net.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -635,6 +636,49 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
         } catch (final Exception e) {
             netLog.error(e, "Failed to get local address");
             return "localhost";
+        }
+    }
+
+    /**
+     * Global IPv6 addresses (2000::/3) of this host. Players with IPv6 can reach these without NAT or port
+     * forwarding, if the router's firewall allows incoming connections. Temporary privacy addresses are left
+     * out, since they change about daily.
+     */
+    public static List<String> getGlobalIpv6Addresses() {
+        final Set<String> result = new LinkedHashSet<>();
+        final String outgoing = getOutgoingIpv6Address();
+        try {
+            final Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+            while (interfaces.hasMoreElements()) {
+                final NetworkInterface iface = interfaces.nextElement();
+                if (!iface.isUp() || iface.isLoopback()) {
+                    continue;
+                }
+                final List<String> onInterface = new ArrayList<>();
+                final Enumeration<InetAddress> addresses = iface.getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    final InetAddress addr = addresses.nextElement();
+                    if (addr instanceof Inet6Address && (addr.getAddress()[0] & 0xE0) == 0x20) {
+                        onInterface.add(NetworkDiagnosis.withoutScope(addr.getHostAddress()));
+                    }
+                }
+                result.addAll(NetworkDiagnosis.stableIpv6Addresses(onInterface, outgoing));
+            }
+        } catch (final SocketException e) {
+            netLog.error(e, "Failed to enumerate network interfaces");
+        }
+        return new ArrayList<>(result);
+    }
+
+    // The source address the system picks to reach the internet over IPv6; connecting a UDP socket sends nothing
+    private static String getOutgoingIpv6Address() {
+        try (DatagramSocket socket = new DatagramSocket()) {
+            socket.connect(InetAddress.getByName("2001:4860:4860::8888"), 53);
+            final InetAddress local = socket.getLocalAddress();
+            return local instanceof Inet6Address ? NetworkDiagnosis.withoutScope(local.getHostAddress()) : null;
+        } catch (final IOException | UncheckedIOException e) {
+            // No IPv6 route
+            return null;
         }
     }
 
