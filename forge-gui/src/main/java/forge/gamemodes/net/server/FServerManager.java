@@ -165,6 +165,7 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
     private volatile String routerWanAddress = null;
     // Released by the first UPnP result, so the network diagnosis can wait for a mapping still in progress
     private volatile CountDownLatch upnpResult = new CountDownLatch(0);
+    private volatile NatPmpClient natPmpGateway = null;
     // A lease lets the router drop the mapping on its own if Forge dies without removing it
     private static final int UPNP_LEASE_SECONDS = 3600;
     private static final int UPNP_ERROR_ONLY_PERMANENT_LEASES = 725;
@@ -359,6 +360,11 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
             Thread.currentThread().interrupt();
         }
         cancelUPnPLeaseRenewal();
+        final NatPmpClient natPmp = natPmpGateway;
+        if (natPmp != null) {
+            natPmp.mapTcp(port, 0);
+            natPmpGateway = null;
+        }
         if (upnpService != null) {
             try {
                 upnpService.shutdown();
@@ -846,7 +852,9 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
                         listener.setCompleted();
                         netLog.warn("UPnP: no gateway confirmed a mapping for port {} within {} seconds",
                                 port, TimeUnit.MILLISECONDS.toSeconds(UPNP_TIMEOUT_MILLIS));
-                        onUPnPResult(false);
+                        if (!mapWithNatPmp()) {
+                            onUPnPResult(false);
+                        }
                     }
                 }
             }, UPNP_TIMEOUT_MILLIS);
@@ -859,6 +867,39 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
             // while fatal Errors (OutOfMemoryError etc.) still propagate.
             netLog.error(e, "UPnP mapping unavailable");
         }
+    }
+
+    /**
+     * Fallback for routers without UPnP: NAT-PMP, which PCP routers also answer. Java cannot read the default
+     * gateway, so this tries the usual router address, the local address ending in .1.
+     */
+    private boolean mapWithNatPmp() {
+        final String local = getLocalAddress();
+        final int lastDot = local.lastIndexOf('.');
+        if (lastDot < 0 || local.substring(lastDot + 1).equals("1")) {
+            return false;
+        }
+        final NatPmpClient client;
+        try {
+            client = new NatPmpClient(InetAddress.getByName(local.substring(0, lastDot) + ".1"), NatPmpClient.DEFAULT_PORT);
+        } catch (final UnknownHostException e) {
+            return false;
+        }
+        final int granted = client.mapTcp(port, UPNP_LEASE_SECONDS);
+        if (granted <= 0) {
+            netLog.info("NAT-PMP: no mapping from {}", client.getGateway());
+            return false;
+        }
+        netLog.info("NAT-PMP: {} mapped port {} for {} seconds", client.getGateway(), port, granted);
+        natPmpGateway = client;
+        routerWanAddress = client.externalAddress();
+        scheduleUPnPLeaseRenewal(() -> {
+            if (client.mapTcp(port, UPNP_LEASE_SECONDS) <= 0) {
+                netLog.warn("NAT-PMP: could not renew the mapping for port {}", port);
+            }
+        });
+        onUPnPResult(true);
+        return true;
     }
 
     private void scheduleUPnPLeaseRenewal(final Runnable renewal) {
@@ -900,11 +941,12 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
 
     /**
      * Same as {@link #diagnoseNetwork()} with a public address already looked up, after waiting for a UPnP
-     * mapping still in progress. Blocks for up to the UPnP timeout, so call it off the UI thread.
+     * mapping still in progress. Blocks for up to 13 s, so call it off the UI thread.
      */
     public NetworkDiagnosis.Kind diagnoseNetwork(final String publicAddress) {
         try {
-            upnpResult.await(UPNP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+            // The NAT-PMP fallback runs after the UPnP timeout and takes up to 2 s more
+            upnpResult.await(UPNP_TIMEOUT_MILLIS + 3_000, TimeUnit.MILLISECONDS);
         } catch (final InterruptedException e) {
             Thread.currentThread().interrupt();
         }
