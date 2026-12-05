@@ -226,6 +226,7 @@ You will need to create a port forwarding rule like below (your router may not h
 - Go to [canyouseeme.org](http://canyouseeme.org) **from the host machine** while Forge is hosting.
 - Enter port **36743** and click "Check Port".
 - A **Success** message confirms the configuration is correct.
+- Run the check with any VPN off, and on macOS in a browser other than Safari or with iCloud Private Relay off. Otherwise the site tests the relay's or VPN's address instead of yours and reports a failure. The IP it shows should match the internet address on your router's status page.
 
 Share the external IP shown on that page with the client. Remember the client needs to enter it as **`IP:36743`** (e.g., `203.0.113.45:36743`).
 
