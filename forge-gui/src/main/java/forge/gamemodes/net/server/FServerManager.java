@@ -682,17 +682,9 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
         final String lower = ifName.toLowerCase();
         final String lowerDisplay = displayName.toLowerCase();
 
-        if (lower.startsWith("ham") || lowerDisplay.contains("hamachi")) {
-            return "Hamachi";
-        }
-        if (lower.startsWith("zt") || lowerDisplay.contains("zerotier")) {
-            return "ZeroTier";
-        }
-        if (isTailscaleAddress(ip)) {
-            return "Tailscale";
-        }
-        if (lower.startsWith("wg")) {
-            return "WireGuard";
+        final String privateNetworkApp = NetworkDiagnosis.privateNetworkApp(ifName, displayName, ip);
+        if (privateNetworkApp != null) {
+            return privateNetworkApp;
         }
         if ((lower.startsWith("tun") && !lower.startsWith("utun")) || lower.startsWith("tap")) {
             return "VPN (" + ifName + ")";
@@ -718,22 +710,34 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
         if (lower.startsWith("wl")) {
             return "Wi-Fi";
         }
-        if (lowerDisplay.contains("radmin")) {
-            return "Radmin VPN";
-        }
         return displayName;
     }
 
-    private static boolean isTailscaleAddress(final String ip) {
+    /** The first connected private network app on this host, such as Tailscale or ZeroTier, or null if none. */
+    public static NetworkDiagnosis.PrivateNetwork detectPrivateNetwork() {
         try {
-            final String[] parts = ip.split("\\.");
-            if (parts.length == 4) {
-                final int first = Integer.parseInt(parts[0]);
-                final int second = Integer.parseInt(parts[1]);
-                return first == 100 && second >= 64 && second <= 127;
+            final Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+            while (interfaces.hasMoreElements()) {
+                final NetworkInterface iface = interfaces.nextElement();
+                if (!iface.isUp() || iface.isLoopback()) {
+                    continue;
+                }
+                final Enumeration<InetAddress> addresses = iface.getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    final InetAddress addr = addresses.nextElement();
+                    if (addr instanceof Inet4Address) {
+                        final String ip = addr.getHostAddress();
+                        final String app = NetworkDiagnosis.privateNetworkApp(iface.getName(), iface.getDisplayName(), ip);
+                        if (app != null) {
+                            return new NetworkDiagnosis.PrivateNetwork(app, ip);
+                        }
+                    }
+                }
             }
-        } catch (final NumberFormatException ignored) { }
-        return false;
+        } catch (final SocketException e) {
+            netLog.error(e, "Failed to enumerate network interfaces");
+        }
+        return null;
     }
 
     private static final int EXTERNAL_ADDRESS_TIMEOUT_MILLIS = 5_000;

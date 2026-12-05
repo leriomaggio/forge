@@ -4,6 +4,7 @@ import forge.gamemodes.net.NetworkDiagnosis.Kind;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
+
 public class NetworkDiagnosisShould {
 
     @Test
@@ -40,5 +41,26 @@ public class NetworkDiagnosisShould {
         Assert.assertEquals(NetworkDiagnosis.classify("router.local", null), Kind.UNKNOWN);
         Assert.assertEquals(NetworkDiagnosis.classify("256.1.1.1", null), Kind.UNKNOWN);
         Assert.assertEquals(NetworkDiagnosis.classify("1.2.3", null), Kind.UNKNOWN);
+    }
+
+    @Test
+    public void nameTheAppFromItsInterfaceName() {
+        Assert.assertEquals(NetworkDiagnosis.privateNetworkApp("tailscale0", "tailscale0", "100.101.102.103"), "Tailscale");
+        Assert.assertEquals(NetworkDiagnosis.privateNetworkApp("eth3", "Tailscale Tunnel", "100.101.102.103"), "Tailscale");
+        Assert.assertEquals(NetworkDiagnosis.privateNetworkApp("ztabcdef12", "ztabcdef12", "10.147.17.5"), "ZeroTier");
+        Assert.assertEquals(NetworkDiagnosis.privateNetworkApp("wt0", "wt0", "100.90.1.2"), "NetBird");
+    }
+
+    @Test
+    public void labelAMacTunnelOnTheSharedRangeGenerically() {
+        Assert.assertEquals(NetworkDiagnosis.privateNetworkApp("utun4", "utun4", "100.101.102.103"),
+                NetworkDiagnosis.GENERIC_PRIVATE_NETWORK);
+        Assert.assertNull(NetworkDiagnosis.privateNetworkApp("utun4", "utun4", "10.8.0.2"));
+    }
+
+    @Test
+    public void treatACarrierAddressOnWiFiAsAnOrdinaryNetwork() {
+        Assert.assertNull(NetworkDiagnosis.privateNetworkApp("en0", "en0", "100.72.10.5"));
+        Assert.assertNull(NetworkDiagnosis.privateNetworkApp("en0", "en0", "192.168.0.175"));
     }
 }

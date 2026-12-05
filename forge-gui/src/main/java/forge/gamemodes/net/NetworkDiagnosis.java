@@ -1,6 +1,7 @@
 package forge.gamemodes.net;
 
 import java.util.Arrays;
+import java.util.Locale;
 
 /**
  * Works out from the host's addresses whether players outside its network can reach it directly.
@@ -18,7 +19,57 @@ public final class NetworkDiagnosis {
         UNKNOWN
     }
 
+    /** Label for a private network interface whose app Forge cannot name, such as a macOS utun. */
+    public static final String GENERIC_PRIVATE_NETWORK = "Private network";
+
+    /** A private network app's interface on this host: the app's name, or a generic label, and the address on it. */
+    public record PrivateNetwork(String label, String address) {
+    }
+
     private NetworkDiagnosis() {
+    }
+
+    /**
+     * The private network app behind an interface. Apps that give their interface a recognisable name are named;
+     * a tunnel interface with an address in 100.64.0.0/10 gets a generic label, since on macOS every app shows as
+     * utun. Returns null for an ordinary LAN, Wi-Fi or Ethernet interface, even one on a carrier's 100.64.0.0/10
+     * address, as with a phone hotspot.
+     */
+    public static String privateNetworkApp(final String ifName, final String displayName, final String ip) {
+        final String name = ifName.toLowerCase(Locale.ROOT);
+        final String display = displayName == null ? "" : displayName.toLowerCase(Locale.ROOT);
+        if (name.startsWith("tailscale") || display.contains("tailscale")) {
+            return "Tailscale";
+        }
+        if (name.startsWith("zt") || display.contains("zerotier")) {
+            return "ZeroTier";
+        }
+        if (name.startsWith("wt") || display.contains("netbird")) {
+            return "NetBird";
+        }
+        if (name.startsWith("ham") || display.contains("hamachi")) {
+            return "Hamachi";
+        }
+        if (display.contains("radmin")) {
+            return "Radmin VPN";
+        }
+        if (name.startsWith("wg")) {
+            return "WireGuard";
+        }
+        if ((name.startsWith("utun") || name.startsWith("tun")) && isSharedAddressSpace(ip)) {
+            return GENERIC_PRIVATE_NETWORK;
+        }
+        return null;
+    }
+
+    /** True for 100.64.0.0/10, which carriers use for CGNAT and private network apps such as Tailscale use too. */
+    public static boolean isSharedAddressSpace(final String address) {
+        final int[] octets = parseIpv4(address);
+        return octets != null && isSharedAddressSpace(octets);
+    }
+
+    private static boolean isSharedAddressSpace(final int[] octets) {
+        return octets[0] == 100 && (octets[1] & 0xC0) == 64;
     }
 
     /**
@@ -31,7 +82,7 @@ public final class NetworkDiagnosis {
             // Routers report 0.0.0.0 or a link-local address while their internet side is down
             return Kind.UNKNOWN;
         }
-        if (wan[0] == 100 && (wan[1] & 0xC0) == 64) {
+        if (isSharedAddressSpace(wan)) {
             return Kind.CGNAT;
         }
         if (wan[0] == 10 || (wan[0] == 172 && (wan[1] & 0xF0) == 16) || (wan[0] == 192 && wan[1] == 168)) {
