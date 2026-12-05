@@ -164,6 +164,9 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
     // A lease lets the router drop the mapping on its own if Forge dies without removing it
     private static final int UPNP_LEASE_SECONDS = 3600;
     private static final int UPNP_ERROR_ONLY_PERMANENT_LEASES = 725;
+    private static final int UPNP_ERROR_NOT_AUTHORIZED = 606;
+    private static final int UPNP_ERROR_CONFLICT_IN_MAPPING_ENTRY = 718;
+    private static final int UPNP_ERROR_NO_PORT_MAPS_AVAILABLE = 728;
     // Discovery plus the description fetch can take several seconds on slow routers
     private static final long UPNP_TIMEOUT_MILLIS = 10_000;
     // Not the server's own monitor: stopServer holds that while jupnp threads may be scheduling a renewal
@@ -839,6 +842,23 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
         return wan == null ? NetworkDiagnosis.Kind.UNKNOWN : NetworkDiagnosis.classify(wan, getExternalAddress());
     }
 
+    /** @param errorCode the router's UPnP error code, or -1 when the failure carried none */
+    private void onUPnPRefused(int errorCode) {
+        if (errorCode < 0) {
+            onUPnPResult(false);
+            return;
+        }
+        final String reason = switch (errorCode) {
+            case UPNP_ERROR_CONFLICT_IN_MAPPING_ENTRY -> localizer.getMessage("lblUPnPReasonConflict");
+            case UPNP_ERROR_NO_PORT_MAPS_AVAILABLE -> localizer.getMessage("lblUPnPReasonTableFull");
+            case UPNP_ERROR_NOT_AUTHORIZED -> localizer.getMessage("lblUPnPReasonNotAuthorized");
+            default -> localizer.getMessage("lblUPnPReasonCode", String.valueOf(errorCode));
+        };
+        if (lobbyListener != null) {
+            broadcast(MessageEvent.warning(localizer.getMessage("lblUPnPRefused", String.valueOf(port), reason)));
+        }
+    }
+
     private void onUPnPResult(boolean success) {
         if (success) {
             // A mapping on a router that is itself behind another NAT opens nothing to the internet
@@ -891,7 +911,11 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
                 error = addPortMapping(connectionService, controlPoint, portMapping);
             }
             if (error != 0) {
-                handleFailureMessage("Failed to add port mapping: " + portMapping + " (UPnP error " + error + ")");
+                netLog.warn("UPnP: router refused to map port {}, UPnP error {}", port, error);
+                if (!completed) {
+                    completed = true;
+                    onUPnPRefused(error);
+                }
                 return;
             }
             // super.beforeShutdown removes what is listed here, so the list must stay mutable
