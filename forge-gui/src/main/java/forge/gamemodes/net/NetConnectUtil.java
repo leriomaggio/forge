@@ -167,6 +167,19 @@ public class NetConnectUtil {
         netPrefs.save();
     }
 
+    private static final int TEST_CONNECTION_TIMEOUT_MILLIS = 5_000;
+
+    /** Tries to reach a "host[:port]" address the way joining would, without logging in. Call it off the UI thread. */
+    public static NetworkDiagnosis.Reachability testConnection(final String url) {
+        final URLValidator.HostPort hostPort = URLValidator.parseURL(url);
+        if (hostPort == null) {
+            return NetworkDiagnosis.Reachability.INVALID_ADDRESS;
+        }
+        final int port = hostPort.port() == -1
+                ? Integer.parseInt(ForgeNetPreferences.FNetPref.NET_PORT.getDefault()) : hostPort.port();
+        return NetworkDiagnosis.testConnection(hostPort.host(), port, TEST_CONNECTION_TIMEOUT_MILLIS);
+    }
+
     public static ChatMessage join(final String url, final IOnlineLobby onlineLobby, final IOnlineChatInterface chatInterface) {
         final IGuiGame gui = GuiBase.getInterface().getNewGuiGame();
         String hostname;

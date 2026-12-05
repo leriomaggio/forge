@@ -1,9 +1,13 @@
 package forge.gamemodes.net;
 
 import forge.gamemodes.net.NetworkDiagnosis.Kind;
+import forge.gamemodes.net.NetworkDiagnosis.Reachability;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 
 public class NetworkDiagnosisShould {
 
@@ -62,5 +66,28 @@ public class NetworkDiagnosisShould {
     public void treatACarrierAddressOnWiFiAsAnOrdinaryNetwork() {
         Assert.assertNull(NetworkDiagnosis.privateNetworkApp("en0", "en0", "100.72.10.5"));
         Assert.assertNull(NetworkDiagnosis.privateNetworkApp("en0", "en0", "192.168.0.175"));
+    }
+
+    @Test(timeOut = 10_000)
+    public void reachAPortThatSomethingListensOn() throws IOException {
+        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            Assert.assertEquals(NetworkDiagnosis.testConnection("127.0.0.1", server.getLocalPort(), 2_000), Reachability.REACHED);
+        }
+    }
+
+    @Test(timeOut = 10_000)
+    public void reportARefusalWhenNothingListens() throws IOException {
+        final int port;
+        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            port = server.getLocalPort();
+        }
+        Assert.assertEquals(NetworkDiagnosis.testConnection("127.0.0.1", port, 2_000), Reachability.REFUSED);
+    }
+
+    @Test(timeOut = 10_000)
+    public void reportAnUnknownHostOrABadAddress() {
+        Assert.assertEquals(NetworkDiagnosis.testConnection("no-such-host.invalid", 36743, 2_000), Reachability.UNKNOWN_HOST);
+        Assert.assertEquals(NetworkDiagnosis.testConnection("", 36743, 2_000), Reachability.INVALID_ADDRESS);
+        Assert.assertEquals(NetworkDiagnosis.testConnection("127.0.0.1", 0, 2_000), Reachability.INVALID_ADDRESS);
     }
 }

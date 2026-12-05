@@ -1,5 +1,12 @@
 package forge.gamemodes.net;
 
+import java.io.IOException;
+import java.net.ConnectException;
+import java.net.InetSocketAddress;
+import java.net.NoRouteToHostException;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.util.Arrays;
 import java.util.Locale;
 
@@ -26,7 +33,42 @@ public final class NetworkDiagnosis {
     public record PrivateNetwork(String label, String address) {
     }
 
+    public enum Reachability {
+        /** Something accepted the connection on that port. */
+        REACHED,
+        /** The machine answered but nothing listens on that port: Forge is not hosting, or a different port. */
+        REFUSED,
+        /** No answer: a router or firewall on the way drops the connection. */
+        TIMED_OUT,
+        /** This device has no network path to that address. */
+        NO_ROUTE,
+        UNKNOWN_HOST,
+        INVALID_ADDRESS
+    }
+
     private NetworkDiagnosis() {
+    }
+
+    /** Opens and closes a TCP connection without speaking the netplay protocol. Blocks for up to the timeout. */
+    public static Reachability testConnection(final String host, final int port, final int timeoutMillis) {
+        if (host == null || host.isEmpty() || port < 1 || port > 65535) {
+            return Reachability.INVALID_ADDRESS;
+        }
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(host, port), timeoutMillis);
+            return Reachability.REACHED;
+        } catch (final UnknownHostException e) {
+            return Reachability.UNKNOWN_HOST;
+        } catch (final SocketTimeoutException e) {
+            return Reachability.TIMED_OUT;
+        } catch (final NoRouteToHostException e) {
+            return Reachability.NO_ROUTE;
+        } catch (final ConnectException e) {
+            return Reachability.REFUSED;
+        } catch (final IOException | IllegalArgumentException e) {
+            // "Network is unreachable" and similar arrive as a plain SocketException
+            return Reachability.NO_ROUTE;
+        }
     }
 
     /**
