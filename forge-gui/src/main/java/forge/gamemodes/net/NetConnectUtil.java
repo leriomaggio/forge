@@ -167,8 +167,10 @@ public class NetConnectUtil {
         }
 
         final String rememberedUrl = netPrefs.getPref(ForgeNetPreferences.FNetPref.NET_LAST_COPIED_URL);
+        // With suggestions off, Forge does not look for a private network app at all
         final NetworkDiagnosis.Advice advice = NetworkDiagnosis.advise(
-                FServerManager.getInstance().diagnoseNetwork(externalAddress), FServerManager.detectPrivateNetwork());
+                FServerManager.getInstance().diagnoseNetwork(externalAddress),
+                suggestsPrivateNetworks() ? FServerManager.detectPrivateNetwork() : null);
         int starIndex = urls.indexOf(rememberedUrl);
         if (starIndex < 0) {
             // Copy the address the advice points to: the private network when the direct route is in doubt and one is up
@@ -238,7 +240,11 @@ public class NetConnectUtil {
                     localizer.getMessage("lblOptionForwardManually", hostedPort(), FServerManager.getLocalAddress()));
             case PRIVATE_NETWORK -> { }
         }
-        if (addresses.advice.route() != NetworkDiagnosis.Route.DIRECT) {
+        if (!suggestsPrivateNetworks()) {
+            if (addresses.advice.route() == NetworkDiagnosis.Route.PRIVATE_NETWORK) {
+                options.add(localizer.getMessage("lblOptionSamePrivateNetwork"));
+            }
+        } else if (addresses.advice.route() != NetworkDiagnosis.Route.DIRECT) {
             final NetworkDiagnosis.PrivateNetwork privateNetwork = addresses.advice.privateNetwork();
             if (privateNetwork == null) {
                 options.add(localizer.getMessage("lblOptionPrivateNetwork"));
@@ -263,7 +269,12 @@ public class NetConnectUtil {
 
     /** Whether to offer the private network guide: the direct route cannot work, or may not. */
     public static boolean shouldOfferPrivateNetworkGuide(final NetworkDiagnosis.Advice advice) {
-        return advice.route() != NetworkDiagnosis.Route.DIRECT;
+        return suggestsPrivateNetworks() && advice.route() != NetworkDiagnosis.Route.DIRECT;
+    }
+
+    /** Whether the host wants private network apps offered as a way to play; see the network settings. */
+    public static boolean suggestsPrivateNetworks() {
+        return FModel.getNetPreferences().getPrefBoolean(ForgeNetPreferences.FNetPref.NET_SUGGEST_PRIVATE_NETWORKS);
     }
 
     /** The short version of the private network guide; the wiki page has the full one. */
@@ -353,8 +364,13 @@ public class NetConnectUtil {
     // A timeout or missing route usually means the host's network does not let players in, or the private network is not up
     private static void appendUnreachableHint(final StringBuilder sb, final String hostname) {
         sb.append("\n\n");
-        sb.append(Localizer.getInstance().getMessage(NetworkDiagnosis.isSharedAddressSpace(hostname)
-                ? "lblUnreachablePrivateNetworkHint" : "lblUnreachableHostHint"));
+        final String hint;
+        if (NetworkDiagnosis.isSharedAddressSpace(hostname)) {
+            hint = "lblUnreachablePrivateNetworkHint";
+        } else {
+            hint = suggestsPrivateNetworks() ? "lblUnreachableHostHint" : "lblUnreachableHostHintNoSuggestion";
+        }
+        sb.append(Localizer.getInstance().getMessage(hint));
     }
 
     private static String getConnectionErrorMessage(Exception ex, String hostname, int port) {

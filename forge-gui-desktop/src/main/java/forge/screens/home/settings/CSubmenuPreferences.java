@@ -221,6 +221,7 @@ public enum CSubmenuPreferences implements ICDoc {
         initializeCardDownloadLanguageComboBox();
         initializeAutoUpdaterComboBox();
         initializeServerUPnPComboBox();
+        initializeSuggestPrivateNetworks();
         initializeMulliganRuleComboBox();
         initializeAiProfilesComboBox();
         initializeAiSideboardingModeComboBox();
@@ -472,6 +473,17 @@ public enum CSubmenuPreferences implements ICDoc {
         } else {
             FModel.getMagicDb().setPreferredLanguageAvailability((setCode, cn) -> CdnUuidCache.isAvailableInLanguage(setCode, cn, langCode));
         }
+    }
+
+    // A network preference, so it is not in lstControls, which holds FPref checkboxes only
+    private void initializeSuggestPrivateNetworks() {
+        final JCheckBox checkBox = view.getCbSuggestPrivateNetworks();
+        checkBox.setSelected(netPrefs.getPrefBoolean(ForgeNetPreferences.FNetPref.NET_SUGGEST_PRIVATE_NETWORKS));
+        checkBox.addItemListener(e -> {
+            if (updating) { return; }
+            netPrefs.setPref(ForgeNetPreferences.FNetPref.NET_SUGGEST_PRIVATE_NETWORKS, String.valueOf(checkBox.isSelected()));
+            netPrefs.save();
+        });
     }
 
     private void initializeServerUPnPComboBox() {

@@ -912,6 +912,9 @@ public class SettingsPage extends TabPage<SettingsScreen> {
             Forge.getLocalizer().getMessage("lblUPnPTitle"),
             Forge.getLocalizer().getMessage("nlServerUPnPOptions"),
             ForgeConstants.getUPnPPreferenceMapping()), 8);
+        lstSettings.addItem(new BooleanSetting(ForgeNetPreferences.FNetPref.NET_SUGGEST_PRIVATE_NETWORKS,
+            Forge.getLocalizer().getMessage("cbSuggestPrivateNetworks"),
+            Forge.getLocalizer().getMessage("nlSuggestPrivateNetworks")), 8);
         lstSettings.addItem(new IntegerSelectSetting(
             ForgeNetPreferences.FNetPref.NET_AFK_TIMEOUT,
             Forge.getLocalizer().getMessage("lblAfkTimeout"),
@@ -971,7 +974,7 @@ public class SettingsPage extends TabPage<SettingsScreen> {
     }
 
     private class BooleanSetting extends Setting {
-        public BooleanSetting(FPref pref0, String label0, String description0) {
+        public BooleanSetting(IPreferences.IPref pref0, String label0, String description0) {
             super(pref0, label0, description0);
         }
 
