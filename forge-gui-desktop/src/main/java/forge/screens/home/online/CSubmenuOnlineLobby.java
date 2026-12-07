@@ -133,9 +133,18 @@ public enum CSubmenuOnlineLobby implements ICDoc, IMenuProvider {
         for (int i = 0; i < addresses.urls.size(); i++) {
             final String url = addresses.urls.get(i);
             final String label = (i == addresses.starIndex) ? addresses.labels.get(i) + " \u2605" : addresses.labels.get(i);
-            panel.add(new FLabel.Builder().text(label).fontSize(12).fontAlign(SwingConstants.LEFT).build(), "growx");
-            panel.add(new FLabel.Builder().text(url).fontSize(12).fontAlign(SwingConstants.LEFT).build(), "growx");
+            final FLabel lblName = new FLabel.Builder().text(label).fontSize(12).fontAlign(SwingConstants.LEFT).build();
+            final FLabel lblUrl = new FLabel.Builder().text(url).fontSize(12).fontAlign(SwingConstants.LEFT).build();
+            panel.add(lblName, "growx");
+            panel.add(lblUrl, "growx");
             final FButton btnCopy = new FButton(localizer.getMessage("lblCopy"));
+            // Greyed out, not hidden, so the host sees the address exists but players cannot use it
+            if (addresses.isUnreachable(i)) {
+                final FSkin.SkinColor dimmed = FSkin.getColor(FSkin.Colors.CLR_TEXT).alphaColor(100);
+                lblName.setForeground(dimmed);
+                lblUrl.setForeground(dimmed);
+                btnCopy.setEnabled(false);
+            }
             btnCopy.setFont(FSkin.getFont(11));
             btnCopy.addActionListener(e -> {
                 copyToClipboard(url);

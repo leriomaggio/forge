@@ -129,11 +129,16 @@ public final class ServerAddressesDialog {
 
             for (int i = 0; i < n; i++) {
                 final String url = addresses.urls.get(i);
+                // Greyed out, not hidden, so the host sees the address exists but players cannot use it
+                final boolean unreachable = addresses.isUnreachable(i);
+                final FSkinColor textColor = unreachable
+                        ? FSkinColor.get(FSkinColor.Colors.CLR_TEXT).alphaColor(0.4f)
+                        : FSkinColor.get(FSkinColor.Colors.CLR_TEXT);
                 final FLabel.Builder labelBuilder = new FLabel.Builder()
                         .text(addresses.labels.get(i))
                         .font(labelFont)
                         .align(Align.left)
-                        .textColor(FSkinColor.get(FSkinColor.Colors.CLR_TEXT));
+                        .textColor(textColor);
                 if (i == addresses.starIndex) {
                     labelBuilder.icon(FSkinImage.STAR_FILLED).iconScaleFactor(1f);
                 }
@@ -142,7 +147,7 @@ public final class ServerAddressesDialog {
                         .text(url)
                         .font(urlFont)
                         .align(Align.left)
-                        .textColor(FSkinColor.get(FSkinColor.Colors.CLR_TEXT))
+                        .textColor(textColor)
                         .build());
                 final FButton btnCopy = new FButton(localizer.getMessage("lblCopy"));
                 btnCopy.setCommand(e -> {
@@ -152,6 +157,7 @@ public final class ServerAddressesDialog {
                         holder[0].hide();
                     }
                 });
+                btnCopy.setEnabled(!unreachable);
                 copyButtons[i] = add(btnCopy);
             }
 

@@ -133,14 +133,23 @@ public class NetConnectUtil {
         public final NetworkDiagnosis.Advice advice;
         /** The address the host's router reported on its internet side, or null; the target of an outer router forward. */
         public final String routerWanAddress;
+        /** The External (WAN) row, or -1 when the public address lookup failed. */
+        private final int externalIndex;
 
         ServerAddressList(final List<String> labels, final List<String> urls, final int starIndex,
-                final NetworkDiagnosis.Advice advice, final String routerWanAddress) {
+                final NetworkDiagnosis.Advice advice, final String routerWanAddress, final int externalIndex) {
             this.labels = labels;
             this.urls = urls;
             this.starIndex = starIndex;
             this.advice = advice;
             this.routerWanAddress = routerWanAddress;
+            this.externalIndex = externalIndex;
+        }
+
+        /** True for the external address when the provider or a mobile network blocks incoming connections. */
+        public boolean isUnreachable(final int index) {
+            return index == externalIndex && externalIndex >= 0
+                    && advice.route() == NetworkDiagnosis.Route.PRIVATE_NETWORK;
         }
     }
 
@@ -171,19 +180,24 @@ public class NetConnectUtil {
             urls.add("[" + ipv6 + "]:" + port);
         }
 
+        final int externalIndex = externalAddress != null ? 0 : -1;
+        final boolean externalUnreachable = externalIndex >= 0 && advice.route() == NetworkDiagnosis.Route.PRIVATE_NETWORK;
         final String rememberedUrl = netPrefs.getPref(ForgeNetPreferences.FNetPref.NET_LAST_COPIED_URL);
         int starIndex = urls.indexOf(rememberedUrl);
-        if (starIndex < 0) {
-            // Copy the address the advice points to: the private network when the direct route is in doubt and one is up
+        if (starIndex < 0 || (externalUnreachable && starIndex == externalIndex)) {
+            // Suggest the address the advice points to: the private network when the direct route is in doubt and one is up
             final int privateIndex = advice.privateNetwork() == null
                     ? -1 : urls.indexOf(advice.privateNetwork().address() + ":" + port);
             if (advice.preferPrivateNetworkAddress() && privateIndex >= 0) {
                 starIndex = privateIndex;
             } else {
-                starIndex = urls.isEmpty() ? -1 : 0;
+                // Otherwise the first address players can use, which skips an unreachable external one
+                final int first = externalUnreachable ? 1 : 0;
+                starIndex = urls.size() > first ? first : -1;
             }
         }
-        return new ServerAddressList(labels, urls, starIndex, advice, FServerManager.getInstance().getRouterWanAddress());
+        return new ServerAddressList(labels, urls, starIndex, advice,
+                FServerManager.getInstance().getRouterWanAddress(), externalIndex);
     }
 
     public static void rememberCopiedServerUrl(final String url) {
