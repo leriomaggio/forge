@@ -165,6 +165,11 @@ public enum CDeckEditorUI implements ICDoc {
         syncFormatDropdown();
     }
 
+    /** The legality format the catalogue is limited to, such as Modern, or null for none. */
+    public GameFormat getEditorFormat() {
+        return editorFormat;
+    }
+
     /** A deck file does not record a format, so an opened deck starts with every card in the catalogue. */
     public void clearEditorFormat() {
         if (editorFormat == null) { return; }

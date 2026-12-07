@@ -24,6 +24,7 @@ import forge.screens.deckeditor.DeckImport;
 import forge.screens.deckeditor.SEditorIO;
 import forge.screens.deckeditor.views.VCurrentDeck;
 import forge.screens.testdeck.TestDeckDialog;
+import forge.screens.testdeck.TestDeckFormat;
 import forge.screens.testdeck.TestDeckLauncher;
 import forge.screens.testdeck.TestDeckSettings;
 import forge.toolbox.FOptionPane;
@@ -119,9 +120,10 @@ public enum CCurrentDeck implements ICDoc {
             }
         }
         final Deck deck = controller.getModel();
-        final TestDeckSettings settings = TestDeckDialog.show(deck, editor.getGameType());
+        final TestDeckFormat format = new TestDeckFormat(editor.getGameType(), CDeckEditorUI.SINGLETON_INSTANCE.getEditorFormat());
+        final TestDeckSettings settings = TestDeckDialog.show(deck, format);
         if (settings != null) {
-            TestDeckLauncher.start(deck, editor.getGameType(), settings);
+            TestDeckLauncher.start(deck, format, settings);
         }
     }
 

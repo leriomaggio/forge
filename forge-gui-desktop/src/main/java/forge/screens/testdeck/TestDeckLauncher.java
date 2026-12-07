@@ -1,6 +1,5 @@
 package forge.screens.testdeck;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -20,14 +19,15 @@ import forge.gamemodes.gauntlet.GauntletUtil;
 import forge.gamemodes.match.HostedMatch;
 import forge.gui.GuiBase;
 import forge.gui.SOverlayUtils;
+import forge.model.FModel;
 import forge.player.GamePlayerUtil;
 import forge.toolbox.FOptionPane;
 import forge.util.Localizer;
 import forge.util.MyRandom;
 
 /**
- * Starts a deck test: one match against a chosen or random opponent, or a quick gauntlet.
- * Constructed decks use the quick gauntlet and its deck sources, Commander decks the commander ones.
+ * Starts a deck test: one match against a chosen or random opponent, or a gauntlet of random opponents.
+ * Opponents are drawn as {@link TestDeckFormat} says, so they match the format the deck is tested as.
  */
 public final class TestDeckLauncher {
     /** Every test gauntlet is saved under this name, after the gauntlet prefix, replacing the last one. */
@@ -37,21 +37,29 @@ public final class TestDeckLauncher {
     }
 
     /** Starts a test of {@code deck} played as {@code format}. Must be called on the UI thread. */
-    public static void start(final Deck deck, final GameType format, final TestDeckSettings settings) {
-        if (settings.mode() == TestDeckSettings.Mode.GAUNTLET
-                && format != GameType.Constructed && format != GameType.Commander) {
-            throw new IllegalArgumentException("No gauntlet for " + format);
+    public static void start(final Deck deck, final TestDeckFormat format, final TestDeckSettings settings) {
+        final boolean gauntlet = settings.mode() == TestDeckSettings.Mode.GAUNTLET;
+        if (gauntlet && !format.allowsGauntlet()) {
+            throw new IllegalArgumentException("No gauntlet for " + format.displayName());
         }
         // the match keeps its own copy, so editing the deck while it is played changes nothing
         final Deck testDeck = new Deck(deck);
 
-        Deck opponentDeck = null;
-        if (settings.mode() == TestDeckSettings.Mode.ONE_OPPONENT) {
-            opponentDeck = settings.opponentDeck() != null ? settings.opponentDeck() : randomOpponent(format, settings.sources());
-            if (opponentDeck == null) {
-                showNoOpponent();
-                return;
+        final List<GauntletUtil.Opponent> opponents = new ArrayList<>();
+        if (!gauntlet && settings.opponentDeck() != null) {
+            opponents.add(new GauntletUtil.Opponent(settings.opponentDeck(), settings.opponentDeck().getName()));
+        } else {
+            for (int i = gauntlet ? settings.opponents() : 1; i > 0; i--) {
+                final GauntletUtil.Opponent opponent = randomOpponent(format, settings.sources());
+                if (opponent != null) {
+                    opponents.add(opponent);
+                }
             }
+        }
+        if (opponents.isEmpty()) {
+            final Localizer localizer = Localizer.getInstance();
+            FOptionPane.showErrorDialog(localizer.getMessage("lblTestDeckNoOpponent"), localizer.getMessage("lblTestDeck"));
+            return;
         }
 
         SwingUtilities.invokeLater(() -> {
@@ -60,32 +68,31 @@ public final class TestDeckLauncher {
         });
         try {
             TestDeckSession.started();
-            if (opponentDeck != null) {
-                startMatch(testDeck, opponentDeck, format, settings.gamesPerMatch());
+            if (gauntlet) {
+                startGauntlet(testDeck, format, opponents);
             } else {
-                startGauntlet(testDeck, format, settings);
+                startMatch(testDeck, opponents.get(0).deck(), format.gameType(), settings.gamesPerMatch());
             }
         } finally {
             SwingUtilities.invokeLater(SOverlayUtils::hideOverlay);
         }
     }
 
-    private static Deck randomOpponent(final GameType format, final List<DeckType> sources) {
+    /** Draws an opponent from a random source, trying the others when that one has no deck. */
+    private static GauntletUtil.Opponent randomOpponent(final TestDeckFormat format, final List<DeckType> sources) {
         final List<DeckType> order = new ArrayList<>(sources);
         Collections.shuffle(order, MyRandom.getRandom());
         for (final DeckType type : order) {
-            final GauntletUtil.Opponent opponent = format == GameType.Constructed
-                    ? GauntletUtil.createQuickOpponent(type, null)
-                    : GauntletUtil.createCommanderOpponent(type);
+            final GauntletUtil.Opponent opponent = format.opponent(type);
             if (opponent != null) {
-                return opponent.deck();
+                return opponent;
             }
         }
         return null;
     }
 
-    private static void startMatch(final Deck deck, final Deck opponentDeck, final GameType format, final int gamesPerMatch) {
-        final Set<GameType> variants = format == GameType.Constructed ? EnumSet.noneOf(GameType.class) : EnumSet.of(format);
+    private static void startMatch(final Deck deck, final Deck opponentDeck, final GameType gameType, final int gamesPerMatch) {
+        final Set<GameType> variants = gameType == GameType.Constructed ? EnumSet.noneOf(GameType.class) : EnumSet.of(gameType);
         final RegisteredPlayer human = RegisteredPlayer.forVariants(2, variants, deck, null, false, null, null)
                 .setPlayer(GamePlayerUtil.getGuiPlayer());
         final RegisteredPlayer ai = RegisteredPlayer.forVariants(2, variants, opponentDeck, null, false, null, null)
@@ -101,20 +108,28 @@ public final class TestDeckLauncher {
         match.startMatch(rules, variants, players, human, GuiBase.getInterface().getNewGuiGame());
     }
 
-    private static void startGauntlet(final Deck deck, final GameType format, final TestDeckSettings settings) {
-        final boolean commander = format == GameType.Commander;
-        final GauntletData gauntlet = commander
-                ? GauntletUtil.createCommanderGauntlet(deck, settings.opponents(), settings.sources(), null)
-                : GauntletUtil.createQuickGauntlet(deck, settings.opponents(), settings.sources(), null);
-        if (gauntlet.getDecks().isEmpty()) {
-            GauntletIO.getGauntletFile(gauntlet).delete();
-            showNoOpponent();
-            return;
+    /**
+     * Builds the gauntlet here rather than with GauntletUtil, so its opponents match a legality format too.
+     * It is saved in one slot, Quick_Test or Commander_Test, replacing the last test.
+     */
+    private static void startGauntlet(final Deck deck, final TestDeckFormat format, final List<GauntletUtil.Opponent> opponents) {
+        final boolean commander = format.gameType() == GameType.Commander;
+        final GauntletData gauntlet = new GauntletData(commander);
+        gauntlet.setName((commander ? GauntletIO.PREFIX_COMMANDER : GauntletIO.PREFIX_QUICK) + SAVE_SLOT);
+        final List<Deck> decks = new ArrayList<>();
+        final List<String> eventNames = new ArrayList<>();
+        for (final GauntletUtil.Opponent opponent : opponents) {
+            decks.add(opponent.deck());
+            eventNames.add(opponent.eventName());
         }
-        useSaveSlot(gauntlet, commander ? GauntletIO.PREFIX_COMMANDER : GauntletIO.PREFIX_QUICK);
+        gauntlet.setDecks(decks);
+        gauntlet.setEventNames(eventNames);
+        gauntlet.setUserDeck(deck);
+        FModel.setGauntletData(gauntlet);
+        gauntlet.reset(); // saves it, over the last test's save
         TestDeckSession.gauntletStarted(gauntlet);
 
-        final Deck firstOpponent = gauntlet.getDecks().get(gauntlet.getCompleted());
+        final Deck firstOpponent = decks.get(0);
         final RegisteredPlayer human = (commander ? RegisteredPlayer.forCommander(deck) : new RegisteredPlayer(deck))
                 .setPlayer(GamePlayerUtil.getGuiPlayer());
         final RegisteredPlayer ai = (commander ? RegisteredPlayer.forCommander(firstOpponent) : new RegisteredPlayer(firstOpponent))
@@ -123,21 +138,5 @@ public final class TestDeckLauncher {
         players.add(human);
         players.add(ai);
         gauntlet.startRound(players, human);
-    }
-
-    /** Moves the gauntlet's save onto the test slot, so tests do not pile up numbered saves. */
-    private static void useSaveSlot(final GauntletData gauntlet, final String prefix) {
-        final String slot = prefix + SAVE_SLOT;
-        final File previous = GauntletIO.getGauntletFile(slot);
-        // renaming onto an existing file fails on Windows, so the old test goes first
-        if (previous.exists() && !previous.delete()) {
-            return;
-        }
-        gauntlet.rename(slot);
-    }
-
-    private static void showNoOpponent() {
-        final Localizer localizer = Localizer.getInstance();
-        FOptionPane.showErrorDialog(localizer.getMessage("lblTestDeckNoOpponent"), localizer.getMessage("lblTestDeck"));
     }
 }

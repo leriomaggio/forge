@@ -3,8 +3,8 @@ package forge.screens.testdeck;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +19,6 @@ import forge.deck.DeckProxy;
 import forge.deck.DeckSection;
 import forge.deck.DeckType;
 import forge.deckchooser.FDeckChooser;
-import forge.game.GameType;
 import forge.gui.FThreads;
 import forge.gui.UiCommand;
 import forge.item.PaperCard;
@@ -39,25 +38,16 @@ import net.miginfocom.swing.MigLayout;
  * where opponents come from, and how long a match is. Remembers the last choices per format.
  */
 public final class TestDeckDialog {
-    private static final List<DeckType> CONSTRUCTED_SOURCES = List.of(
-            DeckType.CUSTOM_DECK, DeckType.PRECONSTRUCTED_DECK, DeckType.THEME_DECK, DeckType.QUEST_OPPONENT_DECK,
-            DeckType.COLOR_DECK, DeckType.STANDARD_COLOR_DECK, DeckType.MODERN_COLOR_DECK, DeckType.PAUPER_COLOR_DECK);
-    private static final List<DeckType> CARDGEN_SOURCES = List.of(
-            DeckType.STANDARD_CARDGEN_DECK, DeckType.PIONEER_CARDGEN_DECK, DeckType.HISTORIC_CARDGEN_DECK,
-            DeckType.MODERN_CARDGEN_DECK, DeckType.LEGACY_CARDGEN_DECK, DeckType.VINTAGE_CARDGEN_DECK,
-            DeckType.PAUPER_CARDGEN_DECK);
-    private static final List<DeckType> COMMANDER_SOURCES = List.of(
-            DeckType.COMMANDER_DECK, DeckType.PRECON_COMMANDER_DECK, DeckType.RANDOM_COMMANDER_DECK);
     private static final Set<DeckType> DEFAULT_SOURCES = EnumSet.of(
             DeckType.CUSTOM_DECK, DeckType.PRECONSTRUCTED_DECK,
             DeckType.PRECON_COMMANDER_DECK, DeckType.RANDOM_COMMANDER_DECK);
     private static final int DEFAULT_OPPONENTS = 3;
 
     /** The last choices for each format, kept while Forge runs. */
-    private static final Map<GameType, TestDeckSettings> LAST = new EnumMap<>(GameType.class);
+    private static final Map<TestDeckFormat, TestDeckSettings> LAST = new HashMap<>();
 
     private final Localizer localizer = Localizer.getInstance();
-    private final GameType format;
+    private final TestDeckFormat format;
     private final JPanel panel = new JPanel(new MigLayout("insets 0, gap 0, wrap 1"));
     private final FRadioButton rbOneOpponent;
     private final FRadioButton rbGauntlet;
@@ -74,28 +64,27 @@ public final class TestDeckDialog {
     private FOptionPane optionPane;
 
     /** Shows the dialog for testing {@code deck} as {@code format}; returns the choices, or null if cancelled. */
-    public static TestDeckSettings show(final Deck deck, final GameType format) {
+    public static TestDeckSettings show(final Deck deck, final TestDeckFormat format) {
         return new TestDeckDialog(deck, format).show();
     }
 
-    private TestDeckDialog(final Deck deck, final GameType format) {
+    private TestDeckDialog(final Deck deck, final TestDeckFormat format) {
         this.format = format;
         final TestDeckSettings last = LAST.get(format);
         panel.setOpaque(false);
 
         panel.add(new FLabel.Builder().text(deck.getName()).fontSize(16).fontStyle(Font.BOLD).build(), "growx");
         panel.add(new FLabel.Builder().text(summary(deck)).fontSize(13).build(), "growx, gapbottom 6");
-        final String problem = format.getDeckFormat().getDeckConformanceProblem(deck);
+        final String problem = format.legalityProblem(deck);
         if (problem != null) {
-            panel.add(new FLabel.Builder().text(localizer.getMessage("lblTestDeckNotLegal", format.toString(), problem))
+            panel.add(new FLabel.Builder().text(localizer.getMessage("lblTestDeckNotLegal", format.displayName(), problem))
                     .fontSize(13).build(), "growx, gapbottom 6");
         }
 
         rbOneOpponent = new FRadioButton(localizer.getMessage("lblTestOneOpponent"));
         rbGauntlet = new FRadioButton(localizer.getMessage("lblTestGauntlet"));
         group(rbOneOpponent, rbGauntlet);
-        final boolean gauntletAllowed = format == GameType.Constructed || format == GameType.Commander;
-        if (!gauntletAllowed) {
+        if (!format.allowsGauntlet()) {
             rbGauntlet.setEnabled(false);
             rbGauntlet.setToolTipText(localizer.getMessage("lblTestGauntletUnavailable"));
         }
@@ -124,11 +113,13 @@ public final class TestDeckDialog {
         opponentsRow.add(spnOpponents, "w 60px!, h 26px!");
         panel.add(opponentsRow, "gapbottom 6");
 
-        addHeading("lblTestOpponentSources");
+        panel.add(new FLabel.Builder().fontSize(13).fontStyle(Font.BOLD).text(format.legality() == null
+                ? localizer.getMessage("lblTestOpponentSources")
+                : localizer.getMessage("lblTestOpponentSourcesLegal", format.displayName())).build(), "gapbottom 2");
         final JPanel sourcesPanel = new JPanel(new MigLayout("insets 0, gap 12 2, wrap 2"));
         sourcesPanel.setOpaque(false);
-        for (final DeckType type : sourcesFor(format)) {
-            final FCheckBox box = new FCheckBox(type.toString());
+        for (final DeckType type : format.sources()) {
+            final FCheckBox box = new FCheckBox(format.sourceLabel(type));
             box.addItemListener(e -> update());
             sourceBoxes.put(type, box);
             sourcesPanel.add(box);
@@ -167,26 +158,15 @@ public final class TestDeckDialog {
 
     private String summary(final Deck deck) {
         final int main = deck.getMain().countAll();
-        if (format == GameType.Constructed) {
+        if (format.isConstructed()) {
             final int side = deck.has(DeckSection.Sideboard) ? deck.get(DeckSection.Sideboard).countAll() : 0;
-            return localizer.getMessage("lblTestDeckSummary", format.toString(), main, side);
+            return localizer.getMessage("lblTestDeckSummary", format.displayName(), main, side);
         }
         final List<String> names = new ArrayList<>();
         for (final PaperCard commander : deck.getCommanders()) {
             names.add(commander.getName());
         }
-        return localizer.getMessage("lblTestDeckSummaryCommander", format.toString(), String.join(", ", names), main);
-    }
-
-    private static List<DeckType> sourcesFor(final GameType format) {
-        if (format != GameType.Constructed) {
-            return COMMANDER_SOURCES;
-        }
-        final List<DeckType> sources = new ArrayList<>(CONSTRUCTED_SOURCES);
-        if (FModel.isdeckGenMatrixLoaded()) {
-            sources.addAll(CARDGEN_SOURCES);
-        }
-        return sources;
+        return localizer.getMessage("lblTestDeckSummaryCommander", format.displayName(), String.join(", ", names), main);
     }
 
     private void restore(final TestDeckSettings last) {
@@ -207,10 +187,11 @@ public final class TestDeckDialog {
      * and AI status as it paints, which can take seconds with many decks, so that is done now in the background.
      */
     private void prepareOpponentChooser() {
-        final boolean commander = format != GameType.Constructed;
-        opponentChooser = new FDeckChooser(null, true, commander ? GameType.Commander : GameType.Constructed, commander);
-        opponentChooser.initialize(commander ? DeckType.COMMANDER_DECK : DeckType.CUSTOM_DECK);
+        opponentChooser = new FDeckChooser(null, true, format.gameType(), !format.isConstructed());
+        opponentChooser.initialize(format.myDecksType());
         opponentChooser.populate();
+        // only decks legal in the format, as the lobby's deck lists do
+        opponentChooser.getLstDecks().setRequiredFormat(format.legality());
         final List<DeckProxy> decks = opponentChooser.getLstDecks().getPool().toFlatList();
         FThreads.invokeInBackgroundThread(() -> {
             for (final DeckProxy proxy : decks) {
