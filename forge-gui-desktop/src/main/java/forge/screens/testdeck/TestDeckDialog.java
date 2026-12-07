@@ -48,6 +48,7 @@ public final class TestDeckDialog {
 
     private final Localizer localizer = Localizer.getInstance();
     private final TestDeckFormat format;
+    private final boolean useGamesInMatch;
     private final JPanel panel = new JPanel(new MigLayout("insets 0, gap 0, wrap 1"));
     private final FRadioButton rbOneOpponent;
     private final FRadioButton rbGauntlet;
@@ -65,11 +66,20 @@ public final class TestDeckDialog {
 
     /** Shows the dialog for testing {@code deck} as {@code format}; returns the choices, or null if cancelled. */
     public static TestDeckSettings show(final Deck deck, final TestDeckFormat format) {
-        return new TestDeckDialog(deck, format).show();
+        return show(deck, format, false);
     }
 
-    private TestDeckDialog(final Deck deck, final TestDeckFormat format) {
+    /**
+     * As {@link #show(Deck, TestDeckFormat)}; with {@code useGamesInMatch}, as from the lobby, a single match too
+     * is as long as the Games in match setting, which the lobby shows next to Start.
+     */
+    public static TestDeckSettings show(final Deck deck, final TestDeckFormat format, final boolean useGamesInMatch) {
+        return new TestDeckDialog(deck, format, useGamesInMatch).show();
+    }
+
+    private TestDeckDialog(final Deck deck, final TestDeckFormat format, final boolean useGamesInMatch) {
         this.format = format;
+        this.useGamesInMatch = useGamesInMatch;
         final TestDeckSettings last = LAST.get(format);
         panel.setOpaque(false);
 
@@ -135,14 +145,18 @@ public final class TestDeckDialog {
         lengthRow.add(rbBestOf1);
         lengthRow.add(rbBestOf3);
         panel.add(lengthRow);
-        panel.add(new FLabel.Builder().fontSize(12).text(localizer.getMessage("lblTestGauntletMatchLength",
-                FModel.getPreferences().getPrefInt(FPref.UI_MATCHES_PER_GAME))).build());
+        panel.add(new FLabel.Builder().fontSize(12).text(localizer.getMessage(
+                useGamesInMatch ? "lblTestLobbyMatchLength" : "lblTestGauntletMatchLength", gamesInMatch())).build());
 
         restore(last);
         prepareOpponentChooser();
         for (final FRadioButton rb : List.of(rbOneOpponent, rbGauntlet, rbChosenDeck, rbRandomDeck)) {
             rb.addItemListener(e -> update());
         }
+    }
+
+    private static int gamesInMatch() {
+        return FModel.getPreferences().getPrefInt(FPref.UI_MATCHES_PER_GAME);
     }
 
     private void addHeading(final String key) {
@@ -235,8 +249,8 @@ public final class TestDeckDialog {
         rbRandomDeck.setEnabled(oneOpponent);
         btnChoose.setEnabled(oneOpponent);
         spnOpponents.setEnabled(!oneOpponent);
-        rbBestOf1.setEnabled(oneOpponent);
-        rbBestOf3.setEnabled(oneOpponent);
+        rbBestOf1.setEnabled(oneOpponent && !useGamesInMatch);
+        rbBestOf3.setEnabled(oneOpponent && !useGamesInMatch);
         final boolean useSources = !oneOpponent || random;
         boolean anySource = false;
         for (final FCheckBox box : sourceBoxes.values()) {
@@ -271,7 +285,7 @@ public final class TestDeckDialog {
                 rbChosenDeck.isSelected() ? chosenDeck : null,
                 sources,
                 ((Number) spnOpponents.getValue()).intValue(),
-                rbBestOf3.isSelected() ? 3 : 1);
+                useGamesInMatch ? gamesInMatch() : rbBestOf3.isSelected() ? 3 : 1);
         LAST.put(format, settings);
         return settings;
     }

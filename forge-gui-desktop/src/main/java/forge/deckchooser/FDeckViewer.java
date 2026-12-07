@@ -48,6 +48,8 @@ public class FDeckViewer extends FDialog {
     private final FButton btnCopyToClipboard = new FButton(Localizer.getInstance().getMessage("btnCopyToClipboard"));
     private final FButton btnChangeSection = new FButton(Localizer.getInstance().getMessage("lblChangeSection"));
     private final FButton btnClose = new FButton(Localizer.getInstance().getMessage("lblClose"));
+    private final FButton btnTest = new FButton(Localizer.getInstance().getMessage("lblTestDeck"));
+    private boolean testChosen;
 
     private CardView currentCard = null;
     private boolean isDisplayAlt = false;
@@ -57,14 +59,22 @@ public class FDeckViewer extends FDialog {
     }
 
     public static void show(final Deck deck, final boolean showCommanderBracket) {
-        if (deck == null) { return; }
-
-        final FDeckViewer deckViewer = new FDeckViewer(deck, showCommanderBracket);
-        deckViewer.setVisible(true);
-        deckViewer.dispose();
+        show(deck, showCommanderBracket, null);
     }
 
-    private FDeckViewer(final Deck deck0, final boolean showCommanderBracket) {
+    /** Shows the deck; with {@code onTest}, a Test Deck button closes the viewer and runs it. */
+    public static void show(final Deck deck, final boolean showCommanderBracket, final Runnable onTest) {
+        if (deck == null) { return; }
+
+        final FDeckViewer deckViewer = new FDeckViewer(deck, showCommanderBracket, onTest != null);
+        deckViewer.setVisible(true);
+        deckViewer.dispose();
+        if (deckViewer.testChosen) {
+            onTest.run();
+        }
+    }
+
+    private FDeckViewer(final Deck deck0, final boolean showCommanderBracket, final boolean testable) {
         this.deck = deck0;
         this.setTitle(deck.getName());
         this.cardManager = new CardManager(null, false, false, false) {
@@ -122,6 +132,11 @@ public class FDeckViewer extends FDialog {
         }
         this.btnClose.setFocusable(false);
         this.btnClose.addActionListener(arg0 -> FDeckViewer.this.setVisible(false));
+        this.btnTest.setFocusable(false);
+        this.btnTest.addActionListener(arg0 -> {
+            testChosen = true;
+            FDeckViewer.this.setVisible(false);
+        });
 
         final int width;
         final int height;
@@ -154,6 +169,9 @@ public class FDeckViewer extends FDialog {
         buttonPanel.setOpaque(false);
         buttonPanel.add(this.btnCopyToClipboard, "w 200px!, h 26px!, gapright 5px");
         buttonPanel.add(this.btnChangeSection, "w 200px!, h 26px!");
+        if (testable) {
+            buttonPanel.add(this.btnTest, "w 200px!, h 26px!, gapleft 5px");
+        }
 
         this.add(new ItemManagerContainer(this.cardManager), "push, grow, gapright 10px, gapbottom 10px");
         this.add(cardPanel, "wrap");

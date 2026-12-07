@@ -32,6 +32,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 @SuppressWarnings("serial")
@@ -65,6 +66,7 @@ public class FDeckChooser extends JPanel implements IDecksComboBoxListener {
     private boolean updatingDeckPool;
 
     private boolean isAi;
+    private Consumer<Deck> testDeckAction;
 
     private final ForgePreferences prefs = FModel.getPreferences();
     private FPref stateSetting = null;
@@ -101,7 +103,10 @@ public class FDeckChooser extends JPanel implements IDecksComboBoxListener {
         isForCommander = forCommander;
         final UiCommand cmdViewDeck = () -> {
             if (selectedDeckType != DeckType.COLOR_DECK && selectedDeckType != DeckType.THEME_DECK) {
-                FDeckViewer.show(getDeck(), gameType.getDeckFormat() == DeckFormat.Commander);
+                final Deck deck = getDeck();
+                final Consumer<Deck> testAction = isAi ? null : testDeckAction;
+                FDeckViewer.show(deck, gameType.getDeckFormat() == DeckFormat.Commander,
+                        testAction == null ? null : () -> testAction.accept(deck));
             }
         };
         lstDecks.setItemActivateCommand(cmdViewDeck);
@@ -126,6 +131,11 @@ public class FDeckChooser extends JPanel implements IDecksComboBoxListener {
     }
 
     public DeckManager getLstDecks() { return lstDecks; }
+
+    /** Lets the deck viewer test the deck with {@code action}, for a human player's chooser; null takes it away. */
+    public void setTestDeckAction(final Consumer<Deck> action) {
+        testDeckAction = action;
+    }
 
     public void setDeckSelectionCommand(final UiCommand command) {
         deckSelectionCommand = command;

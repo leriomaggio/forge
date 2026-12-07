@@ -14,6 +14,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
 
+import forge.Singletons;
 import forge.deck.*;
 import forge.deckchooser.FDeckChooser;
 import forge.game.GameFormat;
@@ -29,6 +30,7 @@ import forge.gui.CommanderChooser;
 import forge.gui.FThreads;
 import forge.gui.GuiChoose;
 import forge.gui.SwingPrefBinders;
+import forge.gui.framework.FScreen;
 import forge.gui.interfaces.IDraftEventHandler;
 import forge.gui.interfaces.ILobbyView;
 import forge.gui.util.SOptionPane;
@@ -39,6 +41,11 @@ import forge.itemmanager.ItemManagerConfig;
 import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
+import forge.screens.testdeck.TestDeckDialog;
+import forge.screens.testdeck.TestDeckFormat;
+import forge.screens.testdeck.TestDeckLauncher;
+import forge.screens.testdeck.TestDeckSession;
+import forge.screens.testdeck.TestDeckSettings;
 import forge.toolbox.*;
 import forge.toolbox.FSkin.SkinImage;
 import forge.util.*;
@@ -96,6 +103,8 @@ public class VLobby implements ILobbyView {
     private final List<PlayerPanel> playerPanels = new ArrayList<>(MAX_PLAYERS);
     // Cache deck choosers so switching settings doesn't re-generate random decks.
     private final Map<FPref, FDeckChooser> cachedDeckChoosers = new HashMap<>();
+    /** Whether a human player can test their deck from here. Only the offline Constructed lobby turns it on. */
+    private boolean deckTestEnabled;
 
     private final FLabel addPlayerBtn = new FLabel.ButtonBuilder().fontSize(14).text(localizer.getMessage("lblAddAPlayer")).build();
 
@@ -1267,6 +1276,34 @@ public class VLobby implements ILobbyView {
         applyDeckListFormat();
     }
 
+    /** Lets the human players test their deck from the deck viewer, as the lobby's format. */
+    public void enableDeckTest() {
+        deckTestEnabled = true;
+        for (final FDeckChooser chooser : cachedDeckChoosers.values()) {
+            chooser.setTestDeckAction(this::testDeck);
+        }
+    }
+
+    /** What the lobby's Format dropdown tests a deck as, or null when it cannot be tested, as for Momir Basic. */
+    private TestDeckFormat testDeckFormat() {
+        final GameType gameType = lobby.getFormatChoice() instanceof GameType type ? type : GameType.Constructed;
+        return TestDeckFormat.isTestable(gameType) ? new TestDeckFormat(gameType, deckListFormat()) : null;
+    }
+
+    /** Asks how to test the deck, then tests it; the end screen comes back to this lobby. */
+    private void testDeck(final Deck deck) {
+        final TestDeckFormat format = testDeckFormat();
+        if (format == null || deck == null) {
+            return;
+        }
+        // the lobby already says how long a match is, next to Start
+        final TestDeckSettings settings = TestDeckDialog.show(deck, format, true);
+        if (settings != null) {
+            TestDeckLauncher.start(deck, format, settings, new TestDeckSession.ReturnTarget("lblTestBackToLobby",
+                    () -> Singletons.getControl().setCurrentScreen(FScreen.HOME_SCREEN)));
+        }
+    }
+
     /** The format the deck lists show. Limited mode lists event pools, which the Constructed format does not apply to. */
     private GameFormat deckListFormat() {
         return controller.isLimitedMode() ? null : lobby.getFormat();
@@ -1343,6 +1380,9 @@ public class VLobby implements ILobbyView {
             fdc.initialize(prefKey, deckType);
             fdc.getLstDecks().setRequiredFormat(deckListFormat());
             fdc.setDeckSelectionCommand(() -> selectMainDeck(fdc, iSlot, forCommander));
+            if (deckTestEnabled) {
+                fdc.setTestDeckAction(this::testDeck);
+            }
             return fdc;
         });
     }
