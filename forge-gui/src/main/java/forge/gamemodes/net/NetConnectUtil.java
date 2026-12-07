@@ -122,7 +122,7 @@ public class NetConnectUtil {
 
     /**
      * Snapshot of the hosted server's reachable addresses, used by the desktop and mobile
-     * server-URL dialogs. {@code starIndex} is the row to auto-copy and visually mark: the previously
+     * server-URL dialogs. {@code starIndex} is the row to mark as suggested: the previously
      * remembered URL if it is still listed, else the private network address when the advice prefers it,
      * else the first row.
      */

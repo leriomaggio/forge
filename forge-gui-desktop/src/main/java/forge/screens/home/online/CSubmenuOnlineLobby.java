@@ -105,10 +105,6 @@ public enum CSubmenuOnlineLobby implements ICDoc, IMenuProvider {
     private static void showServerAddressesDialog(final NetConnectUtil.ServerAddressList addresses) {
         final Localizer localizer = Localizer.getInstance();
 
-        if (addresses.starIndex >= 0) {
-            copyToClipboard(addresses.urls.get(addresses.starIndex));
-        }
-
         final JPanel panel = new JPanel(new MigLayout("insets 0, gap 4 6, wrap 3", "[pref]30[pref]30[pref]"));
         panel.setOpaque(false);
 
@@ -147,13 +143,6 @@ public enum CSubmenuOnlineLobby implements ICDoc, IMenuProvider {
                 holder[0].setVisible(false);
             });
             panel.add(btnCopy, "w 70!, h 24!");
-        }
-
-        if (addresses.starIndex >= 0) {
-            panel.add(new FLabel.Builder()
-                    .text(localizer.getMessage("lblServerUrlCopiedToClipboard", addresses.urls.get(addresses.starIndex)))
-                    .fontSize(11).fontStyle(Font.ITALIC).fontAlign(SwingConstants.LEFT).build(),
-                    "span 3, growx, gaptop 10");
         }
 
         // Pass null as the prompt message so dialog width is driven by the panel's

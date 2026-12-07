@@ -3,7 +3,6 @@ package forge.screens.online;
 import com.badlogic.gdx.utils.Align;
 import com.google.common.collect.ImmutableList;
 
-import forge.Forge;
 import forge.assets.FSkinColor;
 import forge.assets.FSkinFont;
 import forge.assets.FSkinImage;
@@ -16,7 +15,6 @@ import forge.toolbox.FButton;
 import forge.toolbox.FLabel;
 import forge.toolbox.FOptionPane;
 import forge.toolbox.FScrollPane;
-import forge.toolbox.FTextArea;
 import forge.util.Localizer;
 import forge.util.Utils;
 
@@ -32,7 +30,6 @@ public final class ServerAddressesDialog {
     private ServerAddressesDialog() { }
 
     private static final float SIDE_PADDING = Utils.scale(10);
-    private static final float ROW_GAP = Utils.scale(8);
     private static final float ROW_PADDING = Utils.scale(10);
     private static final float COPY_BTN_WIDTH = Utils.AVG_FINGER_WIDTH * 1.1f;
     private static final float COPY_BTN_HEIGHT = Utils.AVG_FINGER_HEIGHT * 0.9f;
@@ -49,9 +46,6 @@ public final class ServerAddressesDialog {
 
     private static void display(final NetConnectUtil.ServerAddressList addresses) {
         final Localizer localizer = Localizer.getInstance();
-        if (addresses.starIndex >= 0) {
-            GuiBase.getInterface().copyToClipboard(addresses.urls.get(addresses.starIndex));
-        }
 
         // One line on whether remote players can reach this host; Details explains it
         final String prompt = NetConnectUtil.describeVerdict(addresses.advice)
@@ -124,7 +118,6 @@ public final class ServerAddressesDialog {
         private final FLabel[] labels;
         private final FLabel[] urls;
         private final FButton[] copyButtons;
-        private final FTextArea footer;
         private final FSkinFont labelFont = FSkinFont.get(12);
         private final FSkinFont urlFont = FSkinFont.get(14);
 
@@ -162,29 +155,15 @@ public final class ServerAddressesDialog {
                 copyButtons[i] = add(btnCopy);
             }
 
-            if (addresses.starIndex >= 0) {
-                footer = new FTextArea(false,
-                        localizer.getMessage("lblServerUrlCopiedToClipboard", addresses.urls.get(addresses.starIndex)));
-                footer.setFont(FSkinFont.get(11));
-                add(footer);
-            } else {
-                footer = null;
-            }
-
-            final float contentWidth = Forge.getScreenWidth() - 2 * FOptionPane.PADDING - 2 * SIDE_PADDING;
             // Reserve some headroom for the icon + prompt + buttons that sit above and below the scroll viewport.
             final float maxVisibleHeight = FOptionPane.getMaxDisplayObjHeight() * 0.85f;
-            setHeight(Math.min(computeFullHeight(contentWidth), maxVisibleHeight));
+            setHeight(Math.min(computeFullHeight(), maxVisibleHeight));
         }
 
-        private float computeFullHeight(final float contentWidth) {
+        private float computeFullHeight() {
             final float rowTextHeight = labelFont.getLineHeight() + urlFont.getLineHeight();
             final float rowHeight = Math.max(rowTextHeight, COPY_BTN_HEIGHT) + 2 * ROW_PADDING;
-            float h = rowHeight * labels.length;
-            if (footer != null) {
-                h += ROW_GAP + footer.getPreferredHeight(contentWidth) + SIDE_PADDING;
-            }
-            return h;
+            return rowHeight * labels.length;
         }
 
         @Override
@@ -207,12 +186,6 @@ public final class ServerAddressesDialog {
                 labels[i].setBounds(textX, rowTop, textWidth, labelHeight);
                 urls[i].setBounds(textX, rowTop + labelHeight, textWidth, urlHeight);
                 y += rowHeight;
-            }
-
-            if (footer != null) {
-                y += ROW_GAP;
-                footer.setBounds(contentX, y, contentWidth, footer.getPreferredHeight(contentWidth));
-                y += footer.getHeight() + SIDE_PADDING;
             }
 
             return new ScrollBounds(visibleWidth, y);
