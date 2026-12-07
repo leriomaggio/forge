@@ -170,6 +170,21 @@ public enum CDeckEditorUI implements ICDoc {
         return editorFormat;
     }
 
+    /**
+     * Opens a stored deck in the Constructed editor as it was being edited, with its game type and legality format.
+     * Entering the screen first loads the selected deck tab's own deck, so this deck is loaded after that.
+     */
+    public void reopenDeck(final GameType gameType, final GameFormat format, final String path, final String name) {
+        if (!Singletons.getControl().ensureScreenActive(FScreen.DECK_EDITOR_CONSTRUCTED)) { return; }
+
+        final CEditorConstructed editor = new CEditorConstructed(cDetailPicture, gameType);
+        setEditorController(editor);
+        editor.getDeckController().load(path, name);
+        if (format != null) {
+            selectFormat(format);
+        }
+    }
+
     /** A deck file does not record a format, so an opened deck starts with every card in the catalogue. */
     public void clearEditorFormat() {
         if (editorFormat == null) { return; }

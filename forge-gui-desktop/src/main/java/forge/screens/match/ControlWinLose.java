@@ -1,6 +1,7 @@
 package forge.screens.match;
 
 import javax.swing.JButton;
+import javax.swing.SwingUtilities;
 
 import forge.Singletons;
 import forge.game.GameView;
@@ -8,6 +9,7 @@ import forge.gamemodes.match.NextGameDecision;
 import forge.gui.SOverlayUtils;
 import forge.gui.framework.FScreen;
 import forge.interfaces.IGameController;
+import forge.screens.testdeck.TestDeckSession;
 
 /** 
  * Default controller for a ViewWinLose object. This class can
@@ -48,13 +50,24 @@ public class ControlWinLose {
 
     /** Action performed when "restart" button is pressed in default win/lose UI. */
     public void actionOnRestart() {
+        if (TestDeckSession.isTestMatch(lastGame)) {
+            // a new test rather than the same match again, so a random opponent is drawn again
+            nextGameAction(NextGameDecision.QUIT);
+            SwingUtilities.invokeLater(TestDeckSession::testAgain);
+            return;
+        }
         nextGameAction(NextGameDecision.NEW);
     }
 
     /** Action performed when "quit" button is pressed in default win/lose UI. */
     public void actionOnQuit() {
+        final boolean deckTest = TestDeckSession.isTestGame(lastGame);
         nextGameAction(NextGameDecision.QUIT);
-        Singletons.getControl().setCurrentScreen(FScreen.HOME_SCREEN);
+        if (deckTest) {
+            TestDeckSession.returnFromTest();
+        } else {
+            Singletons.getControl().setCurrentScreen(FScreen.HOME_SCREEN);
+        }
     }
 
     private void nextGameAction(final NextGameDecision decision) {

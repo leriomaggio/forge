@@ -25,6 +25,7 @@ import forge.item.PaperCard;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.localinstance.skin.FSkinProp;
 import forge.model.FModel;
+import forge.screens.testdeck.TestDeckSession;
 import forge.toolbox.FButton;
 import forge.toolbox.FLabel;
 import forge.toolbox.FOverlay;
@@ -136,6 +137,11 @@ public class ViewWinLose implements IWinLoseView<FButton> {
             : puzzle ? localizer.getMessage("lblQuitPuzzle") : localizer.getMessage("btnQuitMatch"));
         btnQuit.setFont(FSkin.getRelativeFont(22));
         btnContinue.setEnabled(!game0.isMatchOver());
+        // a deck test is run again rather than restarted, and goes back where it was started
+        if (!replay && TestDeckSession.isTestMatch(game0)) {
+            btnRestart.setText(localizer.getMessage("lblTestAgain"));
+            btnQuit.setText(TestDeckSession.returnLabel());
+        }
         lblQuitHint.setFont(FSkin.getRelativeFont(14));
         lblQuitHint.setForeground(FORE_COLOR);
         lblQuitHint.setHorizontalAlignment(SwingConstants.CENTER);

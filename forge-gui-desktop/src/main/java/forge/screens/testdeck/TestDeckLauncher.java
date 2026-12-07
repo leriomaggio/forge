@@ -36,8 +36,12 @@ public final class TestDeckLauncher {
     private TestDeckLauncher() {
     }
 
-    /** Starts a test of {@code deck} played as {@code format}. Must be called on the UI thread. */
-    public static void start(final Deck deck, final TestDeckFormat format, final TestDeckSettings settings) {
+    /**
+     * Starts a test of {@code deck} played as {@code format}, whose end screen goes back to {@code returnTarget}.
+     * Must be called on the UI thread.
+     */
+    public static void start(final Deck deck, final TestDeckFormat format, final TestDeckSettings settings,
+            final TestDeckSession.ReturnTarget returnTarget) {
         final boolean gauntlet = settings.mode() == TestDeckSettings.Mode.GAUNTLET;
         if (gauntlet && !format.allowsGauntlet()) {
             throw new IllegalArgumentException("No gauntlet for " + format.displayName());
@@ -67,7 +71,7 @@ public final class TestDeckLauncher {
             SOverlayUtils.showOverlay();
         });
         try {
-            TestDeckSession.started();
+            TestDeckSession.started(testDeck, format, settings, returnTarget);
             if (gauntlet) {
                 startGauntlet(testDeck, format, opponents);
             } else {
