@@ -8,6 +8,7 @@ import java.awt.RenderingHints;
 import java.awt.event.MouseEvent;
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.function.Consumer;
 
 import javax.swing.JMenu;
 import javax.swing.JTable;
@@ -24,6 +25,7 @@ import forge.deck.DeckGroup;
 import forge.deck.DeckFormat;
 import forge.deck.DeckProxy;
 import forge.deck.io.DeckPreferences;
+import forge.deckchooser.FDeckViewer;
 import forge.game.GameFormat;
 import forge.game.GameType;
 import forge.game.IHasGameType;
@@ -147,6 +149,26 @@ public final class DeckManager extends ItemManager<DeckProxy> implements IHasGam
     public void setSelectCommand(final UiCommand c0) {
         this.cmdSelect = c0;
     }
+    /**
+     * Gives the deck rows a right-click menu: Edit, Test, View and Delete. Test runs {@code testAction} on the
+     * deck, so only lists whose decks can be tested should turn the menu on.
+     */
+    public void enableDeckContextMenu(final Consumer<DeckProxy> testAction) {
+        setContextMenuBuilder(menu -> {
+            final DeckProxy deck = getSelectedItem();
+            if (deck == null) {
+                return;
+            }
+            final Localizer localizer = Localizer.getInstance();
+            GuiUtils.addMenuItem(menu, localizer.getMessage("lblEditDeck"), null, () -> editDeck(deck));
+            GuiUtils.addMenuItem(menu, localizer.getMessage("lblTestDeckMenu"), null, () -> testAction.accept(deck));
+            GuiUtils.addMenuItem(menu, localizer.getMessage("lblViewDeck"), null,
+                    () -> FDeckViewer.show(deck.getDeck(), gameType.getDeckFormat() == DeckFormat.Commander));
+            GuiUtils.addSeparator(menu);
+            GuiUtils.addMenuItem(menu, localizer.getMessage("lblDeleteDeck"), null, () -> deleteDeck(deck));
+        });
+    }
+
     public UiCommand getSelectCommand() {
         return this.cmdSelect;
     }

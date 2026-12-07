@@ -13,8 +13,11 @@ import javax.swing.filechooser.FileFilter;
 import forge.Singletons;
 import forge.deck.Deck;
 import forge.deck.DeckBase;
+import forge.deck.DeckProxy;
 import forge.deck.io.DeckSerializer;
 import forge.deck.io.DeckStorage;
+import forge.game.GameFormat;
+import forge.game.GameType;
 import forge.gui.GuiBase;
 import forge.gui.UiCommand;
 import forge.gui.framework.ICDoc;
@@ -121,13 +124,38 @@ public enum CCurrentDeck implements ICDoc {
             }
         }
         final Deck deck = controller.getModel();
-        final TestDeckFormat format = new TestDeckFormat(editor.getGameType(), CDeckEditorUI.SINGLETON_INSTANCE.getEditorFormat());
+        test(deck, new TestDeckFormat(editor.getGameType(), CDeckEditorUI.SINGLETON_INSTANCE.getEditorFormat()),
+                controller.getModelPath(), deck.getName());
+    }
+
+    /**
+     * Tests a stored deck picked in one of the editor's deck lists. The deck open in the editor goes through the
+     * Test button instead, so its unsaved changes are saved first.
+     */
+    public void testStoredDeck(final DeckProxy proxy, final GameType gameType) {
+        if (CDeckEditorUI.SINGLETON_INSTANCE.getCurrentEditorController() instanceof CEditorConstructed editor
+                && editor.getGameType() == gameType
+                && proxy.getName().equals(editor.getDeckController().getModelName())
+                && proxy.getPath().equals(editor.getDeckController().getModelPath())) {
+            testDeck();
+            return;
+        }
+        final Deck deck = proxy.getDeck();
+        if (deck == null || deck.getMain().isEmpty()) {
+            final Localizer localizer = Localizer.getInstance();
+            FOptionPane.showMessageDialog(localizer.getMessage("lblTestDeckEmpty"), localizer.getMessage("lblTestDeck"));
+            return;
+        }
+        final GameFormat legality = gameType == GameType.Constructed ? CDeckEditorUI.SINGLETON_INSTANCE.getEditorFormat() : null;
+        test(deck, new TestDeckFormat(gameType, legality), proxy.getPath(), proxy.getName());
+    }
+
+    /** Asks how to test the deck, then tests it; the end screen comes back to the editor with this deck open. */
+    private void test(final Deck deck, final TestDeckFormat format, final String path, final String name) {
         final TestDeckSettings settings = TestDeckDialog.show(deck, format);
         if (settings == null) {
             return;
         }
-        final String path = controller.getModelPath();
-        final String name = deck.getName();
         TestDeckLauncher.start(deck, format, settings, new TestDeckSession.ReturnTarget("lblTestBackToDeckEditor",
                 () -> CDeckEditorUI.SINGLETON_INSTANCE.reopenDeck(format.gameType(), format.legality(), path, name)));
     }

@@ -52,6 +52,7 @@ public enum CAllDecks implements ICDoc {
     }
 
     public static void updateDeckManager(DeckManager dm){
+        dm.enableDeckContextMenu(deck -> CCurrentDeck.SINGLETON_INSTANCE.testStoredDeck(deck, dm.getGameType()));
         final ItemManagerConfig config = dm.getGameType().getDeckFormat() == DeckFormat.Commander
                 ? ItemManagerConfig.COMMANDER_DECKS
                 : ItemManagerConfig.CONSTRUCTED_DECKS;
