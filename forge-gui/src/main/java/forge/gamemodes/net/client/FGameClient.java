@@ -106,6 +106,8 @@ public class FGameClient implements IToServer, IHasForgeLog {
              .channel(NioSocketChannel.class)
              // Fail a wrong or unreachable address sooner than Netty's 30 s default; a reconnect retries on its own schedule
              .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, CONNECT_TIMEOUT_MILLIS)
+             // Netty leaves Nagle's algorithm on for Android, which holds back small messages such as clicks
+             .option(ChannelOption.TCP_NODELAY, true)
              .handler(new ChannelInitializer<SocketChannel>() {
                 @Override
                 public void initChannel(final SocketChannel ch) throws Exception {
