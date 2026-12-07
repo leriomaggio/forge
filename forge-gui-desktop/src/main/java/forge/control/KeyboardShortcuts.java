@@ -99,7 +99,7 @@ public class KeyboardShortcuts {
             @Override
             public void actionPerformed(final ActionEvent e) {
                 if (!Singletons.getControl().getCurrentScreen().isMatchScreen()) { return; }
-                if (ForgePreferences.DEV_MODE) {
+                if (matchUI != null && matchUI.isDevMode()) {
                     SDisplayUtil.showTab(EDocID.DEV_MODE.getDoc());
                 }
             }

@@ -57,6 +57,7 @@ public enum VSubmenuOnlineLobby implements IVSubmenu<CSubmenuOnlineLobby>, IOnli
 
     public ILobbyView setLobby(final GameLobby lobby) {
         this.lobby = new VLobby(lobby);
+        this.lobby.enableDevModeOption();
         getLayoutControl().setLobby(this.lobby);
         return this.lobby;
     }

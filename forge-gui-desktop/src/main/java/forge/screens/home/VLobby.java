@@ -41,6 +41,7 @@ import forge.itemmanager.ItemManagerConfig;
 import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
+import forge.screens.match.CMatchUI;
 import forge.screens.testdeck.TestDeckDialog;
 import forge.screens.testdeck.TestDeckFormat;
 import forge.screens.testdeck.TestDeckLauncher;
@@ -107,6 +108,10 @@ public class VLobby implements ILobbyView {
     private boolean deckTestEnabled;
     /** Whether the human player ticked Test deck, which makes Start open the test dialog. Not saved. */
     private boolean deckTestSelected;
+    /** Whether the human player can choose if a match uses Developer Mode: the Constructed and network lobbies. */
+    private boolean devModeOptionEnabled;
+    /** Whether the next match uses Developer Mode, when Game Settings turn it on. Not saved. */
+    private boolean matchDevMode = true;
 
     private final FLabel addPlayerBtn = new FLabel.ButtonBuilder().fontSize(14).text(localizer.getMessage("lblAddAPlayer")).build();
 
@@ -301,22 +306,25 @@ public class VLobby implements ILobbyView {
                     testHumanDeck();
                     return;
                 }
-                Runnable startGame = lobby.startGame();
-                if (startGame != null) {
-                    startGame.run();
-                }
+                // the lobby builds the match screen before it goes ahead, so both steps get the choice
+                runWithMatchDevMode(() -> {
+                    final Runnable startGame = lobby.startGame();
+                    if (startGame != null) {
+                        startGame.run();
+                    }
+                });
             });
         }
         if (lobby.isAllowNetworking() && lobby.hasControl()) {
             btnStartEvent.setFont(FSkin.getRelativeFont(18));
             btnStartEvent.addActionListener(e -> controller.startEvent());
             btnStartMatch.setFont(FSkin.getRelativeFont(18));
-            btnStartMatch.addActionListener(arg0 -> {
+            btnStartMatch.addActionListener(arg0 -> runWithMatchDevMode(() -> {
                 Runnable startGame = lobby.startGame();
                 if (startGame != null) {
                     startGame.run();
                 }
-            });
+            }));
             btnNewEvent.setFont(FSkin.getRelativeFont(18));
             btnNewEvent.addActionListener(e -> controller.openEventConfigDialog());
         }
@@ -463,7 +471,7 @@ public class VLobby implements ILobbyView {
                     panel.setDeckChooser(deckChooser);
                     if (i == 0) {
                         // TODO: This seems like the wrong place to do this:
-                        slot.setIsDevMode(prefs.getPrefBoolean(FPref.DEV_MODE_ENABLED));
+                        slot.setIsDevMode(prefs.getPrefBoolean(FPref.DEV_MODE_ENABLED) && matchDevMode);
                     }
                     if (lobby.mayEdit(i)) {
                         changePlayerFocus(i);
@@ -1296,6 +1304,51 @@ public class VLobby implements ILobbyView {
         }
     }
 
+    /** Updates every seat, for changes made elsewhere such as Developer Mode in Game Settings. */
+    void refreshPlayerPanels() {
+        for (final PlayerPanel panel : playerPanels) {
+            panel.update();
+        }
+    }
+
+    /**
+     * Lets the human player, or the network host, choose whether the match uses Developer Mode, with a checkbox
+     * in their player panel shown while Game Settings turn it on. It leaves the setting alone.
+     */
+    public void enableDevModeOption() {
+        devModeOptionEnabled = true;
+        for (final PlayerPanel panel : playerPanels) {
+            panel.update();
+        }
+    }
+
+    boolean isDevModeOptionEnabled() {
+        return devModeOptionEnabled;
+    }
+
+    boolean isMatchDevMode() {
+        return matchDevMode;
+    }
+
+    void setMatchDevMode(final boolean devMode) {
+        matchDevMode = devMode;
+    }
+
+    /** Starts a match, or a test, whose screen uses Developer Mode as the human player chose. */
+    private void runWithMatchDevMode(final Runnable start) {
+        if (!devModeOptionEnabled) {
+            start.run();
+            return;
+        }
+        CMatchUI.setDevModeForNextMatch(matchDevMode);
+        try {
+            start.run();
+        } finally {
+            // a start that did not open a match must not carry the choice to the next one
+            CMatchUI.setDevModeForNextMatch(true);
+        }
+    }
+
     boolean isDeckTestEnabled() {
         return deckTestEnabled;
     }
@@ -1376,8 +1429,8 @@ public class VLobby implements ILobbyView {
         // the lobby already says how long a match is, next to Start
         final TestDeckSettings settings = TestDeckDialog.show(deck, format, true);
         if (settings != null) {
-            TestDeckLauncher.start(deck, format, settings, new TestDeckSession.ReturnTarget("lblTestBackToLobby",
-                    () -> Singletons.getControl().setCurrentScreen(FScreen.HOME_SCREEN)));
+            runWithMatchDevMode(() -> TestDeckLauncher.start(deck, format, settings, new TestDeckSession.ReturnTarget(
+                    "lblTestBackToLobby", () -> Singletons.getControl().setCurrentScreen(FScreen.HOME_SCREEN))));
         }
     }
 

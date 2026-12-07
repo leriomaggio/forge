@@ -225,9 +225,10 @@ public class PlayerPanel extends FPanel {
             }
         });
 
-        if (isNetworkHost()) {
+        // the host's seat online, the first seat offline
+        if (isNetworkHost() || !allowNetworking && index == 0) {
             createDevModeButton();
-            this.add(chkDevMode);
+            this.add(chkDevMode, "hidemode 3");
         }
 
         this.type = slot == null ? LobbySlotType.LOCAL : slot.getType();
@@ -281,6 +282,16 @@ public class PlayerPanel extends FPanel {
 
         if (chkDevMode != null) {
             chkDevMode.setEnabled(mayEdit);
+            if (mayEdit) {
+                // a player's own checkbox chooses whether their match uses Developer Mode, shown only while Game
+                // Settings turn it on
+                chkDevMode.setVisible(lobby.isDevModeOptionEnabled() && ForgePreferences.DEV_MODE
+                        && type == LobbySlotType.LOCAL);
+                chkDevMode.setSelected(ForgePreferences.DEV_MODE && lobby.isMatchDevMode());
+            } else {
+                // online, the other players see the host's seat ticked while the host uses it
+                chkDevMode.setVisible(chkDevMode.isSelected());
+            }
         }
         if (chkTestDeck != null) {
             // only the human seat of a lobby that allows tests has it
@@ -696,16 +707,14 @@ public class PlayerPanel extends FPanel {
 
     private void createDevModeButton() {
         chkDevMode = new FCheckBox(localizer.getMessage("cbDevMode"));
-
+        chkDevMode.setToolTipText(localizer.getMessage("ttDevModeForMatch"));
+        // it chooses for the match only and leaves Game Settings alone
         chkDevMode.addActionListener(e -> {
-            final boolean toggle = chkDevMode.isSelected();
-            prefs.setPref(FPref.DEV_MODE_ENABLED, String.valueOf(toggle));
-            ForgePreferences.DEV_MODE = toggle;
-
-            // ensure that preferences panel reflects the change
-            prefs.save();
-
-            lobby.setDevMode(index);
+            lobby.setMatchDevMode(chkDevMode.isSelected());
+            if (allowNetworking) {
+                // the seat carries it to the other players
+                lobby.setDevMode(index);
+            }
         });
     }
 

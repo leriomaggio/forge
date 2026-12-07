@@ -7,6 +7,7 @@ import forge.game.GameType;
 import forge.game.GameView;
 import forge.gamemodes.gauntlet.GauntletData;
 import forge.model.FModel;
+import forge.screens.match.CMatchUI;
 import forge.util.Localizer;
 
 /**
@@ -27,6 +28,7 @@ public final class TestDeckSession {
     private static volatile TestDeckFormat format;
     private static volatile TestDeckSettings settings;
     private static volatile ReturnTarget returnTarget;
+    private static volatile boolean devMode = true;
     private static volatile WeakReference<GameView> currentGame = new WeakReference<>(null);
     private static volatile GauntletData gauntlet;
 
@@ -39,6 +41,8 @@ public final class TestDeckSession {
         format = format0;
         settings = settings0;
         returnTarget = returnTarget0;
+        // a lobby may have turned Developer Mode off for this test, and Test Again keeps that
+        devMode = CMatchUI.isDevModeForNextMatch();
         currentGame = new WeakReference<>(null);
         gauntlet = null;
     }
@@ -78,6 +82,11 @@ public final class TestDeckSession {
 
     /** Runs the last test again with the same choices; a random opponent is drawn again. */
     public static void testAgain() {
-        TestDeckLauncher.start(deck, format, settings, returnTarget);
+        CMatchUI.setDevModeForNextMatch(devMode);
+        try {
+            TestDeckLauncher.start(deck, format, settings, returnTarget);
+        } finally {
+            CMatchUI.setDevModeForNextMatch(true);
+        }
     }
 }
