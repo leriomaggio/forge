@@ -105,6 +105,8 @@ public class VLobby implements ILobbyView {
     private final Map<FPref, FDeckChooser> cachedDeckChoosers = new HashMap<>();
     /** Whether a human player can test their deck from here. Only the offline Constructed lobby turns it on. */
     private boolean deckTestEnabled;
+    /** Whether the human player ticked Test deck, which makes Start open the test dialog. Not saved. */
+    private boolean deckTestSelected;
 
     private final FLabel addPlayerBtn = new FLabel.ButtonBuilder().fontSize(14).text(localizer.getMessage("lblAddAPlayer")).build();
 
@@ -294,6 +296,10 @@ public class VLobby implements ILobbyView {
                 if (refreshGeneratedDecks) {
                     refreshGeneratedDecks = false;
                     update(true);
+                }
+                if (isDeckTestActive()) {
+                    testHumanDeck();
+                    return;
                 }
                 Runnable startGame = lobby.startGame();
                 if (startGame != null) {
@@ -1276,12 +1282,83 @@ public class VLobby implements ILobbyView {
         applyDeckListFormat();
     }
 
-    /** Lets the human players test their deck from the deck viewer, as the lobby's format. */
+    /**
+     * Lets the human player test their deck, as the lobby's format: from the deck viewer, and with the Test deck
+     * checkbox in their player panel, which makes Start open the test dialog instead of playing the seats.
+     */
     public void enableDeckTest() {
         deckTestEnabled = true;
         for (final FDeckChooser chooser : cachedDeckChoosers.values()) {
             chooser.setTestDeckAction(this::testDeck);
         }
+        for (final PlayerPanel panel : playerPanels) {
+            panel.update();
+        }
+    }
+
+    boolean isDeckTestEnabled() {
+        return deckTestEnabled;
+    }
+
+    boolean isDeckTestSelected() {
+        return deckTestSelected;
+    }
+
+    void setDeckTestSelected(final boolean selected) {
+        deckTestSelected = selected;
+        for (final PlayerPanel panel : playerPanels) {
+            panel.update();
+        }
+        // the deck list beside the seats should be the tested deck's, not an emptied seat's
+        if (isDeckTestActive()) {
+            changePlayerFocus(humanSlot());
+        }
+    }
+
+    /** Whether Start opens the test dialog: Test deck is ticked and the lobby allows a test. */
+    boolean isDeckTestActive() {
+        return deckTestEnabled && deckTestSelected && deckTestUnavailableReason() == null;
+    }
+
+    /** Why Test deck cannot be used right now, or null when it can. */
+    String deckTestUnavailableReason() {
+        if (testDeckFormat() == null) {
+            return localizer.getMessage("lblTestNotForFormat");
+        }
+        for (final GameType variant : FormatChoices.VARIANTS) {
+            if (hasVariant(variant)) {
+                return localizer.getMessage("lblTestNoVariants");
+            }
+        }
+        if (humanSlot() < 0) {
+            return localizer.getMessage("lblTestOneHumanOnly");
+        }
+        return null;
+    }
+
+    /** The index of the only human seat, or -1 when there is none or more than one. */
+    private int humanSlot() {
+        int found = -1;
+        for (int i = 0; i < lobby.getNumberOfSlots(); i++) {
+            if (lobby.getSlot(i).getType() == LobbySlotType.LOCAL) {
+                if (found >= 0) {
+                    return -1;
+                }
+                found = i;
+            }
+        }
+        return found;
+    }
+
+    /** Tests the human seat's deck instead of starting the match. */
+    private void testHumanDeck() {
+        final int slot = humanSlot();
+        final Deck deck = slot < 0 ? null : lobby.getSlot(slot).getDeck();
+        if (deck == null) {
+            FOptionPane.showMessageDialog(localizer.getMessage("lblTestChooseDeckFirst"), localizer.getMessage("lblTestDeck"));
+            return;
+        }
+        testDeck(deck);
     }
 
     /** What the lobby's Format dropdown tests a deck as, or null when it cannot be tested, as for Momir Basic. */

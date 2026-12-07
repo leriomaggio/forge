@@ -66,6 +66,8 @@ public class PlayerPanel extends FPanel {
     private final int index;
     private String playerName = StringUtils.EMPTY;
     private boolean mayEdit, mayControl, mayRemove;
+    /** Whether this seat is shown empty and greyed out because the human player's Test deck takes over Start. */
+    private boolean benched;
 
     private final FLabel nameRandomiser;
     private final FLabel avatarLabel = new FLabel.Builder().opaque(true).hoverable(true).iconScaleFactor(0.99f).iconInBackground(true).build();
@@ -115,6 +117,7 @@ public class PlayerPanel extends FPanel {
     private final FLabel vgdLabel;
 
     private FCheckBox chkDevMode;
+    private FCheckBox chkTestDeck;
 
     private boolean allowNetworking;
 
@@ -184,6 +187,10 @@ public class PlayerPanel extends FPanel {
         if (allowNetworking) {
             this.add(radioOpen, "cell 4 4, ax left, sx 2");
             this.add(chkReady, "cell 5 4, ax left, sx 2, wrap");
+        } else {
+            // offline there is no Ready, so Test deck takes its place
+            createTestDeckButton();
+            this.add(chkTestDeck, "cell 5 4, ax left, sx 2, hidemode 3, wrap");
         }
 
         this.add(deckLabel, variantBtnConstraints + ", cell 0 3, sx 2, ax right");
@@ -235,15 +242,25 @@ public class PlayerPanel extends FPanel {
     }
 
     void update() {
+        // a test does not play the other seats, so while Test deck is ticked they are shown empty, as an open seat
+        // is, and greyed out
+        final boolean benchNow = lobby.isDeckTestActive() && type != LobbySlotType.LOCAL;
+        if (benched && !benchNow) {
+            // what update() leaves alone was enabled before the seat was greyed out
+            setEnabledDeep(this, true);
+        }
+        benched = benchNow;
+
+        final boolean shownEmpty = type == LobbySlotType.OPEN || benched;
         avatarLabel.setEnabled(mayEdit);
-        avatarLabel.setIcon(FSkin.getAvatars().get(type == LobbySlotType.OPEN ? -1 : avatarIndex));
+        avatarLabel.setIcon(FSkin.getAvatars().get(shownEmpty ? -1 : avatarIndex));
         avatarLabel.repaintSelf();
 
         sleeveLabel.setEnabled(mayEdit);
-        if (type != LobbySlotType.OPEN && sleeveArtKey != null && !sleeveArtKey.isEmpty()) {
+        if (!shownEmpty && sleeveArtKey != null && !sleeveArtKey.isEmpty()) {
             showCardArtOnSleeveLabel(sleeveArtKey);
         } else {
-            sleeveLabel.setIcon(FSkin.getSleeves().get(type == LobbySlotType.OPEN ? -1 : sleeveIndex));
+            sleeveLabel.setIcon(FSkin.getSleeves().get(shownEmpty ? -1 : sleeveIndex));
             sleeveLabel.repaintSelf();
         }
 
@@ -265,6 +282,17 @@ public class PlayerPanel extends FPanel {
         if (chkDevMode != null) {
             chkDevMode.setEnabled(mayEdit);
         }
+        if (chkTestDeck != null) {
+            // only the human seat of a lobby that allows tests has it
+            final boolean testable = lobby.isDeckTestEnabled() && type == LobbySlotType.LOCAL;
+            chkTestDeck.setVisible(testable);
+            if (testable) {
+                final String reason = lobby.deckTestUnavailableReason();
+                chkTestDeck.setEnabled(reason == null);
+                chkTestDeck.setSelected(lobby.isDeckTestSelected());
+                chkTestDeck.setToolTipText(reason != null ? reason : localizer.getMessage("ttTestThisDeck"));
+            }
+        }
 
         closeBtn.setVisible(mayRemove);
 
@@ -283,6 +311,25 @@ public class PlayerPanel extends FPanel {
         radioOpen.setSelected(type == LobbySlotType.OPEN);
 
         updateVariantControlsVisibility();
+        if (benched) {
+            // its deck is not played, so it is not shown; variants are off while a test is possible
+            deckLabel.setVisible(false);
+            deckBtn.setVisible(false);
+            cmdLabel.setVisible(false);
+            cmdDeckSelectorBtn.setVisible(false);
+            cmdPickLabel.setVisible(false);
+            cmdPickBtn.setVisible(false);
+            setEnabledDeep(this, false);
+        }
+    }
+
+    private static void setEnabledDeep(final Container container, final boolean enabled) {
+        for (final Component component : container.getComponents()) {
+            component.setEnabled(enabled);
+            if (component instanceof Container child) {
+                setEnabledDeep(child, enabled);
+            }
+        }
     }
 
     private FMouseAdapter radioMouseAdapter(final FRadioButton source, final LobbySlotType type) {
@@ -640,6 +687,11 @@ public class PlayerPanel extends FPanel {
     private void createReadyButton() {
         chkReady = new FCheckBox(localizer.getMessage("lblReady"));
         chkReady.addActionListener(e -> lobby.setReady(index, chkReady.isSelected()));
+    }
+
+    private void createTestDeckButton() {
+        chkTestDeck = new FCheckBox(localizer.getMessage("lblTestDeckOption"));
+        chkTestDeck.addActionListener(e -> lobby.setDeckTestSelected(chkTestDeck.isSelected()));
     }
 
     private void createDevModeButton() {
