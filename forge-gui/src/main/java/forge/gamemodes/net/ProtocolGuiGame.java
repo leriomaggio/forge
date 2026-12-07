@@ -222,6 +222,7 @@ public class ProtocolGuiGame extends NetworkGuiGame implements IHasForgeLog {
             flushPendingEvents();
             return;
         }
+        final long start = System.nanoTime();
         DeltaPacket delta = syncManager.collectDeltas(gameView);
         if (!delta.isEmpty()) {
             if (flush) {
@@ -229,8 +230,15 @@ public class ProtocolGuiGame extends NetworkGuiGame implements IHasForgeLog {
             } else {
                 sender.write(ProtocolMethod.applyDelta, delta);
             }
+        }
+        onSyncTimed(System.nanoTime() - start);
+        if (!delta.isEmpty()) {
             onDeltaSent(delta, List.of(), gameView);
         }
+    }
+
+    /** Game-thread time for one sync to this client: the view walk plus encoding what it found. */
+    protected void onSyncTimed(final long nanos) {
     }
 
     /**
@@ -587,9 +595,11 @@ public class ProtocolGuiGame extends NetworkGuiGame implements IHasForgeLog {
             // delta properties first, then events forwarded.
             GameView gameView = getGameView();
             if (gameView != null) {
+                final long start = System.nanoTime();
                 DeltaPacket delta = syncManager.collectDeltas(gameView);
                 delta.setEvents(encodeEvents(events, gameView.getTracker()));
                 sender.send(ProtocolMethod.applyDelta, delta);
+                onSyncTimed(System.nanoTime() - start);
                 onDeltaSent(delta, events, gameView);
             }
         } else {

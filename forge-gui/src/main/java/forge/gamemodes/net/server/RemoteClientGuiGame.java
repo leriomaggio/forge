@@ -3,6 +3,7 @@ package forge.gamemodes.net.server;
 import forge.game.GameView;
 import forge.game.event.GameEvent;
 import forge.gamemodes.net.DeltaPacket;
+import forge.gamemodes.net.NetTimings;
 import forge.gamemodes.net.ProtocolGuiGame;
 import forge.gamemodes.net.TrackableSerializer;
 import forge.localinstance.properties.ForgeNetPreferences;
@@ -29,6 +30,7 @@ public class RemoteClientGuiGame extends ProtocolGuiGame {
     private long totalFullStateBytes = 0;
     private int deltaPacketCount = 0;
     private final boolean logBandwidth = FModel.getNetPreferences().getPrefBoolean(ForgeNetPreferences.FNetPref.NET_BANDWIDTH_LOGGING);
+    private final NetTimings syncTimings = new NetTimings();
 
     public RemoteClientGuiGame(final RemoteClient client) {
         super(client);
@@ -53,6 +55,19 @@ public class RemoteClientGuiGame extends ProtocolGuiGame {
     @Override
     protected void onTrackerBound(final Tracker tracker, final int consumerId) {
         client.setCodecTracker(tracker, consumerId);
+    }
+
+    @Override
+    protected void onSyncTimed(final long nanos) {
+        syncTimings.record(nanos);
+    }
+
+    // HostedMatch.endCurrentGame calls this on every human's GUI, remote ones included; finishGame comes only from
+    // a local event handler
+    @Override
+    public void afterGameEnd() {
+        netLog.info("[Timing] Host sync for client {}: {}", client.getIndex(), syncTimings.summaryAndReset());
+        super.afterGameEnd();
     }
 
     @Override

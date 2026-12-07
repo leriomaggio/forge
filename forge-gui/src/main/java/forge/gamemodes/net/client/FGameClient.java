@@ -64,6 +64,8 @@ public class FGameClient implements IToServer, IHasForgeLog {
     private IDraftEventHandler draftHandler;
     private final ReplyPool replies = new ReplyPool();
     private volatile boolean disconnectSimulated;
+    // When the last heartbeat went out, 0 once its echo is back; the host echoes at once, so this times the network
+    private volatile long heartbeatSentNanos;
     private volatile Channel channel;
     // A server refuses a login by closing the connection, so only a client that held a seat reconnects
     private volatile boolean seated;
@@ -466,7 +468,12 @@ public class FGameClient implements IToServer, IHasForgeLog {
         @Override
         public void channelRead(final ChannelHandlerContext ctx, final Object msg) throws Exception {
             if (msg instanceof HeartbeatEvent) {
-                // Echo from server; its only purpose is to keep our READER_IDLE timer from firing
+                // Echo from server; it keeps our READER_IDLE timer from firing and times the round trip
+                final long sent = heartbeatSentNanos;
+                if (sent != 0) {
+                    heartbeatSentNanos = 0;
+                    netLog.info("[Timing] Heartbeat round trip {} ms", (System.nanoTime() - sent) / 1_000_000);
+                }
                 return;
             }
             if (msg instanceof MessageEvent event) {
@@ -511,6 +518,7 @@ public class FGameClient implements IToServer, IHasForgeLog {
         public void userEventTriggered(final ChannelHandlerContext ctx, final Object evt) throws Exception {
             if (evt instanceof IdleStateEvent ise) {
                 if (ise.state() == IdleState.WRITER_IDLE) {
+                    heartbeatSentNanos = System.nanoTime();
                     ctx.writeAndFlush(new HeartbeatEvent());
                 } else if (ise.state() == IdleState.READER_IDLE) {
                     ctx.close();
