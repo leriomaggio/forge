@@ -8,7 +8,6 @@ import javax.swing.JMenuItem;
 import com.google.common.collect.Lists;
 
 import forge.gamemodes.net.client.ReplayPlayer;
-import forge.localinstance.properties.ForgePreferences;
 import forge.screens.match.CMatchUI;
 
 /**
@@ -34,7 +33,7 @@ public class CMatchUIMenus {
             return menus;
         }
         menus.add(new GameMenu(matchUI).getMenu());
-        if (ForgePreferences.DEV_MODE) {
+        if (matchUI.isDevMode()) {
             menus.add(new DevModeMenu(matchUI.getCDev()).getMenu());
         }
         return menus;

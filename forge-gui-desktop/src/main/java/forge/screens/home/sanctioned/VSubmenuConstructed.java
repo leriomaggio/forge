@@ -36,6 +36,7 @@ public enum VSubmenuConstructed implements IVSubmenu<CSubmenuConstructed> {
 
         vLobby.setPlayerChangeListener(lobby::applyToSlot);
         vLobby.enableDeckTest();
+        vLobby.enableDevModeOption();
 
         vLobby.update(false);
     }

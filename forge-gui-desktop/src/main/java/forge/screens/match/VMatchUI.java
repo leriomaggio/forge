@@ -153,7 +153,7 @@ public class VMatchUI implements IVTopLevelUI {
     public void populate() {
         // Dev mode disabled? Remove from parent cell if exists.
         final VDev vDev = getControl().getCDev().getView();
-        if (!ForgePreferences.DEV_MODE) {
+        if (!getControl().isDevMode()) {
             if (vDev.getParentCell() != null) {
                 final DragCell parent = vDev.getParentCell();
                 parent.removeDoc(vDev);

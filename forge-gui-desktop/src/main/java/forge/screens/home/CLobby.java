@@ -187,6 +187,8 @@ public class CLobby implements IDraftEventHandler {
             }
 
             // General updates when switching back to this view
+            // Game Settings may have turned Developer Mode on or off meanwhile
+            view.refreshPlayerPanels();
             view.getBtnStart().requestFocusInWindow();
         });
         view.getGamesInMatchBinder().load();

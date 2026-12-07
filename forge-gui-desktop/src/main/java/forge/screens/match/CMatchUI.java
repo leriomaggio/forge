@@ -188,6 +188,11 @@ public final class CMatchUI
     private int nextNotifiableStackIndex = 0;
     private String lastPromptMessage = "";
 
+    /** Whether the next match screen offers Developer Mode, when Game Settings turn it on. */
+    private static boolean devModeForNextMatch = true;
+    /** Taken when the match opens, not when this is built: a lobby builds its screen before Start goes ahead. */
+    private Boolean devMode;
+
     public CMatchUI() {
         this.view = new VMatchUI(this);
         this.screen = FScreen.getMatchScreen(this, view);
@@ -201,6 +206,26 @@ public final class CMatchUI
         this.myDocs.put(EDocID.REPORT_LOG, cLog.getView());
         this.myDocs.put(EDocID.DEV_MODE, getCDev().getView());
         this.myDocs.put(EDocID.BUTTON_DOCK, getCDock().getView());
+    }
+
+    /**
+     * Turns Developer Mode off, or back on, for the next match screen only, as a lobby can for one match.
+     * Game Settings still decide whether it is available at all.
+     */
+    public static void setDevModeForNextMatch(final boolean devMode0) {
+        devModeForNextMatch = devMode0;
+    }
+
+    public static boolean isDevModeForNextMatch() {
+        return devModeForNextMatch;
+    }
+
+    /** Whether this match offers Developer Mode: its panel, menu and shortcut. Fixed the first time it is asked. */
+    public boolean isDevMode() {
+        if (devMode == null) {
+            devMode = ForgePreferences.DEV_MODE && devModeForNextMatch;
+        }
+        return devMode;
     }
 
     private void registerDocs() {
@@ -1236,6 +1261,7 @@ public final class CMatchUI
 
     @Override
     public void openView(final TrackableCollection<PlayerView> myPlayers) {
+        isDevMode(); // fix it while the lobby's choice for this match still holds
         final GameView gameView = getGameView();
         gameView.getGameLog().addObserver(cLog);
 
