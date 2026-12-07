@@ -36,8 +36,10 @@ import forge.game.combat.CombatView;
 import forge.util.collect.FCollection;
 import forge.game.player.PlayerView;
 import forge.game.zone.ZoneType;
+import forge.gamemodes.net.client.NetGameController;
 import forge.gui.FThreads;
 import forge.gui.util.SGuiChoose;
+import forge.interfaces.IGameController;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.util.Localizer;
 import forge.model.FModel;
@@ -837,9 +839,21 @@ public class PlayArea extends CardPanelContainer implements CardPanelMouseListen
     }
 
     private void handleBadgeRightClick(final List<CardPanel> stack, final MouseEvent evt) {
-        CardView primary = stack.get(0).getCard();
-        String activateDesc = primary != null
-                ? getMatchUI().getGameController().getActivateDescription(primary) : null;
+        final CardView primary = stack.get(0).getCard();
+        final IGameController controller = getMatchUI().getGameController();
+        if (primary != null && controller instanceof NetGameController) {
+            // On a client this is a round trip to the host, which must not freeze the screen
+            FThreads.invokeInBackgroundThread(() -> {
+                final String activateDesc = controller.getActivateDescription(primary);
+                FThreads.invokeInEdtLater(() -> handleBadgeAction(stack, evt, primary, activateDesc));
+            });
+            return;
+        }
+        handleBadgeAction(stack, evt, primary, primary != null ? controller.getActivateDescription(primary) : null);
+    }
+
+    private void handleBadgeAction(final List<CardPanel> stack, final MouseEvent evt, final CardView primary,
+            final String activateDesc) {
         if (activateDesc == null) {
             getMatchUI().flashIncorrectAction();
             return;
