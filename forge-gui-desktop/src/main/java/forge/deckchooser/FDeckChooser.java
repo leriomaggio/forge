@@ -132,9 +132,22 @@ public class FDeckChooser extends JPanel implements IDecksComboBoxListener {
 
     public DeckManager getLstDecks() { return lstDecks; }
 
-    /** Lets the deck viewer test the deck with {@code action}, for a human player's chooser; null takes it away. */
+    /**
+     * Lets a human player test a deck with {@code action}, from the deck viewer and from the deck list's
+     * right-click menu, which it turns on; null takes both away.
+     */
     public void setTestDeckAction(final Consumer<Deck> action) {
         testDeckAction = action;
+        updateDeckContextMenu();
+    }
+
+    private void updateDeckContextMenu() {
+        if (testDeckAction == null) {
+            lstDecks.setContextMenuBuilder(null);
+            return;
+        }
+        final Consumer<Deck> testAction = testDeckAction;
+        lstDecks.enableDeckContextMenu(isAi ? null : proxy -> testAction.accept(proxy.getDeck()));
     }
 
     public void setDeckSelectionCommand(final UiCommand command) {
@@ -485,6 +498,7 @@ public class FDeckChooser extends JPanel implements IDecksComboBoxListener {
     }
     public void setIsAi(final boolean isAiDeck) {
         isAi = isAiDeck;
+        updateDeckContextMenu();
     }
 
     @Override

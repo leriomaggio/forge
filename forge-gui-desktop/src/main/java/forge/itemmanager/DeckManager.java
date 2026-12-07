@@ -150,8 +150,9 @@ public final class DeckManager extends ItemManager<DeckProxy> implements IHasGam
         this.cmdSelect = c0;
     }
     /**
-     * Gives the deck rows a right-click menu: Edit, Test, View and Delete. Test runs {@code testAction} on the
-     * deck, so only lists whose decks can be tested should turn the menu on.
+     * Gives the deck rows a right-click menu: Edit, Test, View and Delete. Edit and Delete follow the row icons,
+     * so they show only on lists of the user's own decks. Test runs {@code testAction} on the deck, and shows
+     * only when it is given.
      */
     public void enableDeckContextMenu(final Consumer<DeckProxy> testAction) {
         setContextMenuBuilder(menu -> {
@@ -160,12 +161,19 @@ public final class DeckManager extends ItemManager<DeckProxy> implements IHasGam
                 return;
             }
             final Localizer localizer = Localizer.getInstance();
-            GuiUtils.addMenuItem(menu, localizer.getMessage("lblEditDeck"), null, () -> editDeck(deck));
-            GuiUtils.addMenuItem(menu, localizer.getMessage("lblTestDeckMenu"), null, () -> testAction.accept(deck));
+            final boolean editable = getConfig().getCols().containsKey(ColumnDef.DECK_ACTIONS);
+            if (editable) {
+                GuiUtils.addMenuItem(menu, localizer.getMessage("lblEditDeck"), null, () -> editDeck(deck));
+            }
+            if (testAction != null) {
+                GuiUtils.addMenuItem(menu, localizer.getMessage("lblTestDeckMenu"), null, () -> testAction.accept(deck));
+            }
             GuiUtils.addMenuItem(menu, localizer.getMessage("lblViewDeck"), null,
                     () -> FDeckViewer.show(deck.getDeck(), gameType.getDeckFormat() == DeckFormat.Commander));
-            GuiUtils.addSeparator(menu);
-            GuiUtils.addMenuItem(menu, localizer.getMessage("lblDeleteDeck"), null, () -> deleteDeck(deck));
+            if (editable) {
+                GuiUtils.addSeparator(menu);
+                GuiUtils.addMenuItem(menu, localizer.getMessage("lblDeleteDeck"), null, () -> deleteDeck(deck));
+            }
         });
     }
 
