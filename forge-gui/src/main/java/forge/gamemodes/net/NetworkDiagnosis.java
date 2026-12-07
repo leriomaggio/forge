@@ -25,7 +25,9 @@ public final class NetworkDiagnosis {
         /** A second router sits between the host's router and the internet. */
         DOUBLE_NAT,
         /** The router did not report a usable address. */
-        UNKNOWN
+        UNKNOWN,
+        /** The host is on mobile data or a phone hotspot; mobile networks do not accept incoming connections. */
+        MOBILE
     }
 
     /** Label for a private network interface whose app Forge cannot name, such as a macOS utun. */
@@ -60,8 +62,8 @@ public final class NetworkDiagnosis {
         FORWARD_MANUALLY
     }
 
-    /** The route to suggest, and the private network app the host is already on, or null. */
-    public record Advice(Route route, PrivateNetwork privateNetwork) {
+    /** What the check found, the route to suggest, and the private network app the host is already on, or null. */
+    public record Advice(Kind network, Route route, PrivateNetwork privateNetwork) {
         /** Whether to offer the private network address first: the direct route cannot work, or may not, and one is up. */
         public boolean preferPrivateNetworkAddress() {
             return route != Route.DIRECT && privateNetwork != null;
@@ -75,10 +77,10 @@ public final class NetworkDiagnosis {
         final Route route = switch (network) {
             case PUBLIC -> Route.DIRECT;
             case DOUBLE_NAT -> Route.FORWARD_OUTER_ROUTER;
-            case CGNAT -> Route.PRIVATE_NETWORK;
+            case CGNAT, MOBILE -> Route.PRIVATE_NETWORK;
             case UNKNOWN -> Route.FORWARD_MANUALLY;
         };
-        return new Advice(route, privateNetwork);
+        return new Advice(network, route, privateNetwork);
     }
 
     /** Opens and closes a TCP connection without speaking the netplay protocol. Blocks for up to the timeout. */
@@ -134,6 +136,43 @@ public final class NetworkDiagnosis {
             return GENERIC_PRIVATE_NETWORK;
         }
         return null;
+    }
+
+    /** True for the interface a phone or tablet uses for mobile data: rmnet and ccmni on Android, pdp_ip on iOS. */
+    public static boolean isCellularInterface(final String ifName) {
+        final String name = ifName.toLowerCase(Locale.ROOT);
+        return name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("pdp_ip");
+    }
+
+    /**
+     * True for the fixed ranges phone hotspots hand out: 172.20.10.0/28 on iOS, and 192.168.42.x, 43.x and 44.x for
+     * USB, Wi-Fi and Bluetooth tethering on older Android. Android 11 and later pick a random range, so a match is
+     * only a hint and a home router may use these ranges too.
+     */
+    public static boolean isPhoneHotspotRange(final String ip) {
+        final int[] octets = parseIpv4(ip);
+        if (octets == null) {
+            return false;
+        }
+        if (octets[0] == 172 && octets[1] == 20 && octets[2] == 10 && octets[3] < 16) {
+            return true;
+        }
+        return octets[0] == 192 && octets[1] == 168 && octets[2] >= 42 && octets[2] <= 44;
+    }
+
+    /**
+     * Corrects a router-based kind with what the interface carrying internet traffic shows. A cellular interface
+     * always means mobile data. A hotspot range counts only when no router answered, since a router that answers
+     * UPnP or NAT-PMP is not a phone.
+     */
+    public static Kind withMobileHints(final Kind network, final String ifName, final String ip) {
+        if (ifName != null && isCellularInterface(ifName)) {
+            return Kind.MOBILE;
+        }
+        if (network == Kind.UNKNOWN && isPhoneHotspotRange(ip)) {
+            return Kind.MOBILE;
+        }
+        return network;
     }
 
     /**

@@ -149,13 +149,18 @@ public class NetConnectUtil {
         final int port = netPrefs.getPrefInt(ForgeNetPreferences.FNetPref.NET_PORT);
         final String externalAddress = FServerManager.getExternalAddress();
 
+        // With suggestions off, Forge does not look for a private network app at all
+        final NetworkDiagnosis.Advice advice = NetworkDiagnosis.advise(
+                FServerManager.getInstance().diagnoseNetwork(externalAddress),
+                suggestsPrivateNetworks() ? FServerManager.detectPrivateNetwork() : null);
         final List<String> labels = new ArrayList<>();
         final List<String> urls = new ArrayList<>();
         if (externalAddress != null) {
             labels.add("External (WAN)");
             urls.add(externalAddress + ":" + port);
         }
-        for (final java.util.Map.Entry<String, String> entry : FServerManager.getAllLocalAddresses().entrySet()) {
+        final boolean onMobileNetwork = advice.network() == NetworkDiagnosis.Kind.MOBILE;
+        for (final java.util.Map.Entry<String, String> entry : FServerManager.getAllLocalAddresses(onMobileNetwork).entrySet()) {
             labels.add(entry.getKey());
             urls.add(entry.getValue() + ":" + port);
         }
@@ -167,10 +172,6 @@ public class NetConnectUtil {
         }
 
         final String rememberedUrl = netPrefs.getPref(ForgeNetPreferences.FNetPref.NET_LAST_COPIED_URL);
-        // With suggestions off, Forge does not look for a private network app at all
-        final NetworkDiagnosis.Advice advice = NetworkDiagnosis.advise(
-                FServerManager.getInstance().diagnoseNetwork(externalAddress),
-                suggestsPrivateNetworks() ? FServerManager.detectPrivateNetwork() : null);
         int starIndex = urls.indexOf(rememberedUrl);
         if (starIndex < 0) {
             // Copy the address the advice points to: the private network when the direct route is in doubt and one is up
@@ -223,7 +224,8 @@ public class NetConnectUtil {
         return switch (addresses.advice.route()) {
             case DIRECT -> localizer.getMessage("lblNetworkDirect", hostedPort());
             case FORWARD_OUTER_ROUTER -> localizer.getMessage("lblNetworkDoubleNat", addresses.routerWanAddress);
-            case PRIVATE_NETWORK -> localizer.getMessage("lblNetworkCgnat");
+            case PRIVATE_NETWORK -> localizer.getMessage(addresses.advice.network() == NetworkDiagnosis.Kind.MOBILE
+                    ? "lblNetworkMobile" : "lblNetworkCgnat");
             case FORWARD_MANUALLY -> localizer.getMessage("lblNetworkUnknown");
         };
     }

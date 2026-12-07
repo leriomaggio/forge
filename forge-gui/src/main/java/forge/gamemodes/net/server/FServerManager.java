@@ -692,8 +692,11 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
      * Returns all usable IPv4 addresses from all network interfaces.
      * Each entry maps a friendly display name to its IPv4 address.
      * Results are ordered: routable address first, then others alphabetically.
+     *
+     * @param onMobileNetwork whether the network check found the host on a mobile network; the routable address is
+     *        then labelled as a phone hotspot unless its interface is cellular
      */
-    public static LinkedHashMap<String, String> getAllLocalAddresses() {
+    public static LinkedHashMap<String, String> getAllLocalAddresses(final boolean onMobileNetwork) {
         final LinkedHashMap<String, String> result = new LinkedHashMap<>();
         final String routableAddress = getLocalAddress();
 
@@ -711,7 +714,10 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
                     final InetAddress addr = addresses.nextElement();
                     if (addr instanceof Inet4Address && !addr.isLoopbackAddress()) {
                         final String ip = addr.getHostAddress();
-                        final String name = getFriendlyInterfaceName(iface.getName(), iface.getDisplayName(), ip);
+                        final String name = onMobileNetwork && ip.equals(routableAddress)
+                                && !NetworkDiagnosis.isCellularInterface(iface.getName())
+                                ? "Phone hotspot (" + iface.getName() + ")"
+                                : getFriendlyInterfaceName(iface.getName(), iface.getDisplayName(), ip);
                         if (ip.equals(routableAddress)) {
                             result.put(name, ip);
                         } else {
@@ -738,6 +744,9 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
         final String privateNetworkApp = NetworkDiagnosis.privateNetworkApp(ifName, displayName, ip);
         if (privateNetworkApp != null) {
             return privateNetworkApp;
+        }
+        if (NetworkDiagnosis.isCellularInterface(ifName)) {
+            return "Mobile data (" + ifName + ")";
         }
         if ((lower.startsWith("tun") && !lower.startsWith("utun")) || lower.startsWith("tap")) {
             return "VPN (" + ifName + ")";
@@ -950,7 +959,17 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
         } catch (final InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        return NetworkDiagnosis.classify(routerWanAddress, publicAddress);
+        final NetworkDiagnosis.Kind kind = NetworkDiagnosis.classify(routerWanAddress, publicAddress);
+        // The interface that carries internet traffic decides it, not any other interface the host has
+        final String local = getLocalAddress();
+        String ifName = null;
+        try {
+            final NetworkInterface iface = NetworkInterface.getByInetAddress(InetAddress.getByName(local));
+            ifName = iface == null ? null : iface.getName();
+        } catch (final IOException e) {
+            netLog.debug(e, "No interface found for {}", local);
+        }
+        return NetworkDiagnosis.withMobileHints(kind, ifName, local);
     }
 
     /** @param errorCode the router's UPnP error code, or -1 when the failure carried none */

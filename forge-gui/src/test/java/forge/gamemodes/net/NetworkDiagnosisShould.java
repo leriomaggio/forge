@@ -71,6 +71,29 @@ public class NetworkDiagnosisShould {
     }
 
     @Test
+    public void callACellularInterfaceMobileWhateverTheRouterSaid() {
+        Assert.assertEquals(NetworkDiagnosis.withMobileHints(Kind.UNKNOWN, "rmnet_data0", "10.45.3.2"), Kind.MOBILE);
+        Assert.assertEquals(NetworkDiagnosis.withMobileHints(Kind.CGNAT, "ccmni1", "100.70.1.2"), Kind.MOBILE);
+        Assert.assertEquals(NetworkDiagnosis.withMobileHints(Kind.UNKNOWN, "pdp_ip0", "10.45.3.2"), Kind.MOBILE);
+    }
+
+    @Test
+    public void callAHotspotRangeMobileOnlyWhenNoRouterAnswered() {
+        Assert.assertEquals(NetworkDiagnosis.withMobileHints(Kind.UNKNOWN, "en0", "172.20.10.3"), Kind.MOBILE);
+        Assert.assertEquals(NetworkDiagnosis.withMobileHints(Kind.UNKNOWN, "wlan0", "192.168.43.120"), Kind.MOBILE);
+        Assert.assertEquals(NetworkDiagnosis.withMobileHints(Kind.UNKNOWN, "eth1", "192.168.42.77"), Kind.MOBILE);
+        Assert.assertEquals(NetworkDiagnosis.withMobileHints(Kind.PUBLIC, "en0", "192.168.43.120"), Kind.PUBLIC);
+        Assert.assertEquals(NetworkDiagnosis.withMobileHints(Kind.DOUBLE_NAT, "en0", "172.20.10.3"), Kind.DOUBLE_NAT);
+    }
+
+    @Test
+    public void leaveOtherNetworksAsTheRouterSaid() {
+        Assert.assertEquals(NetworkDiagnosis.withMobileHints(Kind.UNKNOWN, "en0", "192.168.0.175"), Kind.UNKNOWN);
+        Assert.assertEquals(NetworkDiagnosis.withMobileHints(Kind.UNKNOWN, "en0", "172.20.10.20"), Kind.UNKNOWN);
+        Assert.assertEquals(NetworkDiagnosis.withMobileHints(Kind.UNKNOWN, null, null), Kind.UNKNOWN);
+    }
+
+    @Test
     public void dropTheTemporaryIpv6AddressWhenAnInterfaceHasSeveral() {
         final List<String> both = List.of("2a00:23c4::f04d", "2a00:23c4::18a2");
         Assert.assertEquals(NetworkDiagnosis.stableIpv6Addresses(both, "2a00:23c4::18a2"), List.of("2a00:23c4::f04d"));
@@ -108,6 +131,7 @@ public class NetworkDiagnosisShould {
         Assert.assertEquals(NetworkDiagnosis.advise(Kind.PUBLIC, null).route(), Route.DIRECT);
         Assert.assertEquals(NetworkDiagnosis.advise(Kind.DOUBLE_NAT, null).route(), Route.FORWARD_OUTER_ROUTER);
         Assert.assertEquals(NetworkDiagnosis.advise(Kind.CGNAT, null).route(), Route.PRIVATE_NETWORK);
+        Assert.assertEquals(NetworkDiagnosis.advise(Kind.MOBILE, null).route(), Route.PRIVATE_NETWORK);
         Assert.assertEquals(NetworkDiagnosis.advise(Kind.UNKNOWN, null).route(), Route.FORWARD_MANUALLY);
     }
 
