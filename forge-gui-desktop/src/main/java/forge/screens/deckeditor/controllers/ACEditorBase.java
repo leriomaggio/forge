@@ -398,6 +398,8 @@ public abstract class ACEditorBase<TItem extends InventoryItem, TModel extends D
         VCurrentDeck.SINGLETON_INSTANCE.getBtnNew().setVisible(true);
         VCurrentDeck.SINGLETON_INSTANCE.getBtnOpen().setVisible(true);
         VCurrentDeck.SINGLETON_INSTANCE.getBtnImport().setVisible(true);
+        // only editors whose decks can be tested show it
+        VCurrentDeck.SINGLETON_INSTANCE.getBtnTest().setVisible(false);
 
         VCurrentDeck.SINGLETON_INSTANCE.getTxfTitle().setEnabled(true);
 

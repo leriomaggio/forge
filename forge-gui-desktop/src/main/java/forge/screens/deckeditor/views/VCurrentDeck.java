@@ -89,6 +89,12 @@ public enum VCurrentDeck implements IVDoc<CCurrentDeck> {
             .tooltip(localizer.getMessage("ttImportDeck"))
             .opaque(true).hoverable(true).build();
 
+    private final FLabel btnTest = new FLabel.Builder()
+            .fontSize(14)
+            .text(localizer.getMessage("lblTest"))
+            .tooltip(localizer.getMessage("ttTestDeck"))
+            .opaque(true).hoverable(true).build();
+
     private final FTextField txfTitle = new FTextField.Builder().ghostText("[" + localizer.getMessage("lblNewDeck") +"]").build();
 
     private final JPanel pnlHeader = new JPanel();
@@ -123,9 +129,10 @@ public enum VCurrentDeck implements IVDoc<CCurrentDeck> {
         pnlHeader.add(btnLoad, "w 26px!, h 26px!");
         pnlHeader.add(btnSaveAs, "w 26px!, h 26px!");
         pnlHeader.add(btnCopyToClipboard, "w 26px!, h 26px!");
-        pnlHeader.add(btnImport, "w 61px!, h 26px!, wrap");
+        pnlHeader.add(btnImport, "w 61px!, h 26px!");
+        pnlHeader.add(btnTest, "w 61px!, h 26px!");
 
-        pnlHeader.add(lblFormat, "h 26px!");
+        pnlHeader.add(lblFormat, "newline, h 26px!");
         pnlHeader.add(cbFormat, "h 26px!");
     }
 
@@ -241,6 +248,11 @@ public enum VCurrentDeck implements IVDoc<CCurrentDeck> {
      */
     public FLabel getBtnImport() {
         return btnImport;
+    }
+
+    /** @return the button that tests the deck being edited */
+    public FLabel getBtnTest() {
+        return btnTest;
     }
 
     public FComboBox<Object> getCbFormat() {

@@ -36,6 +36,7 @@ import forge.model.FModel;
 import forge.screens.deckeditor.AddBasicLandsDialog;
 import forge.screens.deckeditor.CDeckEditorUI;
 import forge.screens.deckeditor.SEditorIO;
+import forge.screens.deckeditor.views.VCurrentDeck;
 import forge.screens.match.controllers.CDetailPicture;
 import forge.toolbox.FComboBox;
 import forge.toolbox.FOptionPane;
@@ -670,6 +671,7 @@ public final class CEditorConstructed extends CDeckEditor<Deck> {
         this.getDeckManager().setup(ItemManagerConfig.DECK_EDITOR);
 
         resetUI();
+        VCurrentDeck.SINGLETON_INSTANCE.getBtnTest().setVisible(isTestable(this.gameType));
 
         this.getCbxSection().removeAllItems();
         for (DeckSection section : allSections) {
@@ -698,5 +700,12 @@ public final class CEditorConstructed extends CDeckEditor<Deck> {
      */
     @Override
     public void resetUIChanges() {
+        // not every editor resets the header, so do not leave the Test button to the next one
+        VCurrentDeck.SINGLETON_INSTANCE.getBtnTest().setVisible(false);
+    }
+
+    /** Whether decks of this game type can be tested from the editor. */
+    public static boolean isTestable(final GameType gameType) {
+        return gameType == GameType.Constructed || gameType == GameType.Commander;
     }
 }

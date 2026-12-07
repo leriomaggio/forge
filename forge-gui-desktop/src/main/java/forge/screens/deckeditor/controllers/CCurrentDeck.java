@@ -23,6 +23,9 @@ import forge.screens.deckeditor.CDeckEditorUI;
 import forge.screens.deckeditor.DeckImport;
 import forge.screens.deckeditor.SEditorIO;
 import forge.screens.deckeditor.views.VCurrentDeck;
+import forge.screens.testdeck.TestDeckDialog;
+import forge.screens.testdeck.TestDeckLauncher;
+import forge.screens.testdeck.TestDeckSettings;
 import forge.toolbox.FOptionPane;
 import forge.util.Localizer;
 
@@ -77,6 +80,7 @@ public enum CCurrentDeck implements ICDoc {
 
         VCurrentDeck.SINGLETON_INSTANCE.getBtnNew().setCommand((UiCommand) this::newDeck);
         VCurrentDeck.SINGLETON_INSTANCE.getBtnImport().setCommand((UiCommand) this::importDeck);
+        VCurrentDeck.SINGLETON_INSTANCE.getBtnTest().setCommand((UiCommand) this::testDeck);
         VCurrentDeck.SINGLETON_INSTANCE.getTxfTitle().addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(final KeyEvent e) {
@@ -91,6 +95,34 @@ public enum CCurrentDeck implements ICDoc {
                 CDeckEditorUI.SINGLETON_INSTANCE.selectFormat(selected);
             }
         });
+    }
+
+    /** Saves the deck if it has changes, asks how to test it, then starts the test. */
+    private void testDeck() {
+        if (!(CDeckEditorUI.SINGLETON_INSTANCE.getCurrentEditorController() instanceof CEditorConstructed editor)) {
+            return;
+        }
+        final Localizer localizer = Localizer.getInstance();
+        final DeckController<Deck> controller = editor.getDeckController();
+        if (controller.getModel() == null || controller.getModel().getMain().isEmpty()) {
+            FOptionPane.showMessageDialog(localizer.getMessage("lblTestDeckEmpty"), localizer.getMessage("lblTestDeck"));
+            return;
+        }
+        // switching to the match would ask anyway, and its Don't Save would reload the saved deck
+        if (!controller.isSaved()) {
+            if (!FOptionPane.showConfirmDialog(localizer.getMessage("lblTestSaveFirst"), localizer.getMessage("lblTestDeck"),
+                    localizer.getMessage("lblTestSaveAndTest"), localizer.getMessage("lblCancel"))) {
+                return;
+            }
+            if (!SEditorIO.saveDeck()) {
+                return;
+            }
+        }
+        final Deck deck = controller.getModel();
+        final TestDeckSettings settings = TestDeckDialog.show(deck, editor.getGameType());
+        if (settings != null) {
+            TestDeckLauncher.start(deck, editor.getGameType(), settings);
+        }
     }
 
     /**
