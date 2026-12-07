@@ -2,6 +2,7 @@ package forge.gui.interfaces;
 
 import forge.game.GameEntityView;
 import forge.game.card.CardView;
+import forge.game.player.PlayerView;
 import org.mockito.Mockito;
 import org.mockito.stubbing.Answer;
 
@@ -9,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -45,6 +47,13 @@ public final class FakeGuiGame {
 
     public IGuiGame asGui() {
         return gui;
+    }
+
+    /** The players this screen plays for, as {@link IGuiGame#isLocalPlayer} reports them. */
+    public FakeGuiGame playingFor(final PlayerView... players) {
+        final Set<PlayerView> local = Set.of(players);
+        Mockito.doAnswer(invocation -> local.contains(invocation.<PlayerView>getArgument(0))).when(gui).isLocalPlayer(any());
+        return this;
     }
 
     public record CombatDamagePrompt(CardView attacker, List<CardView> blockers, int damage,

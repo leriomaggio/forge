@@ -267,8 +267,13 @@ public class FControlGameEventHandler extends IGameEventVisitor.Base<Void> {
             // game end: must restore original
             matchController.setGameController(ev.player(), null);
         } else if (humanController != null) {
-            final PlayerControllerHuman newController = ev.newControllerIsHuman() ? humanController : null;
-            matchController.setGameController(ev.player(), newController);
+            // In a network game every remote player has a human controller, so whose control it is decides
+            final PlayerView master = ev.player().getMindSlaveMaster();
+            if (master == null || !matchController.isLocalPlayer(master)) {
+                matchController.setGameController(ev.player(), null);
+            } else if (master.equals(humanController.getPlayer().getView())) {
+                matchController.setGameController(ev.player(), humanController);
+            }
         }
 
         needPlayerControlUpdate = true;

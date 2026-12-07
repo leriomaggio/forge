@@ -65,6 +65,8 @@ public interface IGuiGame {
 
     void setOriginalGameController(PlayerView view, IGameController gameController);
     void setGameController(PlayerView player, IGameController gameController);
+    /** Whether this screen plays for that player, either as its own or under a control effect. */
+    boolean isLocalPlayer(PlayerView player);
 
     void setSpectator(IGameController spectator);
 
