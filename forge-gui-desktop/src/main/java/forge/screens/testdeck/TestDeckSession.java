@@ -6,6 +6,7 @@ import forge.deck.Deck;
 import forge.game.GameType;
 import forge.game.GameView;
 import forge.gamemodes.gauntlet.GauntletData;
+import forge.gui.framework.FScreen;
 import forge.model.FModel;
 import forge.screens.match.CMatchUI;
 import forge.util.Localizer;
@@ -63,6 +64,12 @@ public final class TestDeckSession {
         final GauntletData data = gauntlet;
         return view != null && data != null && data == FModel.getGauntletData()
                 && (view.getGameType() == GameType.Gauntlet || view.getGameType() == GameType.CommanderGauntlet);
+    }
+
+    /** True if {@code screen} is the match screen of a game of the last deck test. */
+    public static boolean isTestScreen(final FScreen screen) {
+        return screen != null && screen.isMatchScreen() && screen.getController() instanceof CMatchUI matchUI
+                && isTestGame(matchUI.getGameView());
     }
 
     /** True if {@code view} is a game of the last deck test's single match. */
