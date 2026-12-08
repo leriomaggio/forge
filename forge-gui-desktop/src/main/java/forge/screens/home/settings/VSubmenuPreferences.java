@@ -4,6 +4,7 @@ import forge.control.FControl;
 import forge.control.FControl.CloseAction;
 import forge.control.KeyboardShortcuts;
 import forge.control.KeyboardShortcuts.Shortcut;
+import forge.deck.FormatGroup;
 import forge.game.GameLogVerbosity;
 import forge.gui.framework.DragCell;
 import forge.gui.framework.DragTab;
@@ -81,6 +82,13 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
     private final JCheckBox cbManaLostPrompt = new OptionsCheckBox(localizer.getMessage("cbManaLostPrompt"));
     private final JCheckBox cbDevMode = new OptionsCheckBox(localizer.getMessage("cbDevMode"));
     private final JCheckBox cbLoadCardsLazily = new OptionsCheckBox(localizer.getMessage("cbLoadCardsLazily"));
+    private final JCheckBox cbFormatsSanctioned = new OptionsCheckBox(localizer.getMessage("cbFormatsSanctioned"));
+    private final JCheckBox cbFormatsCommander = new OptionsCheckBox(localizer.getMessage("cbFormatsCommander"));
+    private final JCheckBox cbFormatsCommunity = new OptionsCheckBox(localizer.getMessage("cbFormatsCommunity"));
+    private final JCheckBox cbFormatsVariants = new OptionsCheckBox(localizer.getMessage("cbFormatsVariants"));
+    private final JCheckBox cbFormatsArchivedBlock = new OptionsCheckBox(localizer.getMessage("cbFormatsArchivedBlock"));
+    private final JCheckBox cbFormatsArchivedPast = new OptionsCheckBox(localizer.getMessage("cbFormatsArchivedPast"));
+    private final JCheckBox cbFormatsArchivedArena = new OptionsCheckBox(localizer.getMessage("cbFormatsArchivedArena"));
     private final JCheckBox cbWorkshopSyntax = new OptionsCheckBox(localizer.getMessage("cbWorkshopSyntax"));
     private final JCheckBox cbEnforceDeckLegality = new OptionsCheckBox(localizer.getMessage("cbEnforceDeckLegality"));
     private final JCheckBox cbExperimentalRestore = new OptionsCheckBox(localizer.getMessage("cbExperimentalRestore"));
@@ -317,6 +325,35 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
 
         pnlPrefs.add(cbpAutoDecisionMode, comboBoxConstraints);
         pnlPrefs.add(new NoteLabel(localizer.getMessage("nlpAutoDecisionMode")), descriptionConstraints);
+
+        // Format Options
+        pnlPrefs.add(new SectionLabel(localizer.getMessage("FormatOptions")), sectionConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlFormatOptions")), descriptionConstraints);
+
+        pnlPrefs.add(cbFormatsSanctioned, titleConstraints);
+        pnlPrefs.add(formatGroupNote(FormatGroup.SANCTIONED), descriptionConstraints);
+
+        pnlPrefs.add(cbFormatsCommander, titleConstraints);
+        pnlPrefs.add(formatGroupNote(FormatGroup.COMMANDER), descriptionConstraints);
+
+        pnlPrefs.add(cbFormatsCommunity, titleConstraints);
+        pnlPrefs.add(formatGroupNote(FormatGroup.COMMUNITY), descriptionConstraints);
+
+        pnlPrefs.add(cbFormatsVariants, titleConstraints);
+        pnlPrefs.add(formatGroupNote(FormatGroup.VARIANTS), descriptionConstraints);
+
+        // Archived Format Options
+        pnlPrefs.add(new SectionLabel(localizer.getMessage("ArchivedFormatOptions")), sectionConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlArchivedFormatOptions")), descriptionConstraints);
+
+        pnlPrefs.add(cbFormatsArchivedBlock, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlFormatsArchivedBlock")), descriptionConstraints);
+
+        pnlPrefs.add(cbFormatsArchivedPast, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlFormatsArchivedPast")), descriptionConstraints);
+
+        pnlPrefs.add(cbFormatsArchivedArena, titleConstraints);
+        pnlPrefs.add(new NoteLabel(localizer.getMessage("nlFormatsArchivedArena")), descriptionConstraints);
 
         //Server Preferences
         pnlPrefs.add(new SectionLabel(localizer.getMessage("ServerPreferences")), sectionConstraints);
@@ -907,6 +944,39 @@ public enum VSubmenuPreferences implements IVSubmenu<CSubmenuPreferences> {
     /** @return {@link javax.swing.JCheckBox} */
     public JCheckBox getCbLoadCardsLazily() {
         return cbLoadCardsLazily;
+    }
+
+    public JCheckBox getCbFormatsSanctioned() {
+        return cbFormatsSanctioned;
+    }
+
+    public JCheckBox getCbFormatsCommander() {
+        return cbFormatsCommander;
+    }
+
+    public JCheckBox getCbFormatsCommunity() {
+        return cbFormatsCommunity;
+    }
+
+    public JCheckBox getCbFormatsVariants() {
+        return cbFormatsVariants;
+    }
+
+    public JCheckBox getCbFormatsArchivedBlock() {
+        return cbFormatsArchivedBlock;
+    }
+
+    public JCheckBox getCbFormatsArchivedPast() {
+        return cbFormatsArchivedPast;
+    }
+
+    public JCheckBox getCbFormatsArchivedArena() {
+        return cbFormatsArchivedArena;
+    }
+
+    /** The formats and game types a group offers, listed under its checkbox. */
+    private NoteLabel formatGroupNote(final FormatGroup group) {
+        return new NoteLabel(localizer.getMessage("nlFormatGroup", String.join(", ", group.getMemberNames())));
     }
 
     public JCheckBox getCbWorkshopSyntax() {

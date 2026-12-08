@@ -166,6 +166,13 @@ public enum CSubmenuPreferences implements ICDoc {
 
         lstControls.add(Pair.of(view.getCbFilterLandsByColorId(), FPref.UI_FILTER_LANDS_BY_COLOR_IDENTITY));
         lstControls.add(Pair.of(view.getCbLoadCardsLazily(), FPref.LOAD_CARD_SCRIPTS_LAZILY));
+        lstControls.add(Pair.of(view.getCbFormatsSanctioned(), FPref.FORMATS_SANCTIONED));
+        lstControls.add(Pair.of(view.getCbFormatsCommander(), FPref.FORMATS_COMMANDER));
+        lstControls.add(Pair.of(view.getCbFormatsCommunity(), FPref.FORMATS_COMMUNITY));
+        lstControls.add(Pair.of(view.getCbFormatsVariants(), FPref.FORMATS_VARIANTS));
+        lstControls.add(Pair.of(view.getCbFormatsArchivedBlock(), FPref.FORMATS_ARCHIVED_BLOCK));
+        lstControls.add(Pair.of(view.getCbFormatsArchivedPast(), FPref.FORMATS_ARCHIVED_PAST));
+        lstControls.add(Pair.of(view.getCbFormatsArchivedArena(), FPref.FORMATS_ARCHIVED_ARENA));
         lstControls.add(Pair.of(view.getCbSmartCardArtSelectionOpt(), FPref.UI_SMART_CARD_ART));
         lstControls.add(Pair.of(view.getCbShowDraftRanking(), FPref.UI_OVERLAY_DRAFT_RANKING));
         lstControls.add(Pair.of(view.getCbAiPicker(), FPref.UI_ENABLE_AI_PICKER));
@@ -178,6 +185,10 @@ public enum CSubmenuPreferences implements ICDoc {
               prefs.save();
           });
         }
+
+        // Past ban lists need the groups of their formats, Sanctioned or Community for Pauper
+        view.getCbFormatsSanctioned().addItemListener(e -> updateArchivedPastEnabled());
+        view.getCbFormatsCommunity().addItemListener(e -> updateArchivedPastEnabled());
 
         view.getCbSmartCardArtSelectionOpt().addItemListener(e -> {
             if (updating) { return; }
@@ -294,6 +305,7 @@ public enum CSubmenuPreferences implements ICDoc {
         for(final Pair<JCheckBox, FPref> kv: lstControls) {
             kv.getKey().setSelected(prefs.getPrefBoolean(kv.getValue()));
         }
+        updateArchivedPastEnabled();
         view.getTxtActionableHighlightColor().setText(prefs.getPref(FPref.UI_ACTIONABLE_HIGHLIGHT_COLOR));
         // The welcome wizard can change these after the screen was built
         initializeStackGroupPermanentsComboBox();
@@ -318,6 +330,10 @@ public enum CSubmenuPreferences implements ICDoc {
             update();
             Singletons.getControl().restartForge();
         }
+    }
+
+    private void updateArchivedPastEnabled() {
+        view.getCbFormatsArchivedPast().setEnabled(view.getCbFormatsSanctioned().isSelected() || view.getCbFormatsCommunity().isSelected());
     }
 
     private void updateExcludedSetsButton() {

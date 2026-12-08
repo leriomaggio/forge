@@ -9,6 +9,7 @@ import forge.StaticData;
 import forge.adventure.util.WindowMode;
 import forge.ai.AiProfileUtil;
 import forge.assets.*;
+import forge.deck.FormatGroup;
 import forge.game.GameLogEntryType;
 import forge.game.GameLogVerbosity;
 import forge.gui.GuiBase;
@@ -67,6 +68,8 @@ public class SettingsPage extends TabPage<SettingsScreen> {
         lstSettings.addGroup(Forge.getLocalizer().getMessage("lblVibrationOptions"));
         lstSettings.addGroup(Forge.getLocalizer().getMessage("SoundOptions"));
         lstSettings.addGroup(Forge.getLocalizer().getMessage("ServerPreferences"));
+        lstSettings.addGroup(Forge.getLocalizer().getMessage("FormatOptions"));
+        lstSettings.addGroup(Forge.getLocalizer().getMessage("ArchivedFormatOptions"));
 
         // GENERAL SETTINGS TAB
         lstSettings.addItem(new CustomSelectSetting(FPref.UI_LANGUAGE, Forge.getLocalizer().getMessage("cbpSelectLanguage"),
@@ -913,6 +916,27 @@ public class SettingsPage extends TabPage<SettingsScreen> {
             ForgeNetPreferences.FNetPref.NET_AFK_TIMEOUT,
             Forge.getLocalizer().getMessage("lblAfkTimeout"),
             Forge.getLocalizer().getMessage("nlAfkTimeout"), 0, 60), 8);
+
+        // FORMATS
+        addFormatGroupSetting(FPref.FORMATS_SANCTIONED, "cbFormatsSanctioned", FormatGroup.SANCTIONED);
+        addFormatGroupSetting(FPref.FORMATS_COMMANDER, "cbFormatsCommander", FormatGroup.COMMANDER);
+        addFormatGroupSetting(FPref.FORMATS_COMMUNITY, "cbFormatsCommunity", FormatGroup.COMMUNITY);
+        addFormatGroupSetting(FPref.FORMATS_VARIANTS, "cbFormatsVariants", FormatGroup.VARIANTS);
+        lstSettings.addItem(new BooleanSetting(FPref.FORMATS_ARCHIVED_BLOCK,
+            Forge.getLocalizer().getMessage("cbFormatsArchivedBlock"),
+            Forge.getLocalizer().getMessage("nlFormatsArchivedBlock")), 10);
+        lstSettings.addItem(new BooleanSetting(FPref.FORMATS_ARCHIVED_PAST,
+            Forge.getLocalizer().getMessage("cbFormatsArchivedPast"),
+            Forge.getLocalizer().getMessage("nlFormatsArchivedPast")), 10);
+        lstSettings.addItem(new BooleanSetting(FPref.FORMATS_ARCHIVED_ARENA,
+            Forge.getLocalizer().getMessage("cbFormatsArchivedArena"),
+            Forge.getLocalizer().getMessage("nlFormatsArchivedArena")), 10);
+    }
+
+    /** A format group's switch, with the formats and game types it offers as its description. */
+    private void addFormatGroupSetting(final FPref pref, final String labelKey, final FormatGroup group) {
+        lstSettings.addItem(new BooleanSetting(pref, Forge.getLocalizer().getMessage(labelKey),
+            Forge.getLocalizer().getMessage("nlFormatGroup", String.join(", ", group.getMemberNames()))), 9);
     }
 
     public void refreshSkinsList() {

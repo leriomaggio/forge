@@ -1,5 +1,6 @@
 package forge.deck;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -49,6 +50,28 @@ public enum FormatGroup {
 
     public boolean isArchived() {
         return this == ARCHIVED_BLOCK || this == ARCHIVED_PAST || this == ARCHIVED_ARENA;
+    }
+
+    /**
+     * The formats and game types the group offers, by name, for its note in the preferences. Empty for an archived
+     * group, whose formats may not be loaded and are too many to list.
+     */
+    public List<String> getMemberNames() {
+        final List<String> names = new ArrayList<>();
+        if (isArchived()) {
+            return names;
+        }
+        for (final GameFormat format : FModel.getFormats().getOrderedList()) {
+            if (of(format) == this) {
+                names.add(format.getName());
+            }
+        }
+        for (final GameType type : GameType.values()) {
+            if (of(type) == this && names.stream().noneMatch(type.toString()::equalsIgnoreCase)) {
+                names.add(type.toString());
+            }
+        }
+        return names;
     }
 
     /** The group of a format, or null for a custom format, which is always offered. */
