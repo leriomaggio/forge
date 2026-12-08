@@ -24,6 +24,7 @@ import forge.gui.control.PlaybackSpeed;
 import forge.interfaces.IGameController;
 import forge.interfaces.IMacroSystem;
 import forge.item.PaperCard;
+import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.skin.FSkinProp;
 import forge.player.PlayerZoneUpdate;
 import forge.trackable.TrackableCollection;
@@ -67,6 +68,11 @@ public interface IGuiGame {
     void setGameController(PlayerView player, IGameController gameController);
     /** Whether this screen plays for that player, either as its own or under a control effect. */
     boolean isLocalPlayer(PlayerView player);
+
+    /** Whether this screen offers the Developer Mode tools in the current match. */
+    default boolean offersDevMode() {
+        return ForgePreferences.DEV_MODE;
+    }
 
     void setSpectator(IGameController spectator);
 

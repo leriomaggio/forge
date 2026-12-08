@@ -15,6 +15,7 @@ import forge.ai.AiProfileUtil;
 import forge.ai.LobbyPlayerAi;
 import forge.game.*;
 import forge.game.event.GameEvent;
+import forge.game.event.GameEventAddLog;
 import forge.game.event.GameEventSubgameEnd;
 import forge.game.event.GameEventSubgameStart;
 import forge.game.event.GameEventTurnPhase;
@@ -171,6 +172,18 @@ public class HostedMatch {
                 String message = Localizer.getInstance().getMessage("lblDeckHasExcludedCards", rp.getPlayer().getName());
                 String title = Localizer.getInstance().getMessage("lblExcludedSets");
                 localGuis.forEach(gui -> gui.message(message, title));
+            }
+        }
+    }
+
+    // Cheats act without a trace on the board, so every player learns at the start who can use them. Remote players'
+    // screens are left out: their Developer Mode tools do nothing.
+    private void announceDevMode(final Game currentGame) {
+        for (final PlayerControllerHuman humanController : humanControllers) {
+            final IGuiGame gui = humanController.getGui();
+            if (!(gui instanceof ProtocolGuiGame) && gui.offersDevMode()) {
+                currentGame.fireEvent(new GameEventAddLog(GameLogEntryType.DEV_MODE,
+                        Localizer.getInstance().getMessage("lblDevModeInUse", humanController.getPlayer().getName())));
             }
         }
     }
@@ -334,6 +347,7 @@ public class HostedMatch {
                 currentGame.subscribeToEvents(playbackControl);
             }
             warnOfExcludedCards();
+            announceDevMode(currentGame);
             // Actually start the game!
             try {
                 match.startGame(currentGame, startGameHook);
