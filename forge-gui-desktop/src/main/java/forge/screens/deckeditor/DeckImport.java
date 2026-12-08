@@ -757,15 +757,21 @@ public class DeckImport<TModel extends DeckBase> extends FDialog {
     }
 
     private void selectCommanderFormat() {
-        // Ticked first so the dropdown's listener applies the format and reparses
-        formatSelectionCheck.setSelected(true);
+        int commander = -1;
         for (int i = 0; i < formatDropdown.getItemCount(); i++) {
             GameFormat format = formatDropdown.getItemAt(i);
             if (format != null && "Commander".equalsIgnoreCase(format.getName())) {
-                formatDropdown.setSelectedIndex(i);
+                commander = i;
                 break;
             }
         }
+        // With Commander formats off the list has no Commander, and the import stays unfiltered
+        if (commander < 0) {
+            return;
+        }
+        // Ticked first so the dropdown's listener applies the format and reparses
+        formatSelectionCheck.setSelected(true);
+        formatDropdown.setSelectedIndex(commander);
         if (optionsPanel != null && closedOptsPanel != null) {
             optionsPanel.setVisible(true);
             closedOptsPanel.setVisible(false);

@@ -4,6 +4,7 @@ import com.google.common.collect.Lists;
 import forge.LobbyPlayer;
 import forge.card.CardEdition;
 import forge.game.GameEndReason;
+import forge.deck.FormatGroup;
 import forge.game.GameFormat;
 import forge.game.GameOutcome;
 import forge.game.GameView;
@@ -522,7 +523,7 @@ public class QuestWinLoseController {
             final String preferredFormat = FModel.getQuestPreferences().getPref(QPref.BOOSTER_FORMAT);
 
             Collection<GameFormat> pref = null;
-            for (final GameFormat f : FModel.getFormats().getSanctionedList()) {
+            for (final GameFormat f : FormatGroup.offeredOrAll(FModel.getFormats().getSanctionedList())) {
                 formats.add(f);
                 if (f.toString().equals(preferredFormat)) {
                     pref = List.of(f);

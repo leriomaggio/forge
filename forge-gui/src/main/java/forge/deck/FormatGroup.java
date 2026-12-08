@@ -177,6 +177,19 @@ public enum FormatGroup {
         return result;
     }
 
+    /**
+     * The offered formats in the list, or the whole list when none is offered, for game modes such as quests that
+     * stay available and need a format to pick.
+     */
+    public static List<GameFormat> offeredOrAll(final Iterable<GameFormat> formats) {
+        final List<GameFormat> result = offered(formats);
+        if (!result.isEmpty()) {
+            return result;
+        }
+        formats.forEach(result::add);
+        return result;
+    }
+
     public static boolean isOffered(final GameFormat format) {
         if (format.getFormatType() == FormatType.ARCHIVED) {
             return isArchivedFolderOffered(format.getFolder());

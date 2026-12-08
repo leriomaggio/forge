@@ -3,6 +3,7 @@ package forge.screens.home.settings;
 import com.google.common.collect.Iterables;
 import forge.card.CardEdition;
 import forge.download.GuiDownloader;
+import forge.deck.FormatGroup;
 import forge.game.GameFormat;
 import forge.gui.FThreads;
 import forge.gui.SOverlayUtils;
@@ -78,7 +79,7 @@ public class DialogDownloadCardImages {
         });
 
         cbxFormats.addItem(localizer.getMessage("lblAllSetsFormats"));
-        for (GameFormat fmt : FModel.getFormats().getFilterList()) {
+        for (GameFormat fmt : FormatGroup.offered(FModel.getFormats().getFilterList())) {
             cbxFormats.addItem(fmt);
         }
         cbxFormats.addItem(localizer.getMessage("lblChooseSets"));

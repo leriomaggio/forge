@@ -168,14 +168,14 @@ public class DeckImportController {
         // If the current Game format is already set, no format selection is allowed
         if (this.currentGameFormat == null) {
             final GameFormat SEPARATOR = GameFormat.NoFormat;
-            final Iterable<GameFormat> sanctionedFormats = FModel.getFormats().getSanctionedList();
+            final Iterable<GameFormat> sanctionedFormats = FormatGroup.offered(FModel.getFormats().getSanctionedList());
             for (final GameFormat f : sanctionedFormats)
                 formatsDropdown.addItem(f);
 
             // Casual Formats
             // Add Block Formats
             formatsDropdown.addItem(SEPARATOR);
-            final Iterable<GameFormat> casualFormats = FModel.getFormats().getCasualList();
+            final Iterable<GameFormat> casualFormats = FormatGroup.offered(FModel.getFormats().getCasualList());
             for (final GameFormat f : casualFormats)
                 formatsDropdown.addItem(f);
 

@@ -11,6 +11,7 @@ import javax.swing.plaf.basic.BasicComboBoxRenderer;
 
 import forge.deck.Deck;
 import forge.deck.DeckGroup;
+import forge.deck.FormatGroup;
 import forge.game.GameFormat;
 import forge.gamemodes.quest.QuestController;
 import forge.gamemodes.quest.QuestWorld;
@@ -206,7 +207,7 @@ public enum VSubmenuQuestStart implements IVSubmenu<CSubmenuQuestStart> {
         cbxPrizedCards.addItem(StartingPoolType.CustomFormat);
         cbxPrizedCards.addActionListener(alPrizesPool);
 
-        for (final GameFormat gf : FModel.getFormats().getSanctionedList()) {
+        for (final GameFormat gf : FormatGroup.offeredOrAll(FModel.getFormats().getSanctionedList())) {
             cbxFormat.addItem(gf);
             cbxPrizeFormat.addItem(gf);
         }

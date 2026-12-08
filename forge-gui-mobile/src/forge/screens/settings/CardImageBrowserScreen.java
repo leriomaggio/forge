@@ -5,6 +5,7 @@ import com.google.common.collect.Iterables;
 import forge.Forge;
 import forge.assets.FSkinFont;
 import forge.card.CardEdition;
+import forge.deck.FormatGroup;
 import forge.game.GameFormat;
 import forge.gui.FThreads;
 import forge.gui.download.CdnUuidCache;
@@ -118,7 +119,7 @@ public class CardImageBrowserScreen extends FScreen {
         cbxFormats = scroller.add(new FComboBox<>());
         cbxFormats.setFont(FSkinFont.get(12));
         cbxFormats.addItem(Forge.getLocalizer().getMessage("lblAllSetsFormats"));
-        for (GameFormat fmt : FModel.getFormats().getFilterList()) {
+        for (GameFormat fmt : FormatGroup.offered(FModel.getFormats().getFilterList())) {
             cbxFormats.addItem(fmt);
         }
         cbxFormats.addItem(Forge.getLocalizer().getMessage("lblOtherFormats"));

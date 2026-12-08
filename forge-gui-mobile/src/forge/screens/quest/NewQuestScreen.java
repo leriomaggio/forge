@@ -10,6 +10,7 @@ import forge.assets.FSkinImage;
 import forge.card.MagicColor;
 import forge.deck.Deck;
 import forge.deck.DeckGroup;
+import forge.deck.FormatGroup;
 import forge.game.GameFormat;
 import forge.gamemodes.quest.QuestController;
 import forge.gamemodes.quest.QuestMode;
@@ -208,7 +209,7 @@ public class NewQuestScreen extends FScreen {
             scroller.revalidate();
         });
 
-        for (GameFormat gf : FModel.getFormats().getSanctionedList()) {
+        for (GameFormat gf : FormatGroup.offeredOrAll(FModel.getFormats().getSanctionedList())) {
             cbxFormat.addItem(gf);
             cbxPrizeFormat.addItem(gf);
         }

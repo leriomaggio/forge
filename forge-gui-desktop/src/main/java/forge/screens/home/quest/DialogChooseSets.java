@@ -11,6 +11,7 @@ import forge.Singletons;
 import forge.toolbox.*;
 import forge.card.CardEdition;
 import forge.card.SetExclusions;
+import forge.deck.FormatGroup;
 import forge.game.GameFormat;
 import forge.gui.SOverlayUtils;
 import forge.localinstance.skin.FSkinProp;
@@ -292,7 +293,7 @@ public class DialogChooseSets {
 
 		ButtonGroup formatButtonGroup = new ButtonGroup();
 		List<GameFormat> gameFormats = new ArrayList<>();
-		FModel.getFormats().getSanctionedList().forEach(gameFormats::add);
+		FormatGroup.offered(FModel.getFormats().getSanctionedList()).forEach(gameFormats::add);
 		Map<String, FRadioButton> formatButtonGroupMap = new HashMap<>();
 		gameFormats.forEach(item -> {
 			FRadioButton button = new FRadioButton(item.getName());
