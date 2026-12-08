@@ -20,6 +20,7 @@ package forge.itemmanager;
 import forge.card.*;
 import forge.card.mana.ManaCost;
 import forge.deck.DeckProxy;
+import forge.deck.FormatGroup;
 import forge.deck.io.DeckPreferences;
 import forge.game.GameFormat;
 import forge.gamemodes.limited.CardRanker;
@@ -170,7 +171,7 @@ public enum ColumnDef {
                 // Only sanctioned formats are shown, so only those are tested
                 int acc = 0;
                 for (GameFormat gf : FModel.getFormats().getSanctionedList()) {
-                    if (!gf.getFilterRules().test(card)) {
+                    if (!FormatGroup.isOffered(gf) || !gf.getFilterRules().test(card)) {
                         continue;
                     }
                     int ix = gf.getIndex();
@@ -186,7 +187,7 @@ public enum ColumnDef {
                 }
                 Set<GameFormat> sanctioned = new HashSet<>();
                 for (GameFormat gf : FModel.getFormats().getSanctionedList()) {
-                    if (gf.getFilterRules().test(card)) {
+                    if (FormatGroup.isOffered(gf) && gf.getFilterRules().test(card)) {
                         sanctioned.add(gf);
                     }
                 }

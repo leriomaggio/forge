@@ -214,7 +214,7 @@ public class CardManager extends ItemManager<PaperCard> {
         GuiUtils.addSeparator(menu); //separate from current search item
         final Localizer localizer = Localizer.getInstance();
         JMenu fmt = GuiUtils.createMenu(localizer.getMessage("lblFormat"));
-        for (final GameFormat f : FModel.getFormats().getFilterList()) {
+        for (final GameFormat f : FormatGroup.offered(FModel.getFormats().getFilterList())) {
             GuiUtils.addMenuItem(fmt, f.getName(), null, () -> itemManager.addFilter(new CardFormatFilter(itemManager, f)),
                     FormatFilter.canAddFormat(f, itemManager.getFilter(CardFormatFilter.class))
             );

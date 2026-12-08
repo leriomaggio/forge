@@ -264,7 +264,7 @@ public final class DeckManager extends ItemManager<DeckProxy> implements IHasGam
 
         final JMenu fmt = GuiUtils.createMenu(localizer.getMessage("lblFormat"));
 
-        for (final GameFormat f : FModel.getFormats().getFilterList()) {
+        for (final GameFormat f : FormatGroup.offered(FModel.getFormats().getFilterList())) {
             GuiUtils.addMenuItem(fmt, f.getName(), null, () -> addFilter(new DeckFormatFilter(DeckManager.this, f)),
                     FormatFilter.canAddFormat(f, getFilter(DeckFormatFilter.class))
             );

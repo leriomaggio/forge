@@ -375,7 +375,11 @@ public class DeckProxy implements InventoryItem {
 
     public Set<GameFormat> getFormats() {
         if (formats == null) {
-            formats = FModel.getFormats().getAllFormatsOfDeck(getDeck());
+            // Only formats the player's format groups offer; with none left the deck has no format
+            formats = new TreeSet<>(FormatGroup.offered(FModel.getFormats().getAllFormatsOfDeck(getDeck())));
+            if (formats.isEmpty()) {
+                formats.add(GameFormat.NoFormat);
+            }
         }
         return formats;
     }

@@ -7,6 +7,7 @@ import java.util.List;
 import forge.Forge;
 import forge.assets.FSkinFont;
 import forge.card.CardEdition;
+import forge.deck.FormatGroup;
 import forge.game.GameFormat;
 import forge.item.InventoryItem;
 import forge.itemmanager.ItemManager;
@@ -27,7 +28,7 @@ public abstract class FormatFilter<T extends InventoryItem> extends ItemFilter<T
 
         cbxFormats.setFont(FSkinFont.get(12));
         cbxFormats.addItem(Forge.getLocalizer().getMessage("lblAllSetsFormats"));
-        for (GameFormat format : FModel.getFormats().getFilterList()) {
+        for (GameFormat format : FormatGroup.offered(FModel.getFormats().getFilterList())) {
             cbxFormats.addItem(format);
         }
         cbxFormats.addItem(Forge.getLocalizer().getMessage("lblOtherFormats"));

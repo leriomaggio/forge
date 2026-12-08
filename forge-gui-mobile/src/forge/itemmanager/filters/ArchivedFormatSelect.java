@@ -1,8 +1,7 @@
 package forge.itemmanager.filters;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import com.badlogic.gdx.utils.Align;
@@ -11,7 +10,10 @@ import forge.Forge;
 import forge.Graphics;
 import forge.assets.FSkinColor;
 import forge.assets.FSkinFont;
+import forge.deck.FormatChoices;
+import forge.deck.FormatGroup;
 import forge.game.GameFormat;
+import forge.gui.util.ListHeading;
 import forge.model.FModel;
 import forge.screens.FScreen;
 import forge.screens.settings.SettingsScreen;
@@ -26,61 +28,37 @@ public class ArchivedFormatSelect extends FScreen {
 
     private GameFormat selectedFormat;
     private final FGroupList<GameFormat> lstFormats = add(new FGroupList<>());
-    private final Set<GameFormat.FormatSubType> archivedSubTypes = new HashSet<>(Arrays.asList(GameFormat.FormatSubType.BLOCK,
-            GameFormat.FormatSubType.STANDARD,GameFormat.FormatSubType.EXTENDED,GameFormat.FormatSubType.MODERN,
-            GameFormat.FormatSubType.LEGACY, GameFormat.FormatSubType.VINTAGE));
 
     private Runnable onCloseCallBack;
 
     public ArchivedFormatSelect() {
         super(Forge.getLocalizer().getMessage("lblChooseFormat"));
-        for (GameFormat.FormatType group:GameFormat.FormatType.values()){
-            if (group == GameFormat.FormatType.ARCHIVED){
-                for (GameFormat.FormatSubType subgroup:GameFormat.FormatSubType.values()){
-                    if (archivedSubTypes.contains(subgroup)){
-                        lstFormats.addGroup(group.name() + "-" + subgroup.name());
-                    }
-                }
-            }else {
-                lstFormats.addGroup(group.name());
+        // A list per format group that has formats, then the user's own formats; empty lists stay hidden
+        final Map<FormatGroup, Integer> groupIndex = new EnumMap<>(FormatGroup.class);
+        for (FormatGroup group : FormatGroup.values()) {
+            if (!group.isArchived()) {
+                groupIndex.put(group, groupIndex.size());
+                lstFormats.addGroup(Forge.getLocalizer().getMessage(group.getLabelKey()));
             }
         }
-        for (GameFormat format: FModel.getFormats().getOrderedList()){
-            switch(format.getFormatType()){
-                case SANCTIONED:
-                    lstFormats.addItem(format, 0);
-                    break;
-                case CASUAL:
-                    lstFormats.addItem(format, 1);
-                    break;
-                case ARCHIVED:
-                    switch (format.getFormatSubType()){
-                        case BLOCK:
-                            lstFormats.addItem(format, 2);
-                            break;
-                        case STANDARD:
-                            lstFormats.addItem(format, 3);
-                            break;
-                        case EXTENDED:
-                            lstFormats.addItem(format, 4);
-                            break;
-                        case MODERN:
-                            lstFormats.addItem(format, 5);
-                            break;
-                        case LEGACY:
-                            lstFormats.addItem(format, 6);
-                            break;
-                        case VINTAGE:
-                            lstFormats.addItem(format, 7);
-                            break;
-
-                    }
-                    break;
-                case DIGITAL:
-                    lstFormats.addItem(format, 8);
-                    break;
-                case CUSTOM:
-                    lstFormats.addItem(format, 9);
+        final int customIndex = groupIndex.size();
+        lstFormats.addGroup(Forge.getLocalizer().getMessage("lblFormatGroupCustom"));
+        for (GameFormat format : FormatGroup.offered(FModel.getFormats().getOrderedList())) {
+            final FormatGroup group = FormatGroup.of(format);
+            if (group == null) {
+                lstFormats.addItem(format, customIndex);
+            } else if (!group.isArchived()) {
+                lstFormats.addItem(format, groupIndex.get(group));
+            }
+        }
+        // Archived formats under their folders, as in the Format dropdown
+        int index = customIndex;
+        for (Object choice : FormatChoices.getArchivedChoices()) {
+            if (choice instanceof ListHeading) {
+                lstFormats.addGroup(((ListHeading) choice).label());
+                index++;
+            } else {
+                lstFormats.addItem((GameFormat) choice, index);
             }
         }
         lstFormats.setListItemRenderer(new FormatRenderer());

@@ -1,12 +1,15 @@
 package forge.screens.home.quest;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
+import forge.deck.FormatGroup;
 import forge.game.GameFormat;
 import forge.gui.SOverlayUtils;
 import forge.localinstance.skin.FSkinProp;
@@ -38,41 +41,39 @@ public class DialogChooseFormats {
 
 	public DialogChooseFormats(Set<GameFormat> preselectedFormats) {
 
-		List<FCheckBox> sanctioned = new ArrayList<>();
-		List<FCheckBox> casual = new ArrayList<>();
-		List<FCheckBox> archived = new ArrayList<>();
+		// A column per format group that has formats, then the user's own formats, then the archived ones
+		final String custom = localizer.getMessage("lblFormatGroupCustom");
+		final String archived = localizer.getMessage("lblArchived");
+		final Map<String, List<FCheckBox>> columns = new LinkedHashMap<>();
+		for (FormatGroup group : FormatGroup.values()) {
+			if (!group.isArchived()) {
+				columns.put(localizer.getMessage(group.getLabelKey()), new ArrayList<>());
+			}
+		}
+		columns.put(custom, new ArrayList<>());
+		columns.put(archived, new ArrayList<>());
 
-		for (GameFormat format : FModel.getFormats().getOrderedList()){
+		for (GameFormat format : FormatGroup.offered(FModel.getFormats().getOrderedList())){
 			FCheckBox box = new FCheckBox(format.getName());
 			box.setName(format.getName());
-			switch (format.getFormatType()){
-				case SANCTIONED:
-					sanctioned.add(box);
-					break;
-				case ARCHIVED:
-					archived.add(box);
-					break;
-				case CUSTOM:
-				case CASUAL:
-				case DIGITAL:
-				default:
-					casual.add(box);
-					break;
-
-			}
+			final FormatGroup group = FormatGroup.of(format);
+			final String column = group == null ? custom : group.isArchived() ? archived : localizer.getMessage(group.getLabelKey());
+			columns.get(column).add(box);
 			box.setSelected(null != preselectedFormats && preselectedFormats.contains(format));
 		}
+		columns.values().removeIf(List::isEmpty);
 
-		FPanel panel = new FPanel(new MigLayout("insets 0, gap 0, center, wrap 3"));
+		FPanel panel = new FPanel(new MigLayout("insets 0, gap 0, center, wrap " + Math.max(1, columns.size())));
 		panel.setOpaque(false);
 		panel.setBackgroundTexture(FSkin.getIcon(FSkinProp.BG_TEXTURE));
 
 		panel.add(new FLabel.Builder().text(localizer.getMessage("lblChooseFormats")).fontSize(18).build(), "center, span, wrap, gaptop 10");
 
-		String constraints = "aligny top";
-		panel.add(makeCheckBoxList(sanctioned, localizer.getMessage("lblSanctioned"), true), constraints);
-		panel.add(makeCheckBoxList(casual, localizer.getMessage("lblOther"), false), constraints);
-		panel.add(makeCheckBoxList(archived, localizer.getMessage("lblArchived"), false), constraints);
+		boolean focused = true;
+		for (Map.Entry<String, List<FCheckBox>> column : columns.entrySet()) {
+			panel.add(makeCheckBoxList(column.getValue(), column.getKey(), focused), "aligny top");
+			focused = false;
+		}
 
 		final JPanel overlay = FOverlay.SINGLETON_INSTANCE.getPanel();
 		overlay.setLayout(new MigLayout("insets 0, gap 0, wrap, ax center, ay center"));

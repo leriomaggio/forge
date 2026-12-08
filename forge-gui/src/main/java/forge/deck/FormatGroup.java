@@ -166,6 +166,17 @@ public enum FormatGroup {
         return Arrays.stream(values()).anyMatch(group -> group.isArchived() && group.isEnabled());
     }
 
+    /** The formats in the list that are offered, in the list's order. */
+    public static List<GameFormat> offered(final Iterable<GameFormat> formats) {
+        final List<GameFormat> result = new ArrayList<>();
+        for (final GameFormat format : formats) {
+            if (isOffered(format)) {
+                result.add(format);
+            }
+        }
+        return result;
+    }
+
     public static boolean isOffered(final GameFormat format) {
         if (format.getFormatType() == FormatType.ARCHIVED) {
             return isArchivedFolderOffered(format.getFolder());
