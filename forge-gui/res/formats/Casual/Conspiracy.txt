@@ -1,6 +1,6 @@
 [format]
 Name:Conspiracy
-Type:Archived
+Type:Casual
 Subtype:Custom
 Order:138
 Sets:CNS, CN2
