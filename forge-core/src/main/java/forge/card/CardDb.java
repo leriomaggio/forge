@@ -1603,9 +1603,11 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
 
     @Override
     public Predicate<? super PaperCard> wasPrintedInSets(Collection<String> setCodes) {
+        // A format can allow hundreds of sets, checked for every printing of every card
+        final Set<String> codes = new HashSet<>(setCodes);
         return paperCard -> getAllCards(paperCard).stream()
                 .map(PaperCard::getEdition).anyMatch(editionCode ->
-                    setCodes.contains(editionCode) &&
+                    codes.contains(editionCode) &&
                         StaticData.instance().getCardEdition(editionCode).isCardObtainable(paperCard.getName())
                 );
     }
@@ -1613,7 +1615,8 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
     // This Predicate validates if a card is legal in a given format (identified by the list of allowed sets)
     @Override
     public Predicate<? super PaperCard> isLegal(Collection<String> allowedSetCodes) {
-        return paperCard -> paperCard != null && allowedSetCodes.contains(paperCard.getEdition());
+        final Set<String> codes = new HashSet<>(allowedSetCodes);
+        return paperCard -> paperCard != null && codes.contains(paperCard.getEdition());
     }
 
     // This Predicate validates if a card was printed at [rarity], on any of its printings
