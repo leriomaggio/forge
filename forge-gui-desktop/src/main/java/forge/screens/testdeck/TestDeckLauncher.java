@@ -76,7 +76,7 @@ public final class TestDeckLauncher {
         try {
             TestDeckSession.started(testDeck, format, settings, returnTarget);
             if (gauntlet) {
-                startGauntlet(testDeck, format, opponents);
+                startGauntlet(testDeck, format, opponents, settings.gamesPerMatch());
             } else {
                 startMatch(testDeck, opponents.get(0).deck(), format.gameType(), settings.gamesPerMatch());
             }
@@ -130,7 +130,8 @@ public final class TestDeckLauncher {
      * Builds the gauntlet here rather than with GauntletUtil, so its opponents match a legality format too.
      * It is saved in one slot, Quick_Test or Commander_Test, replacing the last test.
      */
-    private static void startGauntlet(final Deck deck, final TestDeckFormat format, final List<GauntletUtil.Opponent> opponents) {
+    private static void startGauntlet(final Deck deck, final TestDeckFormat format, final List<GauntletUtil.Opponent> opponents,
+            final int gamesPerMatch) {
         final boolean commander = format.gameType() == GameType.Commander;
         final GauntletData gauntlet = new GauntletData(commander);
         gauntlet.setName((commander ? GauntletIO.PREFIX_COMMANDER : GauntletIO.PREFIX_QUICK) + SAVE_SLOT);
@@ -143,6 +144,7 @@ public final class TestDeckLauncher {
         gauntlet.setDecks(decks);
         gauntlet.setEventNames(eventNames);
         gauntlet.setUserDeck(deck);
+        gauntlet.setGamesPerMatch(gamesPerMatch);
         FModel.setGauntletData(gauntlet);
         gauntlet.reset(); // saves it, over the last test's save
         TestDeckSession.gauntletStarted(gauntlet);

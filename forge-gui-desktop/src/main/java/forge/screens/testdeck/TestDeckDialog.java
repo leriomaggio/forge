@@ -148,8 +148,9 @@ public final class TestDeckDialog {
         lengthRow.add(rbBestOf1);
         lengthRow.add(rbBestOf3);
         panel.add(lengthRow);
-        panel.add(new FLabel.Builder().fontSize(12).text(localizer.getMessage(
-                useGamesInMatch ? "lblTestLobbyMatchLength" : "lblTestGauntletMatchLength", gamesInMatch())).build());
+        if (useGamesInMatch) {
+            panel.add(new FLabel.Builder().fontSize(12).text(localizer.getMessage("lblTestLobbyMatchLength", gamesInMatch())).build());
+        }
 
         restore(last);
         prepareOpponentChooser();
@@ -260,8 +261,8 @@ public final class TestDeckDialog {
         rbRandomDeck.setEnabled(oneOpponent);
         btnChoose.setEnabled(oneOpponent);
         spnOpponents.setEnabled(gauntlet);
-        rbBestOf1.setEnabled(!gauntlet && !useGamesInMatch);
-        rbBestOf3.setEnabled(!gauntlet && !useGamesInMatch);
+        rbBestOf1.setEnabled(!useGamesInMatch);
+        rbBestOf3.setEnabled(!useGamesInMatch);
         final boolean useSources = gauntlet || oneOpponent && random;
         boolean anySource = false;
         for (final FCheckBox box : sourceBoxes.values()) {
