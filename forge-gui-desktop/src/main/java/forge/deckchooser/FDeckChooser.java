@@ -892,7 +892,12 @@ public class FDeckChooser extends JPanel implements IDecksComboBoxListener {
         }
 
         final String savedState = prefs.getPref(stateSetting);
-        refreshDecksList(getDeckTypeFromSavedState(savedState), true, null);
+        DeckType savedType = getDeckTypeFromSavedState(savedState);
+        // A deck type whose format group is now off falls back to the default
+        if (!isForCommander && !FormatGroup.isOffered(savedType)) {
+            savedType = oldDeckType;
+        }
+        refreshDecksList(savedType, true, null);
         if (!lstDecks.setSelectedStrings(getSelectedDecksFromSavedState(savedState))) {
             //if can't select old decks, just refresh deck list
             refreshDecksList(oldDeckType, true, null);

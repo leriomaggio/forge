@@ -11,6 +11,7 @@ import javax.swing.DefaultComboBoxModel;
 import com.google.common.collect.Lists;
 
 import forge.deck.DeckType;
+import forge.deck.FormatGroup;
 import forge.game.GameType;
 import forge.gui.MouseUtil;
 import forge.toolbox.FComboBox.TextAlignment;
@@ -39,7 +40,9 @@ public class DecksComboBox extends FComboBoxWrapper<DeckType> {
         } else if(isForCommander){
             setModel(new DefaultComboBoxModel<>(DeckType.CommanderOptions));
         }else {
-            setModel(new DefaultComboBoxModel<>(DeckType.ConstructedOptions));
+            // Commander choosers belong to modes that stay offered; this list mixes formats
+            setModel(new DefaultComboBoxModel<>(Arrays.stream(DeckType.ConstructedOptions)
+                    .filter(type -> FormatGroup.isOffered(type)).toArray(DeckType[]::new)));
         }
         setSelectedItem(deckType);
     }

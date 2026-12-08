@@ -114,6 +114,26 @@ public enum FormatGroup {
     }
 
     /**
+     * The group of a deck chooser's deck type, such as Random Pauper Archetype Decks or Commander Decks, or null for
+     * one tied to no format, such as the player's own Constructed decks.
+     */
+    public static FormatGroup of(final DeckType type) {
+        return switch (type) {
+            case COMMANDER_DECK, RANDOM_COMMANDER_DECK, RANDOM_CARDGEN_COMMANDER_DECK, OATHBREAKER_DECK,
+                 TINY_LEADERS_DECK, BRAWL_DECK, PRECON_COMMANDER_DECK, NET_COMMANDER_DECK,
+                 NET_ARCHIVE_COMMANDER_DECK -> COMMANDER;
+            case SCHEME_DECK, PLANAR_DECK -> VARIANTS;
+            case STANDARD_CARDGEN_DECK, PIONEER_CARDGEN_DECK, HISTORIC_CARDGEN_DECK, MODERN_CARDGEN_DECK,
+                 LEGACY_CARDGEN_DECK, VINTAGE_CARDGEN_DECK, STANDARD_COLOR_DECK, MODERN_COLOR_DECK,
+                 NET_ARCHIVE_STANDARD_DECK, NET_ARCHIVE_PIONEER_DECK, NET_ARCHIVE_MODERN_DECK,
+                 NET_ARCHIVE_LEGACY_DECK, NET_ARCHIVE_VINTAGE_DECK -> SANCTIONED;
+            case PAUPER_CARDGEN_DECK, PAUPER_COLOR_DECK, NET_ARCHIVE_PAUPER_DECK -> COMMUNITY;
+            case NET_ARCHIVE_BLOCK_DECK -> ARCHIVED_BLOCK;
+            default -> null;
+        };
+    }
+
+    /**
      * The archived group of a format file's folder, relative to the formats folder, such as Block or
      * Archived/Standard. Known before the file is read, so it can decide whether the file is loaded.
      */
@@ -155,6 +175,11 @@ public enum FormatGroup {
     }
 
     public static boolean isOffered(final GameType type) {
+        final FormatGroup group = of(type);
+        return group == null || group.isEnabled();
+    }
+
+    public static boolean isOffered(final DeckType type) {
         final FormatGroup group = of(type);
         return group == null || group.isEnabled();
     }

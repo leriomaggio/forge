@@ -8,6 +8,7 @@ import javax.swing.JSlider;
 import javax.swing.SwingConstants;
 
 import forge.deck.DeckType;
+import forge.deck.FormatGroup;
 import forge.deckchooser.FDeckChooser;
 import forge.game.GameType;
 import forge.gui.framework.DragCell;
@@ -130,15 +131,24 @@ public enum VSubmenuGauntletQuick implements IVSubmenu<CSubmenuGauntletQuick> {
         pnlOptions.add(boxThemeDecks, "w 96%!, h 30px!, gap 2% 0 0 5px");
         pnlOptions.add(boxColorDecks, "w 96%!, h 30px!, gap 2% 0 0 5px");
         if(FModel.isdeckGenMatrixLoaded()) {
-            pnlOptions.add(boxStandardCardgenDecks, "w 96%!, h 30px!, gap 2% 0 0 5px");
-            pnlOptions.add(boxPioneerCardgenDecks, "w 96%!, h 30px!, gap 2% 0 0 5px");
-            pnlOptions.add(boxModernCardgenDecks, "w 96%!, h 30px!, gap 2% 0 0 5px");
-            pnlOptions.add(boxLegacyCardgenDecks, "w 96%!, h 30px!, gap 2% 0 0 5px");
-            pnlOptions.add(boxVintageCardgenDecks, "w 96%!, h 30px!, gap 2% 0 0 5px");
+            addDeckTypeBox(boxStandardCardgenDecks, DeckType.STANDARD_CARDGEN_DECK, "w 96%!, h 30px!, gap 2% 0 0 5px");
+            addDeckTypeBox(boxPioneerCardgenDecks, DeckType.PIONEER_CARDGEN_DECK, "w 96%!, h 30px!, gap 2% 0 0 5px");
+            addDeckTypeBox(boxModernCardgenDecks, DeckType.MODERN_CARDGEN_DECK, "w 96%!, h 30px!, gap 2% 0 0 5px");
+            addDeckTypeBox(boxLegacyCardgenDecks, DeckType.LEGACY_CARDGEN_DECK, "w 96%!, h 30px!, gap 2% 0 0 5px");
+            addDeckTypeBox(boxVintageCardgenDecks, DeckType.VINTAGE_CARDGEN_DECK, "w 96%!, h 30px!, gap 2% 0 0 5px");
         }
-        pnlOptions.add(boxStandardColorDecks, "w 96%!, h 30px!, gap 2% 0 0 5px");
-        pnlOptions.add(boxModernColorDecks, "w 96%!, h 30px!, gap 2% 0 0 5px");
-        pnlOptions.add(boxPauperColorDecks, "w 96%!, h 30px!, gap 2% 0 0 0");
+        addDeckTypeBox(boxStandardColorDecks, DeckType.STANDARD_COLOR_DECK, "w 96%!, h 30px!, gap 2% 0 0 5px");
+        addDeckTypeBox(boxModernColorDecks, DeckType.MODERN_COLOR_DECK, "w 96%!, h 30px!, gap 2% 0 0 5px");
+        addDeckTypeBox(boxPauperColorDecks, DeckType.PAUPER_COLOR_DECK, "w 96%!, h 30px!, gap 2% 0 0 0");
+    }
+
+    /** Adds a deck type's checkbox unless its format group is off, which also leaves it unticked. */
+    private void addDeckTypeBox(final JCheckBox box, final DeckType type, final String constraints) {
+        if (FormatGroup.isOffered(type)) {
+            pnlOptions.add(box, constraints);
+        } else {
+            box.setSelected(false);
+        }
     }
 
     public void updateDeckPanel() {

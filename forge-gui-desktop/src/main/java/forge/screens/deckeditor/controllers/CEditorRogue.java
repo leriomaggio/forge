@@ -26,6 +26,7 @@ import forge.Singletons;
 import forge.deck.CardPool;
 import forge.deck.Deck;
 import forge.deck.DeckSection;
+import forge.deck.FormatGroup;
 import forge.game.GameType;
 import forge.gamemodes.rogue.RogueDeckEdits;
 import forge.gamemodes.rogue.RogueIO;
@@ -332,12 +333,19 @@ public final class CEditorRogue extends CDeckEditor<Deck> {
         setDeckTabsHidden(false);
     }
 
+    /** The commander deck lists stay hidden while Commander formats are off. */
+    private static boolean isCommanderDeckTabOff(final EDocID docId) {
+        return !FormatGroup.COMMANDER.isEnabled() && (docId == EDocID.EDITOR_COMMANDER
+                || docId == EDocID.EDITOR_OATHBREAKER || docId == EDocID.EDITOR_BRAWL
+                || docId == EDocID.EDITOR_TINY_LEADERS);
+    }
+
     private void setDeckTabsHidden(boolean hidden) {
         Set<DragCell> cells = new LinkedHashSet<>();
         for (EDocID docId : new EDocID[] { EDocID.EDITOR_ALLDECKS, EDocID.EDITOR_COMMANDER,
                 EDocID.EDITOR_OATHBREAKER, EDocID.EDITOR_BRAWL, EDocID.EDITOR_TINY_LEADERS,
                 EDocID.EDITOR_DECKGEN }) {
-            docId.getDoc().getTabLabel().setHidden(hidden);
+            docId.getDoc().getTabLabel().setHidden(hidden || isCommanderDeckTabOff(docId));
             DragCell cell = docId.getDoc().getParentCell();
             if (cell != null) {
                 cells.add(cell);

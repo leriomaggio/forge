@@ -2,6 +2,7 @@ package forge.screens.deckeditor.views;
 
 import javax.swing.JPanel;
 
+import forge.deck.FormatGroup;
 import forge.deck.io.DeckPreferences;
 import forge.game.GameType;
 import forge.gui.framework.DragCell;
@@ -28,6 +29,10 @@ public enum VTinyLeadersDecks implements IVDoc<CTinyLeadersDecks> {
     private DragCell parentCell;
     final Localizer localizer = Localizer.getInstance();
     private final DragTab tab = new DragTab(localizer.getMessage("lblTinyLeaders"));
+    {
+        // Hidden from the start, so a saved layout cannot open this list while Commander formats are off
+        tab.setHidden(!FormatGroup.COMMANDER.isEnabled());
+    }
 
     private DeckManager lstDecks;
 

@@ -555,33 +555,33 @@ public class FDeckChooser extends FScreen {
             switch (lstDecks.getGameType()) {
             case Constructed:
             case Gauntlet:
-                cmbDeckTypes.addItem(DeckType.CUSTOM_DECK);
-                cmbDeckTypes.addItem(DeckType.PRECONSTRUCTED_DECK);
-                cmbDeckTypes.addItem(DeckType.QUEST_OPPONENT_DECK);
-                cmbDeckTypes.addItem(DeckType.COLOR_DECK);
-                cmbDeckTypes.addItem(DeckType.STANDARD_COLOR_DECK);
-                cmbDeckTypes.addItem(DeckType.MODERN_COLOR_DECK);
-                cmbDeckTypes.addItem(DeckType.PAUPER_COLOR_DECK);
-                cmbDeckTypes.addItem(DeckType.RANDOM_DECK);
-                cmbDeckTypes.addItem(DeckType.THEME_DECK);
+                addOfferedDeckType(DeckType.CUSTOM_DECK);
+                addOfferedDeckType(DeckType.PRECONSTRUCTED_DECK);
+                addOfferedDeckType(DeckType.QUEST_OPPONENT_DECK);
+                addOfferedDeckType(DeckType.COLOR_DECK);
+                addOfferedDeckType(DeckType.STANDARD_COLOR_DECK);
+                addOfferedDeckType(DeckType.MODERN_COLOR_DECK);
+                addOfferedDeckType(DeckType.PAUPER_COLOR_DECK);
+                addOfferedDeckType(DeckType.RANDOM_DECK);
+                addOfferedDeckType(DeckType.THEME_DECK);
                 if(FModel.isdeckGenMatrixLoaded()) {
-                    cmbDeckTypes.addItem(DeckType.STANDARD_CARDGEN_DECK);
-                    cmbDeckTypes.addItem(DeckType.MODERN_CARDGEN_DECK);
-                    cmbDeckTypes.addItem(DeckType.PAUPER_CARDGEN_DECK);
-                    cmbDeckTypes.addItem(DeckType.LEGACY_CARDGEN_DECK);
-                    cmbDeckTypes.addItem(DeckType.VINTAGE_CARDGEN_DECK);
-                    cmbDeckTypes.addItem(DeckType.PIONEER_CARDGEN_DECK);
-                    cmbDeckTypes.addItem(DeckType.HISTORIC_CARDGEN_DECK);
+                    addOfferedDeckType(DeckType.STANDARD_CARDGEN_DECK);
+                    addOfferedDeckType(DeckType.MODERN_CARDGEN_DECK);
+                    addOfferedDeckType(DeckType.PAUPER_CARDGEN_DECK);
+                    addOfferedDeckType(DeckType.LEGACY_CARDGEN_DECK);
+                    addOfferedDeckType(DeckType.VINTAGE_CARDGEN_DECK);
+                    addOfferedDeckType(DeckType.PIONEER_CARDGEN_DECK);
+                    addOfferedDeckType(DeckType.HISTORIC_CARDGEN_DECK);
                 }
-                cmbDeckTypes.addItem(DeckType.NET_EVENT_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_STANDARD_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_PIONEER_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_MODERN_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_PAUPER_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_LEGACY_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_VINTAGE_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_BLOCK_DECK);
+                addOfferedDeckType(DeckType.NET_EVENT_DECK);
+                addOfferedDeckType(DeckType.NET_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_STANDARD_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_PIONEER_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_MODERN_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_PAUPER_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_LEGACY_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_VINTAGE_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_BLOCK_DECK);
 
                 break;
             case CommanderGauntlet:
@@ -607,29 +607,29 @@ public class FDeckChooser extends FScreen {
                 }
                 break;
             case DeckManager:
-                cmbDeckTypes.addItem(DeckType.CONSTRUCTED_DECK);
-                cmbDeckTypes.addItem(DeckType.COMMANDER_DECK);
-                cmbDeckTypes.addItem(DeckType.OATHBREAKER_DECK);
-                cmbDeckTypes.addItem(DeckType.TINY_LEADERS_DECK);
-                cmbDeckTypes.addItem(DeckType.BRAWL_DECK);
-                cmbDeckTypes.addItem(DeckType.SCHEME_DECK);
-                cmbDeckTypes.addItem(DeckType.PLANAR_DECK);
-                cmbDeckTypes.addItem(DeckType.DRAFT_DECK);
-                cmbDeckTypes.addItem(DeckType.SEALED_DECK);
-                cmbDeckTypes.addItem(DeckType.PRECONSTRUCTED_DECK);
-                cmbDeckTypes.addItem(DeckType.PRECON_COMMANDER_DECK);
-                cmbDeckTypes.addItem(DeckType.QUEST_OPPONENT_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_EVENT_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_COMMANDER_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_STANDARD_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_PIONEER_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_MODERN_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_PAUPER_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_LEGACY_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_VINTAGE_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_BLOCK_DECK);
-                cmbDeckTypes.addItem(DeckType.NET_ARCHIVE_COMMANDER_DECK);
+                addOfferedDeckType(DeckType.CONSTRUCTED_DECK);
+                addOfferedDeckType(DeckType.COMMANDER_DECK);
+                addOfferedDeckType(DeckType.OATHBREAKER_DECK);
+                addOfferedDeckType(DeckType.TINY_LEADERS_DECK);
+                addOfferedDeckType(DeckType.BRAWL_DECK);
+                addOfferedDeckType(DeckType.SCHEME_DECK);
+                addOfferedDeckType(DeckType.PLANAR_DECK);
+                addOfferedDeckType(DeckType.DRAFT_DECK);
+                addOfferedDeckType(DeckType.SEALED_DECK);
+                addOfferedDeckType(DeckType.PRECONSTRUCTED_DECK);
+                addOfferedDeckType(DeckType.PRECON_COMMANDER_DECK);
+                addOfferedDeckType(DeckType.QUEST_OPPONENT_DECK);
+                addOfferedDeckType(DeckType.NET_EVENT_DECK);
+                addOfferedDeckType(DeckType.NET_DECK);
+                addOfferedDeckType(DeckType.NET_COMMANDER_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_STANDARD_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_PIONEER_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_MODERN_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_PAUPER_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_LEGACY_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_VINTAGE_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_BLOCK_DECK);
+                addOfferedDeckType(DeckType.NET_ARCHIVE_COMMANDER_DECK);
                 break;
             default:
                 cmbDeckTypes.addItem(DeckType.CUSTOM_DECK);
@@ -1363,6 +1363,19 @@ public class FDeckChooser extends FScreen {
         }
     }
 
+    /** Adds a deck type to a list that mixes formats, unless its format group is off. */
+    private void addOfferedDeckType(final DeckType deckType) {
+        if (FormatGroup.isOffered(deckType)) {
+            cmbDeckTypes.addItem(deckType);
+        }
+    }
+
+    /** Lists that mix formats leave out deck types of groups that are off; commander modes keep their own types. */
+    private boolean mixesFormats() {
+        final GameType gameType = lstDecks.getGameType();
+        return gameType == GameType.Constructed || gameType == GameType.Gauntlet || gameType == GameType.DeckManager;
+    }
+
     private void restoreSavedState() {
         DeckType oldDeckType = selectedDeckType;
         if (stateSetting == null) {
@@ -1372,7 +1385,12 @@ public class FDeckChooser extends FScreen {
         }
 
         String savedState = prefs.getPref(stateSetting);
-        refreshDecksList(getDeckTypeFromSavedState(savedState), true, null);
+        DeckType savedType = getDeckTypeFromSavedState(savedState);
+        // A deck type whose format group is now off falls back to the default
+        if (mixesFormats() && !FormatGroup.isOffered(savedType)) {
+            savedType = oldDeckType;
+        }
+        refreshDecksList(savedType, true, null);
         if (!lstDecks.setSelectedStrings(getSelectedDecksFromSavedState(savedState))) {
             //if can't select old decks, just refresh deck list
             refreshDecksList(oldDeckType, true, null);
