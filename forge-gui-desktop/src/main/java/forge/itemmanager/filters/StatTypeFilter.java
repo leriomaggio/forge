@@ -1,6 +1,8 @@
 package forge.itemmanager.filters;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import javax.swing.JPanel;
@@ -10,7 +12,6 @@ import forge.gui.UiCommand;
 import forge.item.InventoryItem;
 import forge.item.ItemPredicate;
 import forge.item.PaperCard;
-import forge.item.PaperCardPredicates;
 import forge.itemmanager.ItemManager;
 import forge.itemmanager.SFilterUtil;
 import forge.itemmanager.SItemManagerUtil.StatTypes;
@@ -67,18 +68,36 @@ public abstract class StatTypeFilter<T extends InventoryItem> extends ToggleButt
     @Override
     public void afterFiltersApplied() {
         final ItemPool<? super T> items = itemManager.getFilteredItems();
+        final FLabel btnPackOrDeck = buttonMap.get(StatTypes.PACK_OR_DECK);
 
-        FLabel btnPackOrDeck = buttonMap.get(StatTypes.PACK_OR_DECK);
-        if (btnPackOrDeck != null) { //support special pack/deck case
-            int count = items.countAll(ItemPredicate.IS_PACK_OR_DECK, InventoryItem.class);
-            btnPackOrDeck.setText(String.valueOf(count));
-        }
-
+        // One walk of the pool counts every button: a walk per button is slow on a full catalog
+        final List<StatTypes> counted = new ArrayList<>();
         for (StatTypes statTypes : buttonMap.keySet()) {
             if (statTypes.predicate != null) {
-                int count = items.countAll(PaperCardPredicates.fromRules(statTypes.predicate), PaperCard.class);
-                buttonMap.get(statTypes).setText(String.valueOf(count));
+                counted.add(statTypes);
             }
+        }
+        final int[] counts = new int[counted.size()];
+        int packOrDeckCount = 0;
+        for (Map.Entry<? extends InventoryItem, Integer> entry : items) {
+            final InventoryItem item = entry.getKey();
+            if (btnPackOrDeck != null && ItemPredicate.IS_PACK_OR_DECK.test(item)) {
+                packOrDeckCount += entry.getValue();
+            }
+            if (item instanceof PaperCard card) {
+                for (int i = 0; i < counts.length; i++) {
+                    if (counted.get(i).predicate.test(card.getRules())) {
+                        counts[i] += entry.getValue();
+                    }
+                }
+            }
+        }
+
+        if (btnPackOrDeck != null) { //support special pack/deck case
+            btnPackOrDeck.setText(String.valueOf(packOrDeckCount));
+        }
+        for (int i = 0; i < counts.length; i++) {
+            buttonMap.get(counted.get(i)).setText(String.valueOf(counts[i]));
         }
 
         getWidget().revalidate();
