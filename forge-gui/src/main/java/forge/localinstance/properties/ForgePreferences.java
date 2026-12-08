@@ -248,6 +248,13 @@ public class ForgePreferences extends AbstractPreferences<ForgePreferences.FPref
 
         LOAD_CARD_SCRIPTS_LAZILY ("false"),
         LOAD_ARCHIVED_FORMATS ("false"),
+        FORMATS_SANCTIONED ("true"),
+        FORMATS_COMMANDER ("true"),
+        FORMATS_COMMUNITY ("true"),
+        FORMATS_VARIANTS ("true"),
+        FORMATS_ARCHIVED_BLOCK ("false"),
+        FORMATS_ARCHIVED_PAST ("false"),
+        FORMATS_ARCHIVED_ARENA ("false"),
         PRELOAD_CUSTOM_DRAFTS ("false"),
 
         DECK_DEFAULT_CARD_LIMIT ("4"),

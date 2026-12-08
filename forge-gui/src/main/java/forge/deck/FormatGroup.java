@@ -1,0 +1,115 @@
+package forge.deck;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+
+import forge.game.GameFormat;
+import forge.game.GameFormat.FormatSubType;
+import forge.game.GameFormat.FormatType;
+import forge.game.GameType;
+import forge.localinstance.properties.ForgePreferences.FPref;
+import forge.model.FModel;
+
+/**
+ * The groups of formats a player can turn on or off in the preferences. The first four decide which formats and
+ * variants Forge offers. The archived groups also decide which archived format files are loaded at startup.
+ */
+public enum FormatGroup {
+    SANCTIONED(FPref.FORMATS_SANCTIONED),
+    COMMANDER(FPref.FORMATS_COMMANDER),
+    COMMUNITY(FPref.FORMATS_COMMUNITY),
+    VARIANTS(FPref.FORMATS_VARIANTS),
+    ARCHIVED_BLOCK(FPref.FORMATS_ARCHIVED_BLOCK),
+    ARCHIVED_PAST(FPref.FORMATS_ARCHIVED_PAST),
+    ARCHIVED_ARENA(FPref.FORMATS_ARCHIVED_ARENA);
+
+    /** Folders of archived Arena formats, under Archived in the formats folder. */
+    private static final Set<String> ARENA_FOLDERS = Set.of("Alchemy", "Arena Standard", "Historic", "Timeless");
+    /** Highlander formats such as Canadian Highlander play 100-card singleton decks, like the commander formats. */
+    private static final int HIGHLANDER_DECK_SIZE = 100;
+
+    private final FPref pref;
+
+    FormatGroup(final FPref pref) {
+        this.pref = pref;
+    }
+
+    public FPref getPref() {
+        return pref;
+    }
+
+    /** Past ban lists are off while the groups of their formats are, Community for Pauper and Sanctioned for the rest. */
+    public boolean isEnabled() {
+        if (this == ARCHIVED_PAST && !SANCTIONED.isEnabled() && !COMMUNITY.isEnabled()) {
+            return false;
+        }
+        return FModel.getPreferences().getPrefBoolean(pref);
+    }
+
+    public boolean isArchived() {
+        return this == ARCHIVED_BLOCK || this == ARCHIVED_PAST || this == ARCHIVED_ARENA;
+    }
+
+    /** The group of a format, or null for a custom format, which is always offered. */
+    public static FormatGroup of(final GameFormat format) {
+        final FormatType type = format.getFormatType();
+        if (type == FormatType.ARCHIVED) {
+            return ofArchivedFolder(format.getFolder());
+        }
+        if (format.getFormatSubType() == FormatSubType.PAUPER) {
+            return COMMUNITY;
+        }
+        if (type == FormatType.SANCTIONED || type == FormatType.DIGITAL) {
+            return SANCTIONED;
+        }
+        if (format.getFormatSubType() == FormatSubType.COMMANDER || isHighlander(format)) {
+            return COMMANDER;
+        }
+        if (type == FormatType.CASUAL) {
+            return COMMUNITY;
+        }
+        return null;
+    }
+
+    /** The group of a game type, or null for one that is always offered, such as Constructed. */
+    public static FormatGroup of(final GameType type) {
+        if (FormatChoices.COMMANDER_GAME_TYPES.contains(type)) {
+            return COMMANDER;
+        }
+        if (FormatChoices.VARIANTS.contains(type) || FormatChoices.GENERATED_GAME_TYPES.contains(type)) {
+            return VARIANTS;
+        }
+        return null;
+    }
+
+    /**
+     * The archived group of a format file's folder, relative to the formats folder, such as Block or
+     * Archived/Standard. Known before the file is read, so it can decide whether the file is loaded.
+     */
+    public static FormatGroup ofArchivedFolder(final String folder) {
+        final List<String> path = Arrays.asList(folder.split("/"));
+        if (path.contains("Block")) {
+            return ARCHIVED_BLOCK;
+        }
+        if (path.stream().anyMatch(ARENA_FOLDERS::contains)) {
+            return ARCHIVED_ARENA;
+        }
+        return ARCHIVED_PAST;
+    }
+
+    public static boolean isOffered(final GameFormat format) {
+        final FormatGroup group = of(format);
+        return group == null || group.isEnabled();
+    }
+
+    public static boolean isOffered(final GameType type) {
+        final FormatGroup group = of(type);
+        return group == null || group.isEnabled();
+    }
+
+    private static boolean isHighlander(final GameFormat format) {
+        final GameFormat.DeckRules rules = format.getDeckRules();
+        return rules.singleton() && rules.minMainDeckSize() >= HIGHLANDER_DECK_SIZE;
+    }
+}

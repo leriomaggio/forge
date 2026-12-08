@@ -285,6 +285,10 @@ public class GameFormat implements Comparable<GameFormat> {
     }
 
     /** The points cap a deck must stay within, or 0 when the format has no points list. */
+    public DeckRules getDeckRules() {
+        return deckRules;
+    }
+
     public int getMaxPoints() {
         return deckRules.cardPoints().isEmpty() ? 0 : deckRules.maxPoints();
     }
