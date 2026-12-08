@@ -30,6 +30,7 @@ import forge.gui.framework.ILocalRepaint;
 import forge.localinstance.properties.ForgePreferences;
 import forge.menus.ForgeMenu;
 import forge.menus.LayoutMenu;
+import forge.screens.testdeck.TestDeckSession;
 import forge.toolbox.FButton;
 import forge.toolbox.FDigitalClock;
 import forge.toolbox.FSkin;
@@ -154,13 +155,26 @@ public class FNavigationBar extends FTitleBarBase {
     }
 
     public void closeSelectedTab() {
-        closeTab(selectedTab);
+        closeTabByUser(selectedTab);
     }
 
     public void closeTab(final FScreen screen) {
         final NavigationTab tab = getTab(screen);
         if (tab != null) {
             closeTab(tab);
+        }
+    }
+
+    /**
+     * Closes a tab the user chose to close. A deck test's match goes back where the test was started rather than
+     * Home. Closes made by the game, such as between the games of a match, go through closeTab and stay as they are.
+     */
+    private void closeTabByUser(final NavigationTab tab) {
+        if (tab == null) { return; }
+        final boolean deckTest = tab.selected && TestDeckSession.isTestScreen(tab.screen);
+        closeTab(tab);
+        if (deckTest && !tabs.contains(tab)) {
+            TestDeckSession.returnFromTest();
         }
     }
 
@@ -408,7 +422,7 @@ public class FNavigationBar extends FTitleBarBase {
                         }
                     }
                     else if (SwingUtilities.isMiddleMouseButton(e) && screen.allowTabClose()) {
-                        FNavigationBar.this.closeTab(NavigationTab.this);
+                        FNavigationBar.this.closeTabByUser(NavigationTab.this);
                     }
                 }
                 @Override
@@ -509,7 +523,7 @@ public class FNavigationBar extends FTitleBarBase {
                             pressed = false;
                             if (hovered) { //only handle click if mouse released over button
                                 repaintSelf();
-                                FNavigationBar.this.closeTab(NavigationTab.this);
+                                FNavigationBar.this.closeTabByUser(NavigationTab.this);
                             }
                         }
                     }
