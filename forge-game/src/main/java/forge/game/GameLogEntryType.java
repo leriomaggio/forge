@@ -20,7 +20,8 @@ public enum GameLogEntryType {
     STACK_ADD("Add To Stack"),
     EFFECT_REPLACED("Replacement Effect"),
     MANA("Mana"),
-    PHASE("Phase");
+    PHASE("Phase"),
+    DEV_MODE("Developer Mode");
     
     private final String caption; 
     GameLogEntryType(String name) {
