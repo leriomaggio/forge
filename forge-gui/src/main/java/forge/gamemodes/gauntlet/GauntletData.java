@@ -11,6 +11,7 @@ import java.util.List;
 import com.thoughtworks.xstream.annotations.XStreamOmitField;
 
 import forge.deck.Deck;
+import forge.game.GameRules;
 import forge.game.GameType;
 import forge.game.player.RegisteredPlayer;
 import forge.gamemodes.match.HostedMatch;
@@ -36,6 +37,8 @@ public final class GauntletData {
     private Deck userDeck;
     private List<Deck> decks;
     private boolean isCommanderGauntlet = false;
+    /** Games per match, or 0 for the Games in match setting; older saves load as 0. */
+    private int gamesPerMatch;
 
     public GauntletData(boolean isCommander) {
         isCommanderGauntlet = isCommander;
@@ -111,6 +114,15 @@ public final class GauntletData {
         return userDeck;
     }
 
+    /** Sets how many games each match of this gauntlet has; 0 uses the Games in match setting. */
+    public void setGamesPerMatch(final int gamesPerMatch0) {
+        gamesPerMatch = gamesPerMatch0;
+    }
+
+    public int getGamesPerMatch() {
+        return gamesPerMatch;
+    }
+
     public List<String> getDeckNames() {
         final List<String> names = new ArrayList<>();
         for (final Deck d : decks) { names.add(d.getName()); }
@@ -143,7 +155,11 @@ public final class GauntletData {
 
     public void startRound(final List<RegisteredPlayer> players, final RegisteredPlayer human) {
         hostedMatch = GuiBase.getInterface().hostMatch();
-        hostedMatch.startMatch(isCommanderGauntlet ? GameType.CommanderGauntlet : GameType.Gauntlet, isCommanderGauntlet ? Collections.singleton(GameType.Commander) : null , players, human, GuiBase.getInterface().getNewGuiGame());
+        final GameRules rules = HostedMatch.getDefaultRules(isCommanderGauntlet ? GameType.CommanderGauntlet : GameType.Gauntlet);
+        if (gamesPerMatch > 0) {
+            rules.setGamesPerMatch(gamesPerMatch);
+        }
+        hostedMatch.startMatch(rules, isCommanderGauntlet ? Collections.singleton(GameType.Commander) : null, players, human, GuiBase.getInterface().getNewGuiGame());
     }
 
     public void nextRound(final List<RegisteredPlayer> players, final RegisteredPlayer human) {
