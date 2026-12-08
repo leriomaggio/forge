@@ -16,6 +16,7 @@ public class CardFormatFilter extends FormatFilter<PaperCard> {
 
     public CardFormatFilter(ItemManager<? super PaperCard> itemManager0, GameFormat format0) {
         super(itemManager0, format0);
+        this.allowReprints = format0.allowsReprints();
     }
 
     public CardFormatFilter(ItemManager<? super PaperCard> itemManager0, List<GameFormat> formats0,boolean allowReprints0) {
@@ -28,6 +29,7 @@ public class CardFormatFilter extends FormatFilter<PaperCard> {
     public ItemFilter<PaperCard> createCopy() {
         CardFormatFilter copy = new CardFormatFilter(itemManager);
         copy.formats.addAll(this.formats);
+        copy.allowReprints = this.allowReprints;
         return copy;
     }
 

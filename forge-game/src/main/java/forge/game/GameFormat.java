@@ -82,6 +82,7 @@ public class GameFormat implements Comparable<GameFormat> {
     protected final List<String> additionalCardNames; // for cards that are legal but not reprinted in any of the allowed Sets
     protected boolean restrictedLegendary = false;
     private final DeckRules deckRules;
+    private final boolean allowReprints;
     private Date effectiveDate;
     private final static SimpleDateFormat formatter = new SimpleDateFormat("yyyy-MM-dd");
     private final static String DEFAULTDATE = "1990-01-01";
@@ -125,7 +126,20 @@ public class GameFormat implements Comparable<GameFormat> {
                       final List<String> restrictedCards, Boolean restrictedLegendary, final List<String> additionalCards,
                       final List<CardRarity> rarities, int compareIdx, FormatType formatType, FormatSubType formatSubType,
                       final DeckRules deckRules) {
+        this(fName, effectiveDate, sets, bannedCards, restrictedCards, restrictedLegendary, additionalCards, rarities,
+                compareIdx, formatType, formatSubType, deckRules, true);
+    }
+
+    /**
+     * With allowReprints false, the printed filter shows a card only in the format's sets, and a card legal by name
+     * only in the set it was first printed in. Legality is unchanged.
+     */
+    public GameFormat(final String fName, final Date effectiveDate, final Iterable<String> sets, final List<String> bannedCards,
+                      final List<String> restrictedCards, Boolean restrictedLegendary, final List<String> additionalCards,
+                      final List<CardRarity> rarities, int compareIdx, FormatType formatType, FormatSubType formatSubType,
+                      final DeckRules deckRules, final boolean allowReprints) {
         this.deckRules = deckRules;
+        this.allowReprints = allowReprints;
         this.index = compareIdx;
         this.formatType = formatType;
         this.formatSubType = formatSubType;
@@ -184,9 +198,22 @@ public class GameFormat implements Comparable<GameFormat> {
             p = p.and(IterableUtil.<PaperCard>or(crp));
         }
         if (!this.getAdditionalCards().isEmpty()) {
-            p = p.or(PaperCardPredicates.names(this.getAdditionalCards()));
+            p = p.or(printed && !allowReprints ? firstPrintings(this.getAdditionalCards())
+                    : PaperCardPredicates.names(this.getAdditionalCards()));
         }
         return p;
+    }
+
+    private static Predicate<PaperCard> firstPrintings(final List<String> cardNames) {
+        final Map<String, String> firstEditions = new HashMap<>();
+        for (final String cardName : cardNames) {
+            final PaperCard first = StaticData.instance().getCommonCards().getCardFromEditions(cardName,
+                    CardDb.CardArtPreference.ORIGINAL_ART_ALL_EDITIONS);
+            if (first != null) {
+                firstEditions.put(cardName, first.getEdition());
+            }
+        }
+        return card -> card.getEdition().equals(firstEditions.get(card.getName()));
     }
 
     private Predicate<PaperCard> buildFilterPrinted() {
@@ -199,6 +226,11 @@ public class GameFormat implements Comparable<GameFormat> {
 
     public String getName() {
         return this.name;
+    }
+
+    /** False when the format shows only original printings in the card catalog. */
+    public boolean allowsReprints() {
+        return this.allowReprints;
     }
 
     private static Date parseDate(String date) {
@@ -466,7 +498,8 @@ public class GameFormat implements Comparable<GameFormat> {
         /** A format file read before the format whose card pool it takes, kept until readAll can build it. */
         private record CardPoolFormat(String cardPool, String title, Date date, List<String> bannedCards,
                 List<String> restrictedCards, boolean restrictedLegendary, List<String> additionalCards, int index,
-                FormatType formatType, FormatSubType formatSubType, DeckRules deckRules, String folder) {
+                FormatType formatType, FormatSubType formatSubType, DeckRules deckRules, boolean allowReprints,
+                String folder) {
         }
         private final List<CardPoolFormat> cardPoolFormats = new ArrayList<>();
         
@@ -553,15 +586,17 @@ public class GameFormat implements Comparable<GameFormat> {
             }
 
             final DeckRules deckRules = readDeckRules(section, title);
+            final boolean allowReprints = section.getBoolean("reprints", true);
             final File root = file.toPath().startsWith(directory.toPath()) ? directory : userDirectory;
             final String folder = root.toPath().relativize(file.getParentFile().toPath()).toString().replace(File.separatorChar, '/');
             final String cardPool = section.get("cardpool");
             if (cardPool != null) {
                 cardPoolFormats.add(new CardPoolFormat(cardPool, title, date, listOrEmpty(bannedCards), restrictedCards,
-                        restrictedLegendary, listOrEmpty(additionalCards), idx, formatType, formatsubType, deckRules, folder));
+                        restrictedLegendary, listOrEmpty(additionalCards), idx, formatType, formatsubType, deckRules,
+                        allowReprints, folder));
                 return null;
             }
-            GameFormat result = new GameFormat(title, date, sets, bannedCards, restrictedCards, restrictedLegendary, additionalCards, rarities, idx, formatType, formatsubType, deckRules);
+            GameFormat result = new GameFormat(title, date, sets, bannedCards, restrictedCards, restrictedLegendary, additionalCards, rarities, idx, formatType, formatsubType, deckRules, allowReprints);
             result.folder = folder;
             naturallyOrdered.add(result);
             return result;
@@ -630,7 +665,8 @@ public class GameFormat implements Comparable<GameFormat> {
             additional.addAll(format.additionalCards());
             final GameFormat result = new GameFormat(format.title(), format.date(), base.getAllowedSetCodes(), banned,
                     format.restrictedCards(), format.restrictedLegendary(), additional, base.getAllowedRarities(),
-                    format.index(), format.formatType(), format.formatSubType(), format.deckRules());
+                    format.index(), format.formatType(), format.formatSubType(), format.deckRules(),
+                    format.allowReprints());
             result.folder = format.folder();
             return result;
         }

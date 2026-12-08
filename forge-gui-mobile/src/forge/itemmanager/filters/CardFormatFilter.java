@@ -23,7 +23,7 @@ public class CardFormatFilter extends FormatFilter<PaperCard> {
         if (format == null) {
             return x -> true;
         }
-        if (format.getName() == null) {
+        if (format.getName() == null || !format.allowsReprints()) {
             return format.getFilterPrinted(); //if format is collection of sets, don't show reprints in other sets
         }
         return format.getFilterRules();
