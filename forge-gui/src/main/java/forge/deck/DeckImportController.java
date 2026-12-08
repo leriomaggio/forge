@@ -12,7 +12,6 @@ import forge.gui.interfaces.ICheckBox;
 import forge.gui.interfaces.IComboBox;
 import forge.gui.util.SOptionPane;
 import forge.item.PaperCard;
-import forge.localinstance.properties.ForgePreferences;
 import forge.model.FModel;
 import forge.util.ItemPool;
 import forge.util.Localizer;
@@ -180,7 +179,7 @@ public class DeckImportController {
             for (final GameFormat f : casualFormats)
                 formatsDropdown.addItem(f);
 
-            if (FModel.getPreferences().getPrefBoolean(ForgePreferences.FPref.LOAD_ARCHIVED_FORMATS)) {
+            if (FormatGroup.ARCHIVED_BLOCK.isEnabled()) {
                 // Add Block Formats
                 formatsDropdown.addItem(SEPARATOR);
                 final Iterable<GameFormat> blockFormats = FModel.getFormats().getBlockList();

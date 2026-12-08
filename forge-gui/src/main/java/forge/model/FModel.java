@@ -31,6 +31,7 @@ import forge.card.CardType;
 import forge.deck.CardArchetypeLDAGenerator;
 import forge.deck.CardRelationMatrixGenerator;
 import forge.deck.DeckFormat;
+import forge.deck.FormatGroup;
 import forge.deck.io.DeckPreferences;
 import forge.error.ExceptionHandler;
 import forge.game.GameFormat;
@@ -286,7 +287,7 @@ public final class FModel {
         final IStorage<QuestWorld> w = new StorageBase<>("Quest worlds", null, standardWorlds);
         return w;
     });
-    private static final Supplier<GameFormat.Collection> formats = Suppliers.memoize(() -> new GameFormat.Collection(new GameFormat.Reader( new File(ForgeConstants.FORMATS_DATA_DIR), new File(ForgeConstants.USER_FORMATS_DIR), getPreferences().getPrefBoolean(FPref.LOAD_ARCHIVED_FORMATS))));
+    private static final Supplier<GameFormat.Collection> formats = Suppliers.memoize(() -> new GameFormat.Collection(new GameFormat.Reader( new File(ForgeConstants.FORMATS_DATA_DIR), new File(ForgeConstants.USER_FORMATS_DIR), FormatGroup::isArchivedFolderOffered)));
     // card pools built on first use and rebuilt after the hidden cards change
     private static final List<CardPoolCache> cardPools = new ArrayList<>();
     private static final CardPoolCache allCards = new CardPoolCache(() -> ItemPool.createFrom(getMagicDb().getCommonCards().getAllCards(), PaperCard.class));

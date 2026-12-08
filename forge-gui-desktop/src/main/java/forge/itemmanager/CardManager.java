@@ -6,6 +6,7 @@ import com.google.common.collect.Multimaps;
 import forge.StaticData;
 import forge.card.CardDb;
 import forge.card.CardEdition;
+import forge.deck.FormatGroup;
 import forge.game.GameFormat;
 import forge.gamemodes.quest.QuestWorld;
 import forge.gamemodes.quest.data.QuestPreferences;
@@ -261,7 +262,7 @@ public class CardManager extends ItemManager<PaperCard> {
         }
         menu.add(world);
 
-        if (FModel.getPreferences().getPrefBoolean(ForgePreferences.FPref.LOAD_ARCHIVED_FORMATS)) {
+        if (FormatGroup.ARCHIVED_BLOCK.isEnabled()) {
             JMenu blocks = GuiUtils.createMenu(localizer.getMessage("lblBlock"));
             final Iterable<GameFormat> blockFormats = FModel.getFormats().getBlockList();
             for (final GameFormat f : blockFormats) {

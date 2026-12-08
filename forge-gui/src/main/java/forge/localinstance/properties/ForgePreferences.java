@@ -247,7 +247,6 @@ public class ForgePreferences extends AbstractPreferences<ForgePreferences.FPref
         UI_LOG_SHOW_CARD_IMAGES ("true"),
 
         LOAD_CARD_SCRIPTS_LAZILY ("false"),
-        LOAD_ARCHIVED_FORMATS ("false"),
         FORMATS_SANCTIONED ("true"),
         FORMATS_COMMANDER ("true"),
         FORMATS_COMMUNITY ("true"),
@@ -457,6 +456,12 @@ public class ForgePreferences extends AbstractPreferences<ForgePreferences.FPref
             Set<String> excluded = getPrefSet(FPref.UI_EXCLUDED_SETS);
             excluded.add(SetExclusions.tagEntry(CardEdition.FUNNY_TAG));
             setPrefSet(FPref.UI_EXCLUDED_SETS, excluded);
+        }
+        // the removed Load Archived Formats setting became the three archived format groups; saving drops the old line
+        if (FileUtil.readFile(ForgeConstants.MAIN_PREFS_FILE).contains("LOAD_ARCHIVED_FORMATS=true")) {
+            setPref(FPref.FORMATS_ARCHIVED_BLOCK, true);
+            setPref(FPref.FORMATS_ARCHIVED_PAST, true);
+            setPref(FPref.FORMATS_ARCHIVED_ARENA, true);
         }
     }
 

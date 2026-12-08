@@ -12,7 +12,6 @@ import java.util.stream.Stream;
 import forge.game.GameFormat;
 import forge.game.GameType;
 import forge.gui.util.ListHeading;
-import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import forge.util.Localizer;
 
@@ -73,7 +72,7 @@ public final class FormatChoices {
             choices.add(new ListHeading(localizer.getMessage("lblOther")));
             choices.addAll(GENERATED_GAME_TYPES);
         }
-        if (FModel.getPreferences().getPrefBoolean(FPref.LOAD_ARCHIVED_FORMATS)) {
+        if (FormatGroup.isAnyArchivedEnabled()) {
             choices.add(new ListHeading(localizer.getMessage("lblArchived")));
             choices.add(ARCHIVED);
         }

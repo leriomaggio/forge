@@ -14,7 +14,6 @@ import javax.swing.JTable;
 
 import forge.itemmanager.filters.*;
 import forge.itemmanager.views.CommanderBracketView;
-import forge.localinstance.properties.ForgePreferences;
 import org.apache.commons.lang3.StringUtils;
 
 import forge.Singletons;
@@ -23,6 +22,7 @@ import forge.deck.DeckBase;
 import forge.deck.DeckGroup;
 import forge.deck.DeckFormat;
 import forge.deck.DeckProxy;
+import forge.deck.FormatGroup;
 import forge.deck.io.DeckPreferences;
 import forge.game.GameFormat;
 import forge.game.GameType;
@@ -312,7 +312,7 @@ public final class DeckManager extends ItemManager<DeckProxy> implements IHasGam
         }
         menu.add(world);
 
-        if (FModel.getPreferences().getPrefBoolean(ForgePreferences.FPref.LOAD_ARCHIVED_FORMATS)) {
+        if (FormatGroup.ARCHIVED_BLOCK.isEnabled()) {
             JMenu blocks = GuiUtils.createMenu(localizer.getMessage("lblBlock"));
             final Iterable<GameFormat> blockFormats = FModel.getFormats().getBlockList();
             for (final GameFormat f : blockFormats) {

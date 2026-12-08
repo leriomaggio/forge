@@ -480,7 +480,8 @@ public class GameFormat implements Comparable<GameFormat> {
 
     public static class Reader extends StorageReaderRecursiveFolderWithUserFolder<GameFormat> {
         List<GameFormat> naturallyOrdered = new ArrayList<>();
-        boolean includeArchived;
+        /** Whether to load the shipped archived format files in a folder, given relative to the formats folder. */
+        private final Predicate<String> loadArchivedFolder;
         private List<String> coreFormats = new ArrayList<>();
         {
             coreFormats.add("Standard.txt");
@@ -512,16 +513,18 @@ public class GameFormat implements Comparable<GameFormat> {
         }
         private final List<CardPoolFormat> cardPoolFormats = new ArrayList<>();
         
-        public Reader(File forgeFormats, File customFormats, boolean includeArchived) {
+        public Reader(File forgeFormats, File customFormats, Predicate<String> loadArchivedFolder) {
             super(forgeFormats, customFormats, GameFormat::getName);
-            this.includeArchived=includeArchived;
+            this.loadArchivedFolder = loadArchivedFolder;
         }
 
         @Override
         protected GameFormat read(File file) {
-            // Archived formats ship with Forge; the user's own formats always load
+            // Archived formats ship with Forge and load by folder; the user's own formats always load
             final boolean shipped = file.toPath().startsWith(directory.toPath());
-            if (!includeArchived && shipped && !coreFormats.contains(file.getName())) {
+            final File root = shipped ? directory : userDirectory;
+            final String folder = root.toPath().relativize(file.getParentFile().toPath()).toString().replace(File.separatorChar, '/');
+            if (shipped && !coreFormats.contains(file.getName()) && !loadArchivedFolder.test(folder)) {
                 return null;
             }
             final Map<String, List<String>> contents = FileSection.parseSections(FileUtil.readFile(file));
@@ -598,8 +601,6 @@ public class GameFormat implements Comparable<GameFormat> {
 
             final DeckRules deckRules = readDeckRules(section, title);
             final boolean allowReprints = section.getBoolean("reprints", true);
-            final File root = file.toPath().startsWith(directory.toPath()) ? directory : userDirectory;
-            final String folder = root.toPath().relativize(file.getParentFile().toPath()).toString().replace(File.separatorChar, '/');
             final String cardPool = section.get("cardpool");
             if (cardPool != null) {
                 cardPoolFormats.add(new CardPoolFormat(cardPool, title, date, listOrEmpty(bannedCards), restrictedCards,

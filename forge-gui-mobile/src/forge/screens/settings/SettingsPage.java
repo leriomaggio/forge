@@ -551,9 +551,6 @@ public class SettingsPage extends TabPage<SettingsScreen> {
         /*lstSettings.addItem(new BooleanSetting(FPref.LOAD_CARD_SCRIPTS_LAZILY,
             Forge.getLocalizer().getMessage("cbLoadCardsLazily"),
             Forge.getLocalizer().getMessage("nlLoadCardsLazily")), 3);*/ //
-        lstSettings.addItem(new BooleanSetting(FPref.LOAD_ARCHIVED_FORMATS,
-            Forge.getLocalizer().getMessage("cbLoadArchivedFormats"),
-            Forge.getLocalizer().getMessage("nlLoadArchivedFormats")), 3);
         lstSettings.addItem(new BooleanSetting(FPref.PRELOAD_CUSTOM_DRAFTS,
             Forge.getLocalizer().getMessage("cbPreloadCustomDrafts"),
             Forge.getLocalizer().getMessage("nlPreloadCustomDrafts")), 3);

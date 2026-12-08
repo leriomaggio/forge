@@ -98,7 +98,28 @@ public enum FormatGroup {
         return ARCHIVED_PAST;
     }
 
+    /**
+     * Whether the archived formats in a folder are offered: their group is on and, for past ban lists, the group of
+     * their format too, Community for Pauper and Sanctioned for the rest.
+     */
+    public static boolean isArchivedFolderOffered(final String folder) {
+        final FormatGroup group = ofArchivedFolder(folder);
+        if (group != ARCHIVED_PAST) {
+            return group.isEnabled();
+        }
+        final FormatGroup formatGroup = Arrays.asList(folder.split("/")).contains("Pauper") ? COMMUNITY : SANCTIONED;
+        return group.isEnabled() && formatGroup.isEnabled();
+    }
+
+    /** True when any archived group is on, so the archived formats picker has something to offer. */
+    public static boolean isAnyArchivedEnabled() {
+        return Arrays.stream(values()).anyMatch(group -> group.isArchived() && group.isEnabled());
+    }
+
     public static boolean isOffered(final GameFormat format) {
+        if (format.getFormatType() == FormatType.ARCHIVED) {
+            return isArchivedFolderOffered(format.getFolder());
+        }
         final FormatGroup group = of(format);
         return group == null || group.isEnabled();
     }
