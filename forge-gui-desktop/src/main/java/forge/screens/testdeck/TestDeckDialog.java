@@ -52,6 +52,7 @@ public final class TestDeckDialog {
     private final JPanel panel = new JPanel(new MigLayout("insets 0, gap 0, wrap 1"));
     private final FRadioButton rbOneOpponent;
     private final FRadioButton rbGauntlet;
+    private final FRadioButton rbGoldfish;
     private final FRadioButton rbChosenDeck;
     private final FRadioButton rbRandomDeck;
     private final FLabel lblChosenDeck = new FLabel.Builder().fontSize(13).build();
@@ -93,14 +94,16 @@ public final class TestDeckDialog {
 
         rbOneOpponent = new FRadioButton(localizer.getMessage("lblTestOneOpponent"));
         rbGauntlet = new FRadioButton(localizer.getMessage("lblTestGauntlet"));
-        group(rbOneOpponent, rbGauntlet);
+        rbGoldfish = new FRadioButton(localizer.getMessage("lblTestGoldfish"));
+        group(rbOneOpponent, rbGauntlet, rbGoldfish);
         if (!format.allowsGauntlet()) {
             rbGauntlet.setEnabled(false);
             rbGauntlet.setToolTipText(localizer.getMessage("lblTestGauntletUnavailable"));
         }
         addHeading("lblTestPlayAgainst");
         panel.add(rbOneOpponent);
-        panel.add(rbGauntlet, "gapbottom 6");
+        panel.add(rbGauntlet);
+        panel.add(rbGoldfish, "gapbottom 6");
 
         rbChosenDeck = new FRadioButton(localizer.getMessage("lblTestChosenDeck"));
         rbRandomDeck = new FRadioButton(localizer.getMessage("lblTestRandomOpponent"));
@@ -150,7 +153,7 @@ public final class TestDeckDialog {
 
         restore(last);
         prepareOpponentChooser();
-        for (final FRadioButton rb : List.of(rbOneOpponent, rbGauntlet, rbChosenDeck, rbRandomDeck)) {
+        for (final FRadioButton rb : List.of(rbOneOpponent, rbGauntlet, rbGoldfish, rbChosenDeck, rbRandomDeck)) {
             rb.addItemListener(e -> update());
         }
     }
@@ -184,8 +187,14 @@ public final class TestDeckDialog {
     }
 
     private void restore(final TestDeckSettings last) {
-        final boolean gauntlet = last != null && last.mode() == TestDeckSettings.Mode.GAUNTLET && rbGauntlet.isEnabled();
-        (gauntlet ? rbGauntlet : rbOneOpponent).setSelected(true);
+        final TestDeckSettings.Mode mode = last == null ? TestDeckSettings.Mode.ONE_OPPONENT : last.mode();
+        if (mode == TestDeckSettings.Mode.GAUNTLET && rbGauntlet.isEnabled()) {
+            rbGauntlet.setSelected(true);
+        } else if (mode == TestDeckSettings.Mode.GOLDFISH) {
+            rbGoldfish.setSelected(true);
+        } else {
+            rbOneOpponent.setSelected(true);
+        }
         chosenDeck = last == null ? null : last.opponentDeck();
         (chosenDeck != null ? rbChosenDeck : rbRandomDeck).setSelected(true);
         lblChosenDeck.setText(chosenDeck != null ? chosenDeck.getName() : localizer.getMessage("lblTestNoDeckChosen"));
@@ -244,21 +253,23 @@ public final class TestDeckDialog {
     /** Enables what applies to the current choices, and Start only when they are complete. */
     private void update() {
         final boolean oneOpponent = rbOneOpponent.isSelected();
+        final boolean gauntlet = rbGauntlet.isSelected();
+        final boolean goldfish = rbGoldfish.isSelected();
         final boolean random = rbRandomDeck.isSelected();
         rbChosenDeck.setEnabled(oneOpponent);
         rbRandomDeck.setEnabled(oneOpponent);
         btnChoose.setEnabled(oneOpponent);
-        spnOpponents.setEnabled(!oneOpponent);
-        rbBestOf1.setEnabled(oneOpponent && !useGamesInMatch);
-        rbBestOf3.setEnabled(oneOpponent && !useGamesInMatch);
-        final boolean useSources = !oneOpponent || random;
+        spnOpponents.setEnabled(gauntlet);
+        rbBestOf1.setEnabled(!gauntlet && !useGamesInMatch);
+        rbBestOf3.setEnabled(!gauntlet && !useGamesInMatch);
+        final boolean useSources = gauntlet || oneOpponent && random;
         boolean anySource = false;
         for (final FCheckBox box : sourceBoxes.values()) {
             box.setEnabled(useSources);
             anySource |= box.isSelected();
         }
         if (optionPane != null) {
-            optionPane.setButtonEnabled(0, useSources ? anySource : chosenDeck != null);
+            optionPane.setButtonEnabled(0, goldfish || (useSources ? anySource : chosenDeck != null));
         }
     }
 
@@ -273,7 +284,6 @@ public final class TestDeckDialog {
             return null;
         }
 
-        final boolean oneOpponent = rbOneOpponent.isSelected();
         final List<DeckType> sources = new ArrayList<>();
         for (final Map.Entry<DeckType, FCheckBox> entry : sourceBoxes.entrySet()) {
             if (entry.getValue().isSelected()) {
@@ -281,7 +291,8 @@ public final class TestDeckDialog {
             }
         }
         final TestDeckSettings settings = new TestDeckSettings(
-                oneOpponent ? TestDeckSettings.Mode.ONE_OPPONENT : TestDeckSettings.Mode.GAUNTLET,
+                rbGauntlet.isSelected() ? TestDeckSettings.Mode.GAUNTLET
+                        : rbGoldfish.isSelected() ? TestDeckSettings.Mode.GOLDFISH : TestDeckSettings.Mode.ONE_OPPONENT,
                 rbChosenDeck.isSelected() ? chosenDeck : null,
                 sources,
                 ((Number) spnOpponents.getValue()).intValue(),

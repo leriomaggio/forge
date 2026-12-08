@@ -50,7 +50,10 @@ public final class TestDeckLauncher {
         final Deck testDeck = new Deck(deck);
 
         final List<GauntletUtil.Opponent> opponents = new ArrayList<>();
-        if (!gauntlet && settings.opponentDeck() != null) {
+        if (settings.mode() == TestDeckSettings.Mode.GOLDFISH) {
+            final Deck goldfish = goldfishDeck();
+            opponents.add(new GauntletUtil.Opponent(goldfish, goldfish.getName()));
+        } else if (!gauntlet && settings.opponentDeck() != null) {
             opponents.add(new GauntletUtil.Opponent(settings.opponentDeck(), settings.opponentDeck().getName()));
         } else {
             for (int i = gauntlet ? settings.opponents() : 1; i > 0; i--) {
@@ -80,6 +83,17 @@ public final class TestDeckLauncher {
         } finally {
             SwingUtilities.invokeLater(SOverlayUtils::hideOverlay);
         }
+    }
+
+    /**
+     * The goldfish's deck: 99 Wastes. A basic land with no colour or type to care about, so landwalk and colour
+     * checks find nothing, and enough cards that the opponent never runs out. A commander format needs no
+     * commander for it, as the engine only puts one in the command zone when the deck has one.
+     */
+    private static Deck goldfishDeck() {
+        final Deck deck = new Deck(Localizer.getInstance().getMessage("lblTestGoldfishDeck"));
+        deck.getMain().add(FModel.getMagicDb().getCommonCards().getCard("Wastes"), 99);
+        return deck;
     }
 
     /** Draws an opponent from a random source, trying the others when that one has no deck. */
