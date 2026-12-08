@@ -3114,6 +3114,37 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
             });
         }
 
+        // Cheats change the game without a trace, so every player is told in the game log. Clients build their log
+        // from forwarded events, so the line is fired as an event on the game thread rather than added to the log.
+        private void logCheat(final String action) {
+            final String line = localizer.getMessage("lblDevModeUsed", player.getName(), action);
+            getGame().getAction().invoke(() -> {
+                getGame().fireEvent(new GameEventAddLog(GameLogEntryType.DEV_MODE, line));
+                sendToRemoteClients();
+            });
+        }
+
+        private String cardCount(final int count) {
+            return count == 1 ? localizer.getMessage("lblDevModeOneCard") : localizer.getMessage("lblDevModeCards", count);
+        }
+
+        // A face-down permanent's name is hidden from the other players
+        private String publicName(final Card card) {
+            return card.isFaceDown() ? localizer.getMessage("lblDevModeFaceDownPermanent") : card.getTranslatedName();
+        }
+
+        private String publicNames(final Iterable<Card> cards) {
+            final List<String> names = new ArrayList<>();
+            for (final Card c : cards) {
+                names.add(publicName(c));
+            }
+            return Lang.joinHomogenous(names);
+        }
+
+        private static String withQuantity(final String name, final int quantity) {
+            return quantity > 1 ? name + " x" + quantity : name;
+        }
+
         /*
          * (non-Javadoc)
          *
@@ -3123,6 +3154,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
         public void setCanPlayUnlimitedLands(final boolean canPlayUnlimitedLands0) {
             canPlayUnlimitedLands = canPlayUnlimitedLands0;
             getGame().fireEvent(new GameEventPlayerStatsChanged(player));
+            logCheat(localizer.getMessage(canPlayUnlimitedLands0 ? "lblDevModeUnlimitedLandsOn" : "lblDevModeUnlimitedLandsOff"));
         }
 
         /*
@@ -3136,6 +3168,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
             for (final Player p : getGame().getPlayers()) {
                 getGui().updateCards(CardView.getCollection(p.getAllCards()));
             }
+            logCheat(localizer.getMessage(canViewAll ? "lblDevModeViewAllOn" : "lblDevModeViewAllOff"));
         }
 
         /*
@@ -3157,6 +3190,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
             produced.put("Produced", "W W W W W W W U U U U U U U B B B B B B B G G G G G G G R R R R R R R 7");
             final AbilityManaPart abMana = new AbilityManaPart(dummy, produced);
             invokeThenSend(() -> abMana.produceMana(null));
+            logCheat(localizer.getMessage("lblDevModeGenerateMana", pPriority.getName()));
         }
 
         private GameState createGameStateObject() {
@@ -3179,6 +3213,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
                     try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
                         bw.write(state.toString());
                     }
+                    logCheat(localizer.getMessage("lblDevModeDumpGameState"));
                 }
             } catch (final Exception e) {
                 String err = e.getClass().getName();
@@ -3228,6 +3263,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
                 return;
             }
             state.applyToGame(getGame());
+            logCheat(localizer.getMessage("lblDevModeSetupGameState"));
         }
 
         /*
@@ -3254,6 +3290,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
             }
 
             invokeThenSend(() -> getGame().getAction().moveToHand(card, null));
+            logCheat(localizer.getMessage("lblDevModeTutor", pPriority.getName()));
         }
 
         /*
@@ -3306,6 +3343,8 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
                 card.addCounterInternal(counter, count, card.getController(), false, null, null);
             }
             sendToRemoteClients();
+            logCheat(localizer.getMessage(subtract ? "lblDevModeRemoveCounters" : "lblDevModeAddCounters",
+                    count, counter.getTranslatedName(), publicName(card)));
         }
 
         /*
@@ -3332,6 +3371,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
                         final Map<AbilityKey, Object> runParams = AbilityKey.newMap();
                         runParams.put(AbilityKey.Cards, tapped);
                         getGame().getTriggerHandler().runTrigger(TriggerType.TapAll, runParams, false);
+                        logCheat(localizer.getMessage("lblDevModeTap", publicNames(tapped)));
                     }
                 }
             });
@@ -3363,6 +3403,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
                         map.put(getPlayer(), untapped);
                         runParams.put(AbilityKey.Map, map);
                         getGame().getTriggerHandler().runTrigger(TriggerType.UntapAll, runParams, false);
+                        logCheat(localizer.getMessage("lblDevModeUntap", publicNames(untapped)));
                     }
                 }
             });
@@ -3390,6 +3431,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
 
             player.setLife(life, null);
             sendToRemoteClients();
+            logCheat(localizer.getMessage("lblDevModeSetLife", player.getName(), life));
         }
 
         /*
@@ -3414,6 +3456,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
                 }
             }
 
+            logCheat(localizer.getMessage("lblDevModeWinGame"));
             // pass priority so that causes gui player to win
             priorityInput.passPriority();
         }
@@ -3509,6 +3552,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
                         token.setSickness(summoningSickness);
                     }
                 }
+                logCheat(localizer.getMessage("lblDevModeCreateToken", withQuantity(tokenLabel(chosen), qty), p.getName()));
             });
         }
 
@@ -3616,6 +3660,8 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
 
             invokeThenSend(() -> {
                 boolean askPrompts = !repeatLast;
+                String addedName = null;
+                boolean addedLand = false;
                 for (int q = 0; q < quantity; q++) {
                     PaperCard c = carddb.getUniqueByName(f.displayName());
                     final Card forgeCard = Card.fromPaperCard(c, p);
@@ -3704,8 +3750,31 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
                     lastAddedPlayer = p;
                     lastTrigs = noTriggers;
                     askPrompts = false;
+                    addedName = forgeCard.getTranslatedName();
+                    addedLand = c.getRules().getType().isLand();
                 }
+                logCheat(describeAddition(targetZone, noTriggers, addedLand, addedName, quantity, p));
             });
+        }
+
+        // Cards added to a hand or library stay hidden, so they are counted, not named
+        private String describeAddition(final ZoneType zone, final boolean noTriggers, final boolean land,
+                final String name, final int quantity, final Player p) {
+            if (zone == ZoneType.Hand) {
+                return localizer.getMessage("lblDevModeAddToHand", cardCount(quantity), p.getName());
+            }
+            if (zone == ZoneType.Library) {
+                return localizer.getMessage(lastTopOfTheLibrary ? "lblDevModeAddToLibraryTop" : "lblDevModeAddToLibraryBottom",
+                        cardCount(quantity), p.getName());
+            }
+            final String named = withQuantity(name, quantity);
+            if (zone == ZoneType.Graveyard) {
+                return localizer.getMessage("lblDevModeAddToGraveyard", named, p.getName());
+            }
+            if (zone == ZoneType.Exile) {
+                return localizer.getMessage("lblDevModeAddToExile", named, p.getName());
+            }
+            return localizer.getMessage(noTriggers || land ? "lblDevModeAddToBattlefield" : "lblDevModeCast", named, p.getName());
         }
 
         /*
@@ -3733,19 +3802,17 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
             final CardCollection selection = new CardCollection();
             gameCacheExile.addToList(views, selection);
 
+            final CardCollection exiled = new CardCollection();
             for (Card c : selection) {
-                if (c == null) {
-                    continue;
-                }
-                if (getGame().getAction().moveTo(ZoneType.Exile, c, null, AbilityKey.newMap()) != null) {
-                    StringBuilder sb = new StringBuilder();
-                    sb.append(p).append(" exiles ").append(c).append(" due to Dev Cheats.");
-                    getGame().getGameLog().add(GameLogEntryType.DISCARD, sb.toString());
-                } else {
-                    getGame().getGameLog().add(GameLogEntryType.INFORMATION, "DISCARD CHEAT ERROR");
+                if (c != null && getGame().getAction().moveTo(ZoneType.Exile, c, null, AbilityKey.newMap()) != null) {
+                    exiled.add(c);
                 }
             }
             sendToRemoteClients();
+            if (!exiled.isEmpty()) {
+                // Exiled face up, so the names are public now
+                logCheat(localizer.getMessage("lblDevModeExileFromHand", publicNames(exiled), p.getName()));
+            }
         }
 
         /*
@@ -3773,19 +3840,21 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
             final CardCollection selection = new CardCollection();
             gameCacheExile.addToList(views, selection);
 
+            // Named before the move, while a face-down permanent still reads as one
+            final List<String> names = new ArrayList<>();
             for (Card c : selection) {
                 if (c == null) {
                     continue;
                 }
+                final String name = publicName(c);
                 if (getGame().getAction().moveTo(ZoneType.Exile, c, null, AbilityKey.newMap()) != null) {
-                    StringBuilder sb = new StringBuilder();
-                    sb.append(p).append(" exiles ").append(c).append(" due to Dev Cheats.");
-                    getGame().getGameLog().add(GameLogEntryType.ZONE_CHANGE, sb.toString());
-                } else {
-                    getGame().getGameLog().add(GameLogEntryType.INFORMATION, "EXILE FROM PLAY CHEAT ERROR");
+                    names.add(name);
                 }
             }
             sendToRemoteClients();
+            if (!names.isEmpty()) {
+                logCheat(localizer.getMessage("lblDevModeExileFromBattlefield", Lang.joinHomogenous(names)));
+            }
         }
 
         /*
@@ -3815,17 +3884,25 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
             final CardCollection selection = new CardCollection();
             gameCacheExile.addToList(views, selection);
 
+            final ZoneType from = ZoneType.smartValueOf(zone);
+            final List<String> names = new ArrayList<>();
             for (Card c : selection) {
                 if (c == null) {
                     continue;
                 }
+                names.add(publicName(c));
                 c.getGame().getAction().ceaseToExist(c, true);
-
-                StringBuilder sb = new StringBuilder();
-                sb.append(p).append(" removes ").append(c).append(" from game due to Dev Cheats.");
-                getGame().getGameLog().add(GameLogEntryType.ZONE_CHANGE, sb.toString());
             }
             sendToRemoteClients();
+            if (!names.isEmpty()) {
+                // Cards from a hand or library were never seen by the other players, so they are counted, not named
+                if (from == ZoneType.Hand || from == ZoneType.Library) {
+                    logCheat(localizer.getMessage(from == ZoneType.Hand ? "lblDevModeRemoveFromHand" : "lblDevModeRemoveFromLibrary",
+                            cardCount(names.size()), p.getName()));
+                } else {
+                    logCheat(localizer.getMessage("lblDevModeRemoveFromGame", Lang.joinHomogenous(names)));
+                }
+            }
         }
 
         /*
@@ -3851,6 +3928,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
             System.out.println("Rigging planar dice roll: " + res.toString());
 
             invokeThenSend(() -> PlanarDice.roll(player, res));
+            logCheat(localizer.getMessage("lblDevModePlanarRoll", player.getName()));
         }
 
         /*
@@ -3884,9 +3962,11 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
                 getGame().getAction().changeZone(null, p.getZone(ZoneType.PlanarDeck), forgeCard, 0, null);
                 PlanarDice.roll(p, PlanarDice.Planeswalk);
             });
+            logCheat(localizer.getMessage("lblDevModePlaneswalk", forgeCard.getTranslatedName()));
         }
 
         public void askAI(boolean useSimulation) {
+            logCheat(localizer.getMessage("lblDevModeAskAI"));
             PlayerControllerAi ai = new PlayerControllerAi(player.getGame(), player, player.getOriginalLobbyPlayer());
             ai.getAi().setUseSimulation(AIOption.USE_FULL_SIMULATION);
             player.runWithController(() -> {
