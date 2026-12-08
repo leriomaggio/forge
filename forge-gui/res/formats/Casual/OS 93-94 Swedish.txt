@@ -1,0 +1,10 @@
+[format]
+Name:OS 93/94 Swedish
+Order:112
+Type:Casual
+Reprints:false
+# Rules: https://oldschool-mtg.blogspot.com/p/banrestriction.html
+# Summer Magic is not in Forge. It reprints Revised, so the card pool is the same.
+# No banned list: ante cards stay legal because Forge removes them from decks when not playing for ante.
+Sets:LEA, LEB, 2ED, ARN, ATQ, LEG, DRK
+Restricted:Ancestral Recall; Balance; Black Lotus; Braingeyser; Channel; Chaos Orb; Contract from Below; Darkpact; Demonic Tutor; Library of Alexandria; Mana Drain; Mind Twist; Mishra's Workshop; Mox Emerald; Mox Jet; Mox Pearl; Mox Ruby; Mox Sapphire; Regrowth; Sol Ring; Strip Mine; Tempest Efreet; Time Walk; Timetwister; Wheel of Fortune
