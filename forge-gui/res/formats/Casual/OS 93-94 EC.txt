@@ -1,0 +1,13 @@
+[format]
+Name:OS 93/94 EC
+Order:109
+Type:Casual
+Reprints:false
+# Rules: https://eternalcentral.com/9394rules/
+# CED and CEI are not in Forge. They hold no cards beyond Beta, so the card pool is the same.
+# PHPR is not listed because it also holds 1995 promos such as Mana Crypt. Its 1994 cards are in Additional.
+# Mana burn applies under these rules but is a global preference in Forge.
+Sets:LEA, LEB, 2ED, ARN, ATQ, 3ED, LEG, DRC94, DRK, FEM
+Additional:Arena; Sewers of Estark
+Banned:Bronze Tablet; Contract from Below; Darkpact; Demonic Attorney; Jeweled Bird; Rebirth; Tempest Efreet
+Restricted:Ancestral Recall; Balance; Black Lotus; Braingeyser; Channel; Chaos Orb; Demonic Tutor; Library of Alexandria; Mana Drain; Mind Twist; Mox Emerald; Mox Jet; Mox Pearl; Mox Ruby; Mox Sapphire; Recall; Regrowth; Sol Ring; Time Vault; Time Walk; Timetwister; Wheel of Fortune
