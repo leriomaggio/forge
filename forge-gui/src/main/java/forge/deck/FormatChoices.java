@@ -3,6 +3,7 @@ package forge.deck;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -39,38 +40,44 @@ public final class FormatChoices {
     }
 
     /**
-     * Constructed, the legality formats grouped by type, then the Commander game types, each group under a heading.
-     * With generatedDecks, Momir Basic and MoJhoSto follow under their own heading. ARCHIVED comes last, when archived
-     * formats are turned on.
+     * Constructed, then the formats and game types of each format group that is on, under the group's heading:
+     * Sanctioned, Commander, Community, and Variants for Momir Basic and MoJhoSto when generatedDecks. Custom
+     * formats follow under their own heading. ARCHIVED comes last, when an archived group is on.
      */
     public static List<Object> get(final boolean generatedDecks) {
         final Localizer localizer = Localizer.getInstance();
-        final List<Object> choices = new ArrayList<>();
-        choices.add(GameType.Constructed);
-        GameFormat.FormatType group = null;
+        final Map<FormatGroup, List<Object>> groups = new EnumMap<>(FormatGroup.class);
+        // Commander game types lead their group, ahead of formats such as Canadian Highlander
+        groups.put(FormatGroup.COMMANDER, new ArrayList<>(COMMANDER_GAME_TYPES));
+        final List<Object> custom = new ArrayList<>();
         for (final GameFormat format : FModel.getFormats().getOrderedList()) {
-            // Archived formats open from ARCHIVED. Commander card pools are listed through their game types below.
+            // Archived formats open from ARCHIVED. Commander card pools are listed through their game types.
             if (format.getFormatType() == GameFormat.FormatType.ARCHIVED
                     || format.getFormatSubType() == GameFormat.FormatSubType.COMMANDER) {
                 continue;
             }
-            if (format.getFormatType() != group) {
-                group = format.getFormatType();
-                choices.add(new ListHeading(localizer.getMessage(switch (group) {
-                    case SANCTIONED -> "lblSanctioned";
-                    case CASUAL -> "lblCasual";
-                    case DIGITAL -> "lblDigital";
-                    case CUSTOM -> "lblCustom";
-                    default -> "lblOther";
-                })));
+            final FormatGroup group = FormatGroup.of(format);
+            if (group == null) {
+                custom.add(format);
+            } else {
+                groups.computeIfAbsent(group, g -> new ArrayList<>()).add(format);
             }
-            choices.add(format);
         }
-        choices.add(new ListHeading(localizer.getMessage("lblCommander")));
-        choices.addAll(COMMANDER_GAME_TYPES);
         if (generatedDecks) {
-            choices.add(new ListHeading(localizer.getMessage("lblOther")));
-            choices.addAll(GENERATED_GAME_TYPES);
+            groups.computeIfAbsent(FormatGroup.VARIANTS, g -> new ArrayList<>()).addAll(GENERATED_GAME_TYPES);
+        }
+
+        final List<Object> choices = new ArrayList<>();
+        choices.add(GameType.Constructed);
+        groups.forEach((group, entries) -> {
+            if (group.isEnabled()) {
+                choices.add(new ListHeading(localizer.getMessage(group.getLabelKey())));
+                choices.addAll(entries);
+            }
+        });
+        if (!custom.isEmpty()) {
+            choices.add(new ListHeading(localizer.getMessage("lblFormatGroupCustom")));
+            choices.addAll(custom);
         }
         if (FormatGroup.isAnyArchivedEnabled()) {
             choices.add(new ListHeading(localizer.getMessage("lblArchived")));
@@ -79,21 +86,35 @@ public final class FormatChoices {
         return choices;
     }
 
+    /** The variants the lobby offers: those of VARIANTS, while the Variants group is on. */
+    public static List<GameType> getOfferedVariants() {
+        return VARIANTS.stream().filter(variant -> FormatGroup.isOffered(variant)).collect(Collectors.toList());
+    }
+
     /**
-     * The archived formats under a heading for each folder their files are in, newest first in each folder. Formats
-     * in no folder follow under Other.
+     * The archived formats of each archived group that is on, under the group's heading, then a heading for each
+     * folder their files are in, newest first in each folder. Formats in no folder follow under Other.
      */
     public static List<Object> getArchivedChoices() {
-        final Map<String, List<GameFormat>> folders = new TreeMap<>();
+        final Localizer localizer = Localizer.getInstance();
+        final Map<FormatGroup, Map<String, List<GameFormat>>> groups = new EnumMap<>(FormatGroup.class);
         for (final GameFormat format : FModel.getFormats().getArchivedList()) {
-            folders.computeIfAbsent(String.join(" / ", folderPath(format)), k -> new ArrayList<>()).add(format);
+            // Extended always loads, so its group may be off
+            if (!FormatGroup.isOffered(format)) {
+                continue;
+            }
+            groups.computeIfAbsent(FormatGroup.of(format), g -> new TreeMap<>())
+                    .computeIfAbsent(String.join(" / ", folderPath(format)), k -> new ArrayList<>()).add(format);
         }
-        final List<GameFormat> unfiled = folders.remove("");
         final List<Object> choices = new ArrayList<>();
-        folders.forEach((folder, formats) -> addFolder(choices, folder, formats));
-        if (unfiled != null) {
-            addFolder(choices, Localizer.getInstance().getMessage("lblOther"), unfiled);
-        }
+        groups.forEach((group, folders) -> {
+            choices.add(new ListHeading(localizer.getMessage(group.getLabelKey())));
+            final List<GameFormat> unfiled = folders.remove("");
+            folders.forEach((folder, formats) -> addFolder(choices, folder, formats));
+            if (unfiled != null) {
+                addFolder(choices, localizer.getMessage("lblOther"), unfiled);
+            }
+        });
         return choices;
     }
 

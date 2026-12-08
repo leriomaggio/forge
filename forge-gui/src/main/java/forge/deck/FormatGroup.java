@@ -17,13 +17,13 @@ import forge.model.FModel;
  * variants Forge offers. The archived groups also decide which archived format files are loaded at startup.
  */
 public enum FormatGroup {
-    SANCTIONED(FPref.FORMATS_SANCTIONED),
-    COMMANDER(FPref.FORMATS_COMMANDER),
-    COMMUNITY(FPref.FORMATS_COMMUNITY),
-    VARIANTS(FPref.FORMATS_VARIANTS),
-    ARCHIVED_BLOCK(FPref.FORMATS_ARCHIVED_BLOCK),
-    ARCHIVED_PAST(FPref.FORMATS_ARCHIVED_PAST),
-    ARCHIVED_ARENA(FPref.FORMATS_ARCHIVED_ARENA);
+    SANCTIONED(FPref.FORMATS_SANCTIONED, "lblSanctioned"),
+    COMMANDER(FPref.FORMATS_COMMANDER, "lblCommander"),
+    COMMUNITY(FPref.FORMATS_COMMUNITY, "lblCommunity"),
+    VARIANTS(FPref.FORMATS_VARIANTS, "lblVariants"),
+    ARCHIVED_BLOCK(FPref.FORMATS_ARCHIVED_BLOCK, "cbFormatsArchivedBlock"),
+    ARCHIVED_PAST(FPref.FORMATS_ARCHIVED_PAST, "cbFormatsArchivedPast"),
+    ARCHIVED_ARENA(FPref.FORMATS_ARCHIVED_ARENA, "cbFormatsArchivedArena");
 
     /** Folders of archived Arena formats, under Archived in the formats folder. */
     private static final Set<String> ARENA_FOLDERS = Set.of("Alchemy", "Arena Standard", "Historic", "Timeless");
@@ -31,13 +31,20 @@ public enum FormatGroup {
     private static final int HIGHLANDER_DECK_SIZE = 100;
 
     private final FPref pref;
+    /** The group's heading in the Format dropdowns and the archived formats picker. */
+    private final String labelKey;
 
-    FormatGroup(final FPref pref) {
+    FormatGroup(final FPref pref, final String labelKey) {
         this.pref = pref;
+        this.labelKey = labelKey;
     }
 
     public FPref getPref() {
         return pref;
+    }
+
+    public String getLabelKey() {
+        return labelKey;
     }
 
     /** Past ban lists are off while the groups of their formats are, Community for Pauper and Sanctioned for the rest. */

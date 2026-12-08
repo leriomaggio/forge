@@ -85,6 +85,8 @@ public class VLobby implements ILobbyView {
     private final List<VariantCheckBox> vntBoxes =
             FormatChoices.VARIANTS.stream().map(VariantCheckBox::new).toList();
     private final VariantCheckBox vntVanguard = Iterables.find(vntBoxes, vcb -> vcb.variant == GameType.Vanguard);
+    /** False in Limited mode, which hides the variants row. */
+    private boolean variantsAllowed = true;
 
     private final FComboBoxPanel<Object> cboFormatPanel =
             new FComboBoxPanel<>(Localizer.getInstance().getMessage("lblFormat") + ":", FormatChoices.get(true));
@@ -389,7 +391,10 @@ public class VLobby implements ILobbyView {
         for (final VariantCheckBox vcb : vntBoxes) {
             vcb.setSelected(hasVariant(vcb.variant));
             vcb.setEnabled(lobby.hasControl());
+            // A joined lobby still shows a variant the host applied, even one this player turned off
+            vcb.setVisible(FormatGroup.isOffered(vcb.variant) || hasVariant(vcb.variant));
         }
+        refreshVariantsRow();
 
         // Momir Basic and MoJhoSto write the Avatar section themselves, so Vanguard
         // cannot be layered on top. applyVariant already unticks it; say why.
@@ -1002,12 +1007,18 @@ public class VLobby implements ILobbyView {
     void setVariantsVisible(boolean visible) {
         cboFormatPanel.setVisible(visible);
         applyDeckListFormat();
+        variantsAllowed = visible;
+        refreshVariantsRow();
+    }
+
+    /** Shows the variants row unless Limited mode hides it or it has no variant to show. */
+    private void refreshVariantsRow() {
         Container scrollPane = variantsPanel.getParent();
         while (scrollPane != null && !(scrollPane instanceof JScrollPane)) {
             scrollPane = scrollPane.getParent();
         }
         if (scrollPane != null) {
-            scrollPane.setVisible(visible);
+            scrollPane.setVisible(variantsAllowed && vntBoxes.stream().anyMatch(Component::isVisible));
         }
     }
 

@@ -79,6 +79,9 @@ public abstract class LobbyScreen extends LaunchScreen implements ILobbyView {
 
     private final FLabel lblFormat = new FLabel.Builder().icon(FSkinImage.HDLIBRARY).align(Align.center).build();
     private final FComboBox<Object> cbFormat = new FComboBox<>();
+    /** What the Format and Variants lists hold: only the format groups that are on. */
+    private final List<Object> formatChoices = FormatChoices.get(true);
+    private final List<GameType> offeredVariants = FormatChoices.getOfferedVariants();
 
     // Max games in a match frame and variables
     private final FLabel lblGamesInMatch = new FLabel.Builder().icon(FSkinImage.DOCK_ALPHASTRIKE).align(Align.center).build();
@@ -157,9 +160,11 @@ public abstract class LobbyScreen extends LaunchScreen implements ILobbyView {
 
         add(lblVariants);
         add(cbVariants);
+        lblVariants.setVisible(!offeredVariants.isEmpty());
+        cbVariants.setVisible(!offeredVariants.isEmpty());
         cbVariants.setFont(VARIANTS_FONT);
         cbVariants.addItem("(" + Forge.getLocalizer().getMessage("lblNone") + ")");
-        for (final GameType variant : FormatChoices.VARIANTS) {
+        for (final GameType variant : offeredVariants) {
             cbVariants.addItem(variant);
         }
         cbVariants.addItem(Forge.getLocalizer().getMessage("lblMore"));
@@ -192,7 +197,7 @@ public abstract class LobbyScreen extends LaunchScreen implements ILobbyView {
         add(lblFormat);
         add(cbFormat);
         cbFormat.setFont(VARIANTS_FONT);
-        for (final Object choice : FormatChoices.get(true)) {
+        for (final Object choice : formatChoices) {
             cbFormat.addItem(choice);
         }
         cbFormat.setChangedHandler(event -> {
@@ -287,9 +292,9 @@ public abstract class LobbyScreen extends LaunchScreen implements ILobbyView {
     }
 
     private void updateFormatSelection() {
-        if (lobby.getFormatChoice() instanceof GameFormat format && format.getFormatType() == GameFormat.FormatType.ARCHIVED) {
-            // The list holds no archived formats, so the combo shows the name alone
-            cbFormat.setText(format.getName());
+        if (!formatChoices.contains(lobby.getFormatChoice())) {
+            // The list holds no archived formats, nor a host's choice this player turned off: show the name alone
+            cbFormat.setText(lobby.getFormatChoice().toString());
         } else {
             cbFormat.setSelectedItem(lobby.getFormatChoice());
         }
@@ -315,7 +320,12 @@ public abstract class LobbyScreen extends LaunchScreen implements ILobbyView {
             cbVariants.setSelectedIndex(0);
         }
         else if (size == 1) {
-            cbVariants.setSelectedItem(appliedVariants.iterator().next());
+            final GameType variant = appliedVariants.iterator().next();
+            if (offeredVariants.contains(variant)) {
+                cbVariants.setSelectedItem(variant);
+            } else { // a host's variant this player turned off
+                cbVariants.setText(variant.toString());
+            }
         }
         else {
             StringBuilder text = new StringBuilder();
@@ -338,8 +348,12 @@ public abstract class LobbyScreen extends LaunchScreen implements ILobbyView {
 
     @Override
     protected void doLayoutAboveBtnStart(float startY, float width, float height) {
-        final FLabel[] labels = {lblFormat, lblVariants, lblPlayers, lblGamesInMatch};
-        final FComboBox<?>[] fields = {cbFormat, cbVariants, cbPlayerCount, cbGamesInMatch};
+        // Without variants to offer, the Variants list takes no room
+        final boolean variants = !offeredVariants.isEmpty();
+        final FLabel[] labels = variants ? new FLabel[]{lblFormat, lblVariants, lblPlayers, lblGamesInMatch}
+                : new FLabel[]{lblFormat, lblPlayers, lblGamesInMatch};
+        final FComboBox<?>[] fields = variants ? new FComboBox<?>[]{cbFormat, cbVariants, cbPlayerCount, cbGamesInMatch}
+                : new FComboBox<?>[]{cbFormat, cbPlayerCount, cbGamesInMatch};
         final float fieldHeight = cbPlayerCount.getHeight();
         float y = startY + PADDING;
         // Each row takes as many fields as fit at their narrowest, then the format and variant boxes share what is left
@@ -527,7 +541,7 @@ public abstract class LobbyScreen extends LaunchScreen implements ILobbyView {
             super(Forge.getLocalizer().getInstance().getMessage("lblSelectVariants"));
 
             lstVariants.setListItemRenderer(new VariantRenderer());
-            for (final GameType variant : FormatChoices.VARIANTS) {
+            for (final GameType variant : offeredVariants) {
                 lstVariants.addItem(new Variant(variant));
             }
         }
@@ -1020,16 +1034,16 @@ public abstract class LobbyScreen extends LaunchScreen implements ILobbyView {
     protected void setLobbyControlsVisible(boolean visible) {
         lblPlayers.setVisible(visible);
         cbPlayerCount.setVisible(visible);
-        lblVariants.setVisible(visible);
-        cbVariants.setVisible(visible);
+        lblVariants.setVisible(visible && !offeredVariants.isEmpty());
+        cbVariants.setVisible(visible && !offeredVariants.isEmpty());
         lblGamesInMatch.setVisible(visible);
         cbGamesInMatch.setVisible(visible);
         playersScroll.setVisible(visible);
     }
 
     protected void setVariantsVisible(boolean visible) {
-        lblVariants.setVisible(visible);
-        cbVariants.setVisible(visible);
+        lblVariants.setVisible(visible && !offeredVariants.isEmpty());
+        cbVariants.setVisible(visible && !offeredVariants.isEmpty());
         lblFormat.setVisible(visible);
         cbFormat.setVisible(visible);
     }
