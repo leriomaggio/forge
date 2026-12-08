@@ -498,6 +498,7 @@ public class GameFormat implements Comparable<GameFormat> {
             coreFormats.add("OS 95 EC.txt");
             coreFormats.add("OS 96 EC.txt");
             coreFormats.add("OS 93-94 Swedish.txt");
+            coreFormats.add("Scryings.txt");
         }
         /** A format file read before the format whose card pool it takes, kept until readAll can build it. */
         private record CardPoolFormat(String cardPool, String title, Date date, List<String> bannedCards,
