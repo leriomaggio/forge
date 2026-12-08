@@ -152,7 +152,11 @@ public class FCheckBoxList<E> extends JList<E> {
 			checkbox.setFont(getFont());
 			checkbox.setFocusPainted(false);
 			checkbox.setBorderPainted(true);
-			checkbox.setBorder(isSelected ? UIManager.getBorder("List.focusCellHighlightBorder") : NO_FOCUS_BORDER);
+			// Unselected rows get an empty border as wide as the focus border, so selecting a row
+			// doesn't shift it. Metal's focus border is 1 px; FlatLaf's carries the list cell margins.
+			final Border focusBorder = UIManager.getBorder("List.focusCellHighlightBorder");
+			checkbox.setBorder(isSelected ? focusBorder
+					: focusBorder != null ? new EmptyBorder(focusBorder.getBorderInsets(checkbox)) : NO_FOCUS_BORDER);
 
 			return checkbox;
 
