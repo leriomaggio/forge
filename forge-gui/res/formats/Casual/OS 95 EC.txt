@@ -1,0 +1,11 @@
+[format]
+Name:OS 95 EC
+Order:110
+Type:Casual
+Reprints:false
+# Rules: https://eternalcentral.com/95rules/
+# CED, CEI and Renaissance are not in Forge. They hold no cards beyond the sets below, so the card pool is the same.
+# Mana burn applies under these rules but is a global preference in Forge.
+Sets:LEA, LEB, 2ED, ARN, ATQ, 3ED, LEG, DRC94, DRK, FEM, PHPR, 4ED, ICE, CHR, HML
+Banned:Amulet of Quoz; Bronze Tablet; Contract from Below; Darkpact; Demonic Attorney; Jeweled Bird; Rebirth; Tempest Efreet; Timmerian Fiends
+Restricted:Ancestral Recall; Balance; Black Lotus; Braingeyser; Channel; Chaos Orb; Demonic Consultation; Demonic Tutor; Library of Alexandria; Mana Crypt; Mana Drain; Mind Twist; Mox Emerald; Mox Jet; Mox Pearl; Mox Ruby; Mox Sapphire; Recall; Regrowth; Sol Ring; Time Vault; Time Walk; Timetwister; Wheel of Fortune
