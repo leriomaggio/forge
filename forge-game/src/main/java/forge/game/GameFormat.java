@@ -814,7 +814,6 @@ public class GameFormat implements Comparable<GameFormat> {
 
         public Set<GameFormat> getAllFormatsOfDeck(Deck deck, Boolean exhaustive) {
             SortedSet<GameFormat> result = new TreeSet<>();
-            Set<FormatSubType> coveredTypes = new HashSet<>();
             CardPool allCards = deck.getAllCardsInASinglePool();
             for (GameFormat gf : reverseDateOrdered) {
                 if (gf.getFormatType().equals(FormatType.DIGITAL) && !exhaustive){
@@ -825,14 +824,12 @@ public class GameFormat implements Comparable<GameFormat> {
                     //exclude Commander format as other deck checks are not performed here
                     continue;
                 }
-                if (gf.getFormatType().equals(FormatType.ARCHIVED) && coveredTypes.contains(gf.getFormatSubType())
-                        && !exhaustive){
-                    //exclude duplicate formats - only keep first of e.g. Standard archived
+                if (gf.getFormatType().equals(FormatType.ARCHIVED) && !exhaustive){
+                    //exclude archived formats, too many to check for every deck in a list
                     continue;
                 }
                 if (gf.getDeckProblem(deck, allCards) == null) {
                     result.add(gf);
-                    coveredTypes.add(gf.getFormatSubType());
                 }
             }
             if (result.isEmpty()) {
