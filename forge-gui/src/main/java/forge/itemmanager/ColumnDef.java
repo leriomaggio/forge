@@ -167,10 +167,10 @@ public enum ColumnDef {
                 if (card == null) {
                     return -1;
                 }
-                Iterable<GameFormat> formats = FModel.getFormats().getAllFormatsOfCard(card);
+                // Only sanctioned formats are shown, so only those are tested
                 int acc = 0;
-                for (GameFormat gf : formats) {
-                    if (!gf.getFormatType().equals(GameFormat.FormatType.SANCTIONED)) {
+                for (GameFormat gf : FModel.getFormats().getSanctionedList()) {
+                    if (!gf.getFilterRules().test(card)) {
                         continue;
                     }
                     int ix = gf.getIndex();
@@ -184,10 +184,9 @@ public enum ColumnDef {
                 if (card == null) {
                     return -1;
                 }
-                Iterable<GameFormat> formats = FModel.getFormats().getAllFormatsOfCard(card);
                 Set<GameFormat> sanctioned = new HashSet<>();
-                for (GameFormat gf : formats) {
-                    if (gf.getFormatType().equals(GameFormat.FormatType.SANCTIONED)) {
+                for (GameFormat gf : FModel.getFormats().getSanctionedList()) {
+                    if (gf.getFilterRules().test(card)) {
                         sanctioned.add(gf);
                     }
                 }
