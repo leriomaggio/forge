@@ -515,7 +515,9 @@ public class GameFormat implements Comparable<GameFormat> {
 
         @Override
         protected GameFormat read(File file) {
-            if (!includeArchived && !coreFormats.contains(file.getName())) {
+            // Archived formats ship with Forge; the user's own formats always load
+            final boolean shipped = file.toPath().startsWith(directory.toPath());
+            if (!includeArchived && shipped && !coreFormats.contains(file.getName())) {
                 return null;
             }
             final Map<String, List<String>> contents = FileSection.parseSections(FileUtil.readFile(file));
