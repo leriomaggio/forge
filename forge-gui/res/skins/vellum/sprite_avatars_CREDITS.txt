@@ -1,0 +1,129 @@
+Avatar sprite. Each line: index, title, artist, year, source.
+Index 0 is the first filled cell; cell (0,0) is left empty, as Forge expects.
+
+  0  Angus Mackenzie, Bryon Wackwitz, 1994. https://scryfall.com/card/leg/217/angus-mackenzie
+  1  Arcades Sabboth, Edward P. Beard, Jr., 1994. https://scryfall.com/card/leg/218/arcades-sabboth
+  2  Boris Devilboon, Jesper Myrfors, 1994. https://scryfall.com/card/leg/223/boris-devilboon
+  3  Gosta Dirk, Richard Thomas, 1994. https://scryfall.com/card/leg/227/gosta-dirk
+  4  Jacques le Vert, Andi Rusu, 1994. https://scryfall.com/card/leg/232/jacques-le-vert
+  5  Jasmine Boreal, Richard Kane Ferguson, 1994. https://scryfall.com/card/leg/233/jasmine-boreal
+  6  Jedit Ojanen, Mark Poole, 1994. https://scryfall.com/card/leg/234/jedit-ojanen
+  7  Lady Caleria, Bryon Wackwitz, 1994. https://scryfall.com/card/leg/239/lady-caleria
+  8  Lady Evangela, Mark Poole, 1994. https://scryfall.com/card/leg/240/lady-evangela
+  9  Lady Orca, Sandra Everingham, 1994. https://scryfall.com/card/leg/241/lady-orca
+ 10  Lord Magnus, Mark Tedin, 1994. https://scryfall.com/card/leg/243/lord-magnus
+ 11  Marhault Elsdragon, Mark Poole, 1994. https://scryfall.com/card/leg/244/marhault-elsdragon
+ 12  Nicol Bolas, Edward P. Beard, Jr., 1994. https://scryfall.com/card/leg/246/nicol-bolas
+ 13  Palladia-Mors, Edward P. Beard, Jr., 1994. https://scryfall.com/card/leg/247/palladia-mors
+ 14  Ragnar, Melissa A. Benson, 1994. https://scryfall.com/card/leg/250/ragnar
+ 15  Ramirez DePietro, Phil Foglio, 1994. https://scryfall.com/card/leg/251/ramirez-depietro
+ 16  Rasputin Dreamweaver, Andi Rusu, 1994. https://scryfall.com/card/leg/253/rasputin-dreamweaver
+ 17  Rubinia Soulsinger, Rob Alexander, 1994. https://scryfall.com/card/leg/256/rubinia-soulsinger
+ 18  Sunastian Falconer, Christopher Rush, 1994. https://scryfall.com/card/leg/261/sunastian-falconer
+ 19  Autumn Willow, Margaret Organ-Kean, 1995. https://scryfall.com/card/hml/83/autumn-willow
+ 20  Baron Sengir, Pete Venters, 1995. https://scryfall.com/card/hml/41/baron-sengir
+ 21  Chandler, Douglas Shuler, 1995. https://scryfall.com/card/hml/69/chandler
+ 22  Eron the Relentless, Christopher Rush, 1995. https://scryfall.com/card/hml/73/eron-the-relentless
+ 23  Joven, Douglas Shuler, 1995. https://scryfall.com/card/hml/77/joven
+ 24  Márton Stromgald, Mark Poole, 1995. https://scryfall.com/card/ice/199/m%C3%A1rton-stromgald
+ 25  Asmira, Holy Avenger, Rebecca Guay, 1996. https://scryfall.com/card/mir/256/asmira-holy-avenger
+ 26  Hakim, Loreweaver, Alan Rabinowitz, 1996. https://scryfall.com/card/mir/68/hakim-loreweaver
+ 27  Purraj of Urborg, John Matson, 1996. https://scryfall.com/card/mir/135/purraj-of-urborg
+ 28  Ali from Cairo, Mark Poole, 1993. https://scryfall.com/card/arn/36/ali-from-cairo
+ 29  Benalish Hero, Douglas Shuler, 1993. https://scryfall.com/card/lea/4/benalish-hero
+ 30  Cuombajj Witches, Kaja Foglio, 1993. https://scryfall.com/card/arn/23/cuombajj-witches
+ 31  El-Hajjâj, Dameon Willich, 1993. https://scryfall.com/card/arn/24/el-hajj%C3%A2j
+ 32  Erhnam Djinn, Ken Meyer, Jr., 1993. https://scryfall.com/card/arn/48/erhnam-djinn
+ 33  Ironclaw Orcs, Anson Maddocks, 1993. https://scryfall.com/card/lea/159/ironclaw-orcs
+ 34  Juzám Djinn, Mark Tedin, 1993. https://scryfall.com/card/arn/29/juz%C3%A1m-djinn
+ 35  Khabál Ghoul, Douglas Shuler, 1993. https://scryfall.com/card/arn/30/khab%C3%A1l-ghoul
+ 36  King Suleiman, Mark Poole, 1993. https://scryfall.com/card/arn/6/king-suleiman
+ 37  Llanowar Elves, Anson Maddocks, 1993. https://scryfall.com/card/lea/210/llanowar-elves
+ 38  Mahamoti Djinn, Dan Frazier, 1993. https://scryfall.com/card/lea/64/mahamoti-djinn
+ 39  Mijae Djinn, Susan Van Camp, 1993. https://scryfall.com/card/arn/42/mijae-djinn
+ 40  Northern Paladin, Douglas Shuler, 1993. https://scryfall.com/card/lea/29/northern-paladin
+ 41  Prodigal Sorcerer, Douglas Shuler, 1993. https://scryfall.com/card/lea/73/prodigal-sorcerer
+ 42  Scavenging Ghoul, Jeff A. Menges, 1993. https://scryfall.com/card/lea/126/scavenging-ghoul
+ 43  Sengir Vampire, Anson Maddocks, 1993. https://scryfall.com/card/lea/127/sengir-vampire
+ 44  Serendib Djinn, Anson Maddocks, 1993. https://scryfall.com/card/arn/19/serendib-djinn
+ 45  Serendib Efreet, Anson Maddocks, 1993. https://scryfall.com/card/arn/20/serendib-efreet
+ 46  Serra Angel, Douglas Shuler, 1993. https://scryfall.com/card/lea/39/serra-angel
+ 47  Verduran Enchantress, Kev Brockschmidt, 1993. https://scryfall.com/card/lea/222/verduran-enchantress
+ 48  Zombie Master, Jeff A. Menges, 1993. https://scryfall.com/card/lea/137/zombie-master
+ 49  Brothers of Fire, Mark Tedin, 1994. https://scryfall.com/card/drk/59/brothers-of-fire
+ 50  Elves of Deep Shadow, Jesper Myrfors, 1994. https://scryfall.com/card/drk/76/elves-of-deep-shadow
+ 51  Fallen Angel, Anson Maddocks, 1994. https://scryfall.com/card/leg/97/fallen-angel
+ 52  Hand of Justice, Melissa A. Benson, 1994. https://scryfall.com/card/fem/5/hand-of-justice
+ 53  Infernal Medusa, Anson Maddocks, 1994. https://scryfall.com/card/leg/108/infernal-medusa
+ 54  Knights of Thorn, Christopher Rush, 1994. https://scryfall.com/card/drk/11/knights-of-thorn
+ 55  Merfolk Assassin, Dennis Detwiller, 1994. https://scryfall.com/card/drk/32/merfolk-assassin
+ 56  Pixie Queen, Quinton Hoover, 1994. https://scryfall.com/card/leg/196/pixie-queen
+ 57  Preacher, Quinton Hoover, 1994. https://scryfall.com/card/drk/16/preacher
+ 58  Tempest Efreet, NéNé Thomas, 1994. https://scryfall.com/card/leg/166/tempest-efreet
+ 59  Tracker, Jeff A. Menges, 1994. https://scryfall.com/card/drk/89/tracker
+ 60  Vodalian Soldiers, Melissa A. Benson, 1994. https://scryfall.com/card/fem/31a/vodalian-soldiers
+ 61  Walking Dead, Dan Frazier, 1994. https://scryfall.com/card/leg/126/walking-dead
+ 62  Witch Hunter, Jesper Myrfors, 1994. https://scryfall.com/card/drk/19/witch-hunter
+ 63  Yawgmoth Demon, Sandra Everingham, 1994. https://scryfall.com/card/atq/21/yawgmoth-demon
+ 64  Flame Spirit, Justin Hampton, 1995. https://scryfall.com/card/ice/184/flame-spirit
+ 65  Folk of the Pines, NéNé Thomas & Catherine Buck, 1995. https://scryfall.com/card/ice/235/folk-of-the-pines
+ 66  Fyndhorn Elder, Christopher Rush, 1995. https://scryfall.com/card/ice/243/fyndhorn-elder
+ 67  Soldevi Simulacrum, Dan Frazier, 1995. https://scryfall.com/card/ice/339/soldevi-simulacrum
+ 68  Stromgald Cabal, Anson Maddocks, 1995. https://scryfall.com/card/ice/166/stromgald-cabal
+ 69  Willow Priestess, Susan Van Camp, 1995. https://scryfall.com/card/hml/100/willow-priestess
+ 70  Windseeker Centaur, Anson Maddocks, 1995. https://scryfall.com/card/phpr/3/windseeker-centaur
+ 71  Benthic Explorers, Greg Simanson, 1996. https://scryfall.com/card/all/24a/benthic-explorers
+ 72  Soldevi Adnate, Christopher Rush, 1996. https://scryfall.com/card/all/60a/soldevi-adnate
+ 73  Soldevi Sentry, Alan Rabinowitz, 1996. https://scryfall.com/card/all/132a/soldevi-sentry
+ 74  Wandering Mage, Pete Venters, 1996. https://scryfall.com/card/all/111/wandering-mage
+ 75  Rashka the Slayer, Christopher Rush, 1995. https://scryfall.com/card/hml/12/rashka-the-slayer
+ 76  Reveka, Wizard Savant, Susan Van Camp, 1995. https://scryfall.com/card/hml/37/reveka-wizard-savant
+ 77  Kaysa, Rebecca Guay, 1996. https://scryfall.com/card/all/96/kaysa
+ 78  Lord of Tresserhorn, Anson Maddocks, 1996. https://scryfall.com/card/all/112/lord-of-tresserhorn
+ 79  Commander Greven il-Vec, Kev Walker, 1997. https://scryfall.com/card/tmp/115/commander-greven-il-vec
+ 80  Eladamri, Lord of Leaves, Ron Chironna, 1997. https://scryfall.com/card/tmp/224/eladamri-lord-of-leaves
+ 81  Orim, Samite Healer, Kaja Foglio, 1997. https://scryfall.com/card/tmp/33/orim-samite-healer
+ 82  Selenia, Dark Angel, Matthew D. Wilson, 1997. https://scryfall.com/card/tmp/270/selenia-dark-angel
+ 83  Starke of Rath, Dan Frazier, 1997. https://scryfall.com/card/tmp/205/starke-of-rath
+ 84  Barrin, Master Wizard, Michael Sutfin, 1998. https://scryfall.com/card/usg/63/barrin-master-wizard
+ 85  Crovax the Cursed, Pete Venters, 1998. https://scryfall.com/card/sth/55/crovax-the-cursed
+ 86  Ertai, Wizard Adept, Terese Nielsen, 1998. https://scryfall.com/card/exo/33/ertai-wizard-adept
+ 87  Karn, Silver Golem, Mark Zug, 1998. https://scryfall.com/card/usg/298/karn-silver-golem
+ 88  Mirri, Cat Warrior, Daren Bader, 1998. https://scryfall.com/card/exo/114/mirri-cat-warrior
+ 89  Radiant, Archangel, Michael Sutfin, 1999. https://scryfall.com/card/ulg/20/radiant-archangel
+ 90  Rayne, Academy Chancellor, Matthew D. Wilson, 1999. https://scryfall.com/card/uds/43/rayne-academy-chancellor
+ 91  Ascendant Evincar, Mark Zug, 2000. https://scryfall.com/card/nem/51/ascendant-evincar
+ 92  Atalya, Samite Master, Rebecca Guay, 2000. https://scryfall.com/card/inv/4/atalya-samite-master
+ 93  Blind Seer, Dave Dorman, 2000. https://scryfall.com/card/inv/47/blind-seer
+ 94  Captain Sisay, Ray Lago, 2000. https://scryfall.com/card/inv/237/captain-sisay
+ 95  Empress Galina, Matt Cavotta, 2000. https://scryfall.com/card/inv/54/empress-galina
+ 96  Hanna, Ship's Navigator, Dave Dorman, 2000. https://scryfall.com/card/inv/249/hanna-ships-navigator
+ 97  Latulla, Keldon Overseer, Brom, 2000. https://scryfall.com/card/pcy/95/latulla-keldon-overseer
+ 98  Lin Sivvi, Defiant Hero, rk post, 2000. https://scryfall.com/card/nem/12/lin-sivvi-defiant-hero
+ 99  Reya Dawnbringer, Matthew D. Wilson, 2000. https://scryfall.com/card/inv/33/reya-dawnbringer
+100  Tsabo Tavoc, Michael Sutfin, 2000. https://scryfall.com/card/inv/281/tsabo-tavoc
+101  Volrath the Fallen, Kev Walker, 2000. https://scryfall.com/card/nem/75/volrath-the-fallen
+102  Cabal Patriarch, Mark Zug, 2001. https://scryfall.com/card/ody/120/cabal-patriarch
+103  Gerrard Capashen, Brom, 2001. https://scryfall.com/card/apc/11/gerrard-capashen
+104  Kamahl, Pit Fighter, Kev Walker, 2001. https://scryfall.com/card/ody/198/kamahl-pit-fighter
+105  Seton, Krosan Protector, Greg Staples, 2001. https://scryfall.com/card/ody/267/seton-krosan-protector
+106  Ambassador Laquatus, Eric Peterson, 2002. https://scryfall.com/card/tor/23/ambassador-laquatus
+107  Balthor the Stout, Ron Spears, 2002. https://scryfall.com/card/tor/91/balthor-the-stout
+108  Jareth, Leonine Titan, Daren Bader, 2002. https://scryfall.com/card/ons/43/jareth-leonine-titan
+109  Jeska, Warrior Adept, rk post, 2002. https://scryfall.com/card/jud/93/jeska-warrior-adept
+110  Kamahl, Fist of Krosa, Matthew D. Wilson, 2002. https://scryfall.com/card/ons/268/kamahl-fist-of-krosa
+111  Visara the Dreadful, Kev Walker, 2002. https://scryfall.com/card/ons/179/visara-the-dreadful
+112  Akroma, Angel of Wrath, Ron Spears, 2003. https://scryfall.com/card/lgn/1/akroma-angel-of-wrath
+113  Balduvian Conjurer, Mark Tedin, 1995. https://scryfall.com/card/ice/58/balduvian-conjurer
+114  Norritt, Mike Raabe, 1995. https://scryfall.com/card/ice/155/norritt
+115  Sengir Autocrat, David A. Cherry, 1995. https://scryfall.com/card/hml/56/sengir-autocrat
+116  Storm Spirit, Pete Venters, 1995. https://scryfall.com/card/ice/303/storm-spirit
+117  Balduvian Horde, Brian Snõddy, 1996. https://scryfall.com/card/all/65/balduvian-horde
+118  Ixidor's Will, Eric Peterson, 2002. https://scryfall.com/card/ons/90/ixidors-will
+119  Laquatus's Disdain, Pete Venters, 2002. https://scryfall.com/card/jud/44/laquatuss-disdain
+120  Multani's Acolyte, Edward P. Beard, Jr., 1999. https://scryfall.com/card/ulg/108/multanis-acolyte
+121  Squee's Toy, Heather Hudson, 1997. https://scryfall.com/card/tmp/309/squees-toy
+122  Teferi's Puzzle Box, Kaja Foglio, 1997. https://scryfall.com/card/vis/156/teferis-puzzle-box
+123  Urza's Incubator, Pete Venters, 1999. https://scryfall.com/card/uds/142/urzas-incubator
+124  Gerrard's Wisdom, Heather Hudson, 1997. https://scryfall.com/card/wth/15/gerrards-wisdom
+125  Placeholder for players not yet decided, Forge default skin. forge-gui/res/skins/default/sprite_avatars.png
