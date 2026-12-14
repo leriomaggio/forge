@@ -4,6 +4,7 @@
 - Thanks to http://www.freesound.org/browse/ for providing some sound files.
 - Credit to Kevin Macleod for the royalty free music that is used.
 - Credit to Juhani Junkala for the royalty free music for boss battles - [Link](https://opengameart.org/content/boss-battle-music)
+- Grimoire sound set: recordings by Kenney (kenney.nl), released under CC0 1.0.
 
 ## Sprites and icons
 
