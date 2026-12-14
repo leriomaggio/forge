@@ -1,0 +1,8 @@
+Grimoire sound set.
+
+Recordings by Kenney (kenney.nl) from the Casino Audio, Impact Sounds,
+Interface Sounds and RPG Audio packs, dedicated to the public domain
+under CC0 1.0. Synthesised layers by Valerio Maggio, also CC0 1.0:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Effects without a file here play the Default sound.
