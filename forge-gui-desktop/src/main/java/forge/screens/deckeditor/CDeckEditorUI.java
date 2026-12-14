@@ -165,10 +165,17 @@ public enum CDeckEditorUI implements ICDoc {
         syncFormatDropdown();
     }
 
-    /** A deck file does not record a format, so an opened deck starts with every card in the catalogue. */
+    /**
+     * A deck file does not record a format, so an opened deck starts with every card in the catalogue, unless it is
+     * legal in the chosen format, as every deck in the filtered deck list is.
+     */
     public void clearEditorFormat() {
         if (editorFormat == null) { return; }
 
+        final Deck deck = childController == null ? null : childController.getDeckController().getCurrentDeckInEditor();
+        if (deck != null && DeckProxy.createPredicate(editorFormat.getFilterRules()).test(new DeckProxy(deck, null, GameType.Constructed, null))) {
+            return;
+        }
         editorFormat = null;
         syncFormatDropdown();
     }
@@ -215,6 +222,10 @@ public enum CDeckEditorUI implements ICDoc {
             cb.setEnabled(true);
             if (childController.getCatalogManager() instanceof CardManager catalog) {
                 catalog.setRequiredFormat(editorFormat);
+            }
+            // Like the lobby, list only the decks legal in the chosen format
+            if (VAllDecks.SINGLETON_INSTANCE.getLstDecks() != null) {
+                VAllDecks.SINGLETON_INSTANCE.getLstDecks().setRequiredFormat(editorFormat);
             }
         } else {
             cb.setEnabled(false);
