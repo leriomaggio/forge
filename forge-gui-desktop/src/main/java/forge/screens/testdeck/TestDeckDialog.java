@@ -27,6 +27,7 @@ import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import forge.toolbox.FButton;
 import forge.toolbox.FCheckBox;
+import forge.toolbox.FComboBox;
 import forge.toolbox.FLabel;
 import forge.toolbox.FOptionPane;
 import forge.toolbox.FPanel;
@@ -67,13 +68,17 @@ public final class TestDeckDialog {
     private final Choice goldfish;
     private final JPanel opponentSection = transparentPanel("insets 0, gap 0, wrap 1", "[grow]");
     private final JPanel gauntletSection = transparentPanel("insets 0, gap 8");
-    private final JPanel sourcesSection = transparentPanel("insets 0, gap 0, wrap 1");
+    private final JPanel sourcesSection = transparentPanel("insets 0, gap 0, wrap 1, hidemode 3");
     private final FRadioButton rbChosenDeck;
     private final FRadioButton rbRandomDeck;
     private final FTextField txtChosenDeck;
     private final FButton btnChoose;
     private final FSpinner spnOpponents;
+    private final FCheckBox chkMirror;
     private final Map<DeckType, FCheckBox> sourceBoxes = new LinkedHashMap<>();
+    private final FComboBox<String> cbxFolder = new FComboBox<>();
+    private final List<TestDeckFormat.MyDecksFolder> myDecksFolders;
+    private final FLabel lblFolderHint = label("", 12, false);
     private final FPanel btnBestOf1;
     private final FPanel btnBestOf3;
     private final FButton btnStart;
@@ -154,24 +159,55 @@ public final class TestDeckDialog {
         final FLabel lblOpponentsHint = label(localizer.getMessage("lblTestOpponentsHint"), 13, false);
         lblOpponentsHint.setForeground(mutedText);
         gauntletSection.add(lblOpponentsHint);
+        chkMirror = new FCheckBox(localizer.getMessage("lblTestIncludeMirror"));
+        gauntletSection.add(chkMirror, "newline, span, gaptop 4");
         content.add(gauntletSection, "growx, gapbottom 10");
 
         // where random opponents come from
         sourcesSection.add(label(format.legality() == null
                 ? localizer.getMessage("lblTestOpponentSources")
                 : localizer.getMessage("lblTestOpponentSourcesLegal", format.displayName()), 13, true), "gapbottom 4");
+        // the user's own decks are left out when none of them can be drawn, as when none is legal in the format
+        myDecksFolders = format.myDecksFolders(deck);
+        final boolean anyMyDecks = myDecksFolders.get(0).legal() > 0;
+        final List<FCheckBox> otherBoxes = new ArrayList<>();
         for (final DeckType type : format.sources()) {
+            if (type == format.myDecksType() && !anyMyDecks) {
+                continue;
+            }
             final FCheckBox box = new FCheckBox(format.sourceLabel(type));
             box.addItemListener(e -> update());
             sourceBoxes.put(type, box);
+            if (type != format.myDecksType()) {
+                otherBoxes.add(box);
+            }
+        }
+        // the user's own decks on a row of their own, with the folder they are drawn from when they keep decks in
+        // folders holding decks that can be drawn
+        final FCheckBox myDecks = sourceBoxes.get(format.myDecksType());
+        if (myDecks != null) {
+            cbxFolder.addItem(localizer.getMessage("lblTestAllFolders"));
+            for (final TestDeckFormat.MyDecksFolder folder : myDecksFolders.subList(1, myDecksFolders.size())) {
+                cbxFolder.addItem(folder.path());
+            }
+            final JPanel myDecksRow = transparentPanel("insets 0, gap 8");
+            myDecksRow.add(myDecks);
+            if (myDecksFolders.size() > 1) {
+                myDecksRow.add(label(localizer.getMessage("lblTestMyDecksFolder"), 13, false), "gapleft 8");
+                myDecksRow.add(cbxFolder, "wmin 180px, wmax 300px, h 26px!");
+            }
+            lblFolderHint.setForeground(mutedText);
+            sourcesSection.add(subheading("lblTestYourDecks"), "gaptop 2");
+            sourcesSection.add(myDecksRow);
+            sourcesSection.add(lblFolderHint, "gapleft 4");
+            sourcesSection.add(subheading("lblTestOtherSources"), "gaptop 6");
         }
         // two columns when they fit the dialog's width, as longer languages may not
         int leftWidth = 0;
         int rightWidth = 0;
-        int index = 0;
-        for (final FCheckBox box : sourceBoxes.values()) {
-            final int width = box.getPreferredSize().width;
-            if (index++ % 2 == 0) {
+        for (int i = 0; i < otherBoxes.size(); i++) {
+            final int width = otherBoxes.get(i).getPreferredSize().width;
+            if (i % 2 == 0) {
                 leftWidth = Math.max(leftWidth, width);
             } else {
                 rightWidth = Math.max(rightWidth, width);
@@ -179,7 +215,7 @@ public final class TestDeckDialog {
         }
         final boolean twoColumns = leftWidth + SOURCES_GAP + rightWidth <= WIDTH;
         final JPanel sourcesGrid = transparentPanel("insets 0, gap " + SOURCES_GAP + " 2, wrap " + (twoColumns ? 2 : 1));
-        for (final FCheckBox box : sourceBoxes.values()) {
+        for (final FCheckBox box : otherBoxes) {
             sourcesGrid.add(box);
         }
         sourcesSection.add(sourcesGrid, "growx");
@@ -225,6 +261,7 @@ public final class TestDeckDialog {
         for (final FRadioButton rb : List.of(oneOpponent.radio, gauntlet.radio, goldfish.radio, rbChosenDeck, rbRandomDeck)) {
             rb.addItemListener(e -> update());
         }
+        cbxFolder.addActionListener(e -> update());
     }
 
     /** A choice of what to play against: a card with a radio button and a line saying what it means. */
@@ -286,6 +323,12 @@ public final class TestDeckDialog {
         return label(localizer.getMessage(key), 13, true);
     }
 
+    private FLabel subheading(final String key) {
+        final FLabel subheading = label(localizer.getMessage(key), 13, false);
+        subheading.setForeground(mutedText);
+        return subheading;
+    }
+
     private static int gamesInMatch() {
         return FModel.getPreferences().getPrefInt(FPref.UI_MATCHES_PER_GAME);
     }
@@ -323,8 +366,20 @@ public final class TestDeckDialog {
         (chosenDeck != null ? rbChosenDeck : rbRandomDeck).setSelected(true);
         txtChosenDeck.setText(chosenDeck != null ? chosenDeck.getName() : "");
         spnOpponents.setValue(last == null ? DEFAULT_OPPONENTS : last.opponents());
+        chkMirror.setSelected(last != null && last.mirror());
         for (final Map.Entry<DeckType, FCheckBox> entry : sourceBoxes.entrySet()) {
             entry.getValue().setSelected(last == null ? DEFAULT_SOURCES.contains(entry.getKey()) : last.sources().contains(entry.getKey()));
+        }
+        // a folder that no longer holds decks falls back to all of them; the list is empty when none can be drawn
+        if (cbxFolder.getItemCount() > 0) {
+            cbxFolder.setSelectedIndex(0);
+        }
+        if (last != null && !last.myDecksFolder().isEmpty()) {
+            for (int i = 1; i < cbxFolder.getItemCount(); i++) {
+                if (cbxFolder.getItemAt(i).equals(last.myDecksFolder())) {
+                    cbxFolder.setSelectedIndex(i);
+                }
+            }
         }
         setBestOf(last != null && last.gamesPerMatch() == 3 ? 3 : 1);
     }
@@ -398,6 +453,12 @@ public final class TestDeckDialog {
         for (final FCheckBox box : sourceBoxes.values()) {
             anySource |= box.isSelected();
         }
+        final FCheckBox myDecks = sourceBoxes.get(format.myDecksType());
+        cbxFolder.setEnabled(myDecks != null && myDecks.isSelected());
+        // when some decks of the folder are not legal in the format, say that only the others are drawn
+        final TestDeckFormat.MyDecksFolder folder = myDecksFolders.get(Math.max(cbxFolder.getSelectedIndex(), 0));
+        lblFolderHint.setText(localizer.getMessage("lblTestLegalInFolder", format.displayName(), folder.legal(), folder.total()));
+        lblFolderHint.setVisible(myDecks != null && myDecks.isSelected() && folder.legal() < folder.total());
         btnStart.setEnabled(isGoldfish || (useSources ? anySource : chosenDeck != null));
 
         // the dialog grows and shrinks with the sections shown, keeping its top where it is
@@ -424,8 +485,10 @@ public final class TestDeckDialog {
         final TestDeckSettings settings = new TestDeckSettings(
                 gauntlet.radio.isSelected() ? TestDeckSettings.Mode.GAUNTLET
                         : goldfish.radio.isSelected() ? TestDeckSettings.Mode.GOLDFISH : TestDeckSettings.Mode.ONE_OPPONENT,
+                chkMirror.isSelected(),
                 rbChosenDeck.isSelected() ? chosenDeck : null,
                 sources,
+                cbxFolder.getSelectedIndex() > 0 ? cbxFolder.getSelectedItem() : "",
                 ((Number) spnOpponents.getValue()).intValue(),
                 useGamesInMatch ? gamesInMatch() : bestOf);
         LAST.put(format, settings);

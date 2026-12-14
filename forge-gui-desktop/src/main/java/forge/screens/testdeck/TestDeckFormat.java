@@ -2,6 +2,8 @@ package forge.screens.testdeck;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Predicate;
 
 import forge.deck.Deck;
@@ -116,23 +118,80 @@ public record TestDeckFormat(GameType gameType, GameFormat legality) {
         return legality.getDeckConformanceProblem(deck);
     }
 
-    /** Draws one opponent deck of the given type, or returns null when there is none. */
-    public GauntletUtil.Opponent opponent(final DeckType type) {
+    /**
+     * A folder of the user's decks, with the folders inside it, and how many of its decks there are.
+     *
+     * @param path the folder, such as "Modern/Burn", or empty for all of the user's decks
+     * @param legal how many can be drawn as opponents: those legal in the legality format, all of them without one
+     * @param total how many there are
+     */
+    public record MyDecksFolder(String path, int legal, int total) { }
+
+    /**
+     * The user's decks of this format: first all of them, under an empty path, then each folder holding a deck that
+     * can be drawn, in alphabetical order. The tested deck is left out, as it is never drawn.
+     */
+    public List<MyDecksFolder> myDecksFolders(final Deck tested) {
+        final Map<String, int[]> counts = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        counts.put("", new int[2]);
+        for (final DeckProxy proxy : myDecks()) {
+            final Deck deck = proxy.getDeck();
+            if (deck == null || deck.equals(tested)) {
+                continue;
+            }
+            final boolean legal = isLegal(deck);
+            // the deck counts in its folder and every folder above it
+            String folder = folderOf(proxy);
+            while (true) {
+                final int[] count = counts.computeIfAbsent(folder, f -> new int[2]);
+                count[1]++;
+                if (legal) {
+                    count[0]++;
+                }
+                if (folder.isEmpty()) {
+                    break;
+                }
+                final int slash = folder.lastIndexOf('/');
+                folder = slash < 0 ? "" : folder.substring(0, slash);
+            }
+        }
+        final List<MyDecksFolder> folders = new ArrayList<>();
+        for (final Map.Entry<String, int[]> entry : counts.entrySet()) {
+            if (entry.getKey().isEmpty() || entry.getValue()[0] > 0) {
+                folders.add(new MyDecksFolder(entry.getKey(), entry.getValue()[0], entry.getValue()[1]));
+            }
+        }
+        return folders;
+    }
+
+    /**
+     * Draws one opponent deck of the given type, or returns null when there is none. The user's own decks are drawn
+     * from {@code folder} and the folders inside it, from all of them when it is empty, and never include
+     * {@code tested}, the deck being tested.
+     */
+    public GauntletUtil.Opponent opponent(final DeckType type, final String folder, final Deck tested) {
+        if (type == myDecksType()) {
+            final List<DeckProxy> inFolder = new ArrayList<>();
+            for (final DeckProxy proxy : myDecks()) {
+                final String path = folderOf(proxy);
+                if (folder.isEmpty() || path.equals(folder) || path.startsWith(folder + "/")) {
+                    inFolder.add(proxy);
+                }
+            }
+            return named(randomDeck(inFolder, deck -> !deck.equals(tested) && isLegal(deck)));
+        }
         if (gameType == GameType.Commander) {
             return GauntletUtil.createCommanderOpponent(type);
         }
         if (gameType != GameType.Constructed) {
-            if (type == DeckType.RANDOM_COMMANDER_DECK) {
-                return named(DeckgenUtil.generateCommanderDeck(true, gameType));
-            }
-            return named(randomDeck(myCommanderDecks()));
+            // the other source of these formats is their generated decks
+            return type == DeckType.RANDOM_COMMANDER_DECK ? named(DeckgenUtil.generateCommanderDeck(true, gameType)) : null;
         }
         if (legality == null) {
             return GauntletUtil.createQuickOpponent(type, null);
         }
-        final Predicate<Deck> legal = deck -> legality.getDeckConformanceProblem(deck) == null;
+        final Predicate<Deck> legal = this::isLegal;
         return switch (type) {
-            case CUSTOM_DECK -> named(randomDeck(DeckProxy.getAllConstructedDecks(legal)));
             case PRECONSTRUCTED_DECK -> named(randomDeck(DeckProxy.getAllPreconstructedDecks(QuestController.getPrecons()),
                     legal));
             case COLOR_DECK -> {
@@ -143,8 +202,14 @@ public record TestDeckFormat(GameType gameType, GameFormat legality) {
         };
     }
 
-    private Iterable<DeckProxy> myCommanderDecks() {
+    private boolean isLegal(final Deck deck) {
+        return legality == null || legality.getDeckConformanceProblem(deck) == null;
+    }
+
+    /** The user's own decks of this format, from every folder. */
+    private Iterable<DeckProxy> myDecks() {
         return switch (gameType) {
+            case Constructed -> DeckProxy.getAllConstructedDecks();
             case Oathbreaker -> DeckProxy.getAllOathbreakerDecks();
             case Brawl -> DeckProxy.getAllBrawlDecks();
             case TinyLeaders -> DeckProxy.getAllTinyLeadersDecks();
@@ -166,8 +231,13 @@ public record TestDeckFormat(GameType gameType, GameFormat legality) {
         };
     }
 
-    private static Deck randomDeck(final Iterable<DeckProxy> decks) {
-        return randomDeck(decks, deck -> true);
+    /** The folder a deck is in, without the leading slash, or empty for the top of the deck folder. */
+    private static String folderOf(final DeckProxy proxy) {
+        final String path = proxy.getPath();
+        if (path == null) {
+            return "";
+        }
+        return path.startsWith("/") ? path.substring(1) : path;
     }
 
     private static Deck randomDeck(final Iterable<DeckProxy> decks, final Predicate<Deck> filter) {

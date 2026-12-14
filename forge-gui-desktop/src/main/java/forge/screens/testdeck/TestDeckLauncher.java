@@ -56,11 +56,17 @@ public final class TestDeckLauncher {
         } else if (!gauntlet && settings.opponentDeck() != null) {
             opponents.add(new GauntletUtil.Opponent(settings.opponentDeck(), settings.opponentDeck().getName()));
         } else {
-            for (int i = gauntlet ? settings.opponents() : 1; i > 0; i--) {
-                final GauntletUtil.Opponent opponent = randomOpponent(format, settings.sources());
+            final boolean mirror = gauntlet && settings.mirror();
+            for (int i = gauntlet ? settings.opponents() : 1; i > (mirror ? 1 : 0); i--) {
+                final GauntletUtil.Opponent opponent = randomOpponent(format, settings, deck);
                 if (opponent != null) {
                     opponents.add(opponent);
                 }
+            }
+            if (mirror) {
+                // one of the gauntlet's opponents, at a random round
+                opponents.add(MyRandom.getRandom().nextInt(opponents.size() + 1),
+                        new GauntletUtil.Opponent(new Deck(deck), deck.getName()));
             }
         }
         if (opponents.isEmpty()) {
@@ -96,12 +102,13 @@ public final class TestDeckLauncher {
         return deck;
     }
 
-    /** Draws an opponent from a random source, trying the others when that one has no deck. */
-    private static GauntletUtil.Opponent randomOpponent(final TestDeckFormat format, final List<DeckType> sources) {
-        final List<DeckType> order = new ArrayList<>(sources);
+    /** Draws an opponent for {@code deck} from a random source, trying the others when that one has no deck. */
+    private static GauntletUtil.Opponent randomOpponent(final TestDeckFormat format, final TestDeckSettings settings,
+            final Deck deck) {
+        final List<DeckType> order = new ArrayList<>(settings.sources());
         Collections.shuffle(order, MyRandom.getRandom());
         for (final DeckType type : order) {
-            final GauntletUtil.Opponent opponent = format.opponent(type);
+            final GauntletUtil.Opponent opponent = format.opponent(type, settings.myDecksFolder(), deck);
             if (opponent != null) {
                 return opponent;
             }
