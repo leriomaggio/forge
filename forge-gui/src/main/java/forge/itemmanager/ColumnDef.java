@@ -279,20 +279,11 @@ public enum ColumnDef {
     /**
      * The deck format column.
      */
-    DECK_FORMAT("lblFormat", "ttFormats", 60, false, SortState.DESC,
+    DECK_FORMAT("lblFormat", "ttFormats", 60, false, SortState.ASC,
+            // Sorts by the text shown: the old key read format Orders 1 to 29, which no format file uses
             from -> {
                 DeckProxy deck = toDeck(from.getKey());
-                if (deck == null) {
-                    return -1;
-                }
-                Iterable<GameFormat> all = deck.getExhaustiveFormats();
-                int acc = 0;
-                for (GameFormat gf : all) {
-                    int ix = gf.getIndex();
-                    if (ix < 30 && ix > 0)
-                        acc |= 0x40000000 >> (ix - 1);
-                }
-                return acc;
+                return deck == null ? null : deck.getFormatsString();
             },
             from -> {
                 DeckProxy deck = toDeck(from.getKey());
