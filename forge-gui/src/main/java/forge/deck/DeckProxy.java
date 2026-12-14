@@ -401,7 +401,8 @@ public class DeckProxy implements InventoryItem {
             return format.getName();
         if (isCustomDeckFormat())
             return "Custom Cards Deck";
-        return "No Format";
+        // Playing with no format restriction is Constructed
+        return GameType.Constructed.toString();
     }
 
     private boolean isCustomDeckFormat(){
