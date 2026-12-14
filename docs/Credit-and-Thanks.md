@@ -38,3 +38,8 @@ Some of the sprites and tiles that are used in Adventure mode come from external
 - Plains biome = Cobblestone Village - Brandon Fiechter //  Camelot - Brandon Fiechter
 - Mountain biome = Goblin Tinker - Brandon Fiechter // Goblin King's Tavern - Brandon Fiechter
 - Castle = Horus - Brandon Fiechter & Derek Fiechter
+
+### Grimoire music set
+- Menus = Dark Clouds Covering The Horizon - Black Light Sound, CC BY 3.0 // Dark Forest - Alexandr Zhelanov, CC BY 4.0
+- Match = Dark Lands - Alexandr Zhelanov, CC BY 4.0 // Nightfall - Scott Buckley, CC BY 4.0, www.scottbuckley.com.au // The Wraiths of Winter - Hitctrl, CC BY 3.0
+- Sources and licence links in `forge-gui/res/audio/Grimoire/music/Credit.txt`

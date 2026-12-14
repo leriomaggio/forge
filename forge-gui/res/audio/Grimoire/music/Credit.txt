@@ -1,0 +1,29 @@
+Grimoire music set. Each track was level-adjusted and re-encoded to
+128 kbps MP3 for Forge; nothing else was changed.
+
+menus/Dark Clouds Covering The Horizon.mp3
+  "Dark Clouds Covering The Horizon" by Francisco Javier González López,
+  Black Light Sound. CC BY 3.0
+  https://opengameart.org/content/dark-clouds-covering-the-horizon-loading-background-music
+
+menus/Dark Forest.mp3
+  "Dark Forest" by Alexandr Zhelanov. CC BY 4.0
+  https://opengameart.org/content/dark-forest-1
+  https://www.youtube.com/@AlexandrZhelanovsMusic
+
+match/Dark Lands.mp3
+  "Dark Lands" by Alexandr Zhelanov. CC BY 4.0
+  https://opengameart.org/content/dark-lands
+  https://www.youtube.com/@AlexandrZhelanovsMusic
+
+match/Nightfall.mp3
+  'Nightfall' by Scott Buckley - released under CC-BY 4.0.
+  www.scottbuckley.com.au
+
+match/The Wraiths of Winter.mp3
+  "The Wraiths of Winter" by Hitctrl. CC BY 3.0
+  https://opengameart.org/content/fantasy-music-the-wraiths-of-winter
+
+Licences:
+  CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+  CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
