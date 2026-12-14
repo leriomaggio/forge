@@ -1,0 +1,12 @@
+The sound files listed below were synthesised for Forge by Valerio Maggio
+and are dedicated to the public domain under CC0 1.0:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+damage.mp3
+exile.mp3
+life_gain.mp3
+phasing.mp3
+regeneration.mp3
+remove_counter.mp3
+sacrifice.mp3
+start_duel.mp3

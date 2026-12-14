@@ -2,6 +2,7 @@
 - Quest icons created by Teekatas, from his Legendora set - [Link](http://raindropmemory.deviantart.com/)
 - Thanks to the XMage team for permission to use their targeting arrows.
 - Thanks to http://www.freesound.org/browse/ for providing some sound files.
+- Sound effects listed in `forge-gui/res/sound/Credit.txt` were synthesised for Forge by Valerio Maggio and are released under CC0 1.0.
 - Credit to Kevin Macleod for the royalty free music that is used.
 - Credit to Juhani Junkala for the royalty free music for boss battles - [Link](https://opengameart.org/content/boss-battle-music)
 
