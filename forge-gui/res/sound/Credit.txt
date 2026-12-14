@@ -7,8 +7,13 @@ damage.mp3
 exile.mp3
 life_gain.mp3
 mana_burn.mp3
+other_land.mp3
 phasing.mp3
 regeneration.mp3
 remove_counter.mp3
 sacrifice.mp3
 start_duel.mp3
+
+The two- and three-colour land sounds, such as white_blue_land.mp3 and
+green_blue_red_land.mp3, are layered from the single-colour land sounds
+and keep their licence.
