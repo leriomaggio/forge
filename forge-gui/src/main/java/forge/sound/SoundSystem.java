@@ -354,6 +354,7 @@ public class SoundSystem {
      * <li>The current adventure directory, if in adventure mode.</li>
      * <li>The common adventure directory if in adventure mode.</li>
      * <li>The current user audio profile directory.</li>
+     * <li>The current audio profile bundled in res/audio, if any.</li>
      * <li>The common resource directory.</li>
      *
      * User overrides and profiles are searched for first in the custom directory, and then the cache directory.
@@ -377,6 +378,7 @@ public class SoundSystem {
             for (String path : SOUND_RESOURCE_PATHS) {
                 out.add(path + subPath + profileName + ForgeConstants.PATH_SEPARATOR);
             }
+            out.add(ForgeConstants.AUDIO_SETS_DIR + profileName + ForgeConstants.PATH_SEPARATOR + subPath);
         }
         out.add(ForgeConstants.RES_DIR + subPath);
         soundResourceDirectoryCache.put(cacheKey, out);
@@ -461,18 +463,7 @@ public class SoundSystem {
     }
 
     private static List<String> collectProfiles(String subPath) {
-        Set<String> foundSets = new HashSet<>();
-        for(String path : SOUND_RESOURCE_PATHS) {
-            File[] files = new File(path + subPath).listFiles(File::isDirectory);
-            if(files != null)
-                Arrays.stream(files).map(File::getName).forEach(foundSets::add);
-        }
-        foundSets.remove("Default");
-        List<String> availableSets = new ArrayList<>(foundSets);
-
-        Collections.sort(availableSets);
-        availableSets.add(0, "Default");
-        return availableSets;
+        return AudioSetFolders.list(subPath, ForgeConstants.AUDIO_SETS_DIR, SOUND_RESOURCE_PATHS);
     }
 
     public void setIgnorePlayRequests(boolean ignorePlayRequests) {
