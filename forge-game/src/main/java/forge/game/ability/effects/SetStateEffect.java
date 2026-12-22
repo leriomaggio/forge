@@ -202,7 +202,7 @@ public class SetStateEffect extends SpellAbilityEffect {
                     String sb = p + " has revealed " + gameCard.getDisplayName() + " with the chosen name " + gameCard.getNamedCard();
                     game.fireEvent(new GameEventAddLog(GameLogEntryType.STACK_RESOLVE, sb));
                 }
-                game.fireEvent(new GameEventCardStatsChanged(gameCard));
+                game.fireEvent(new GameEventCardStatsChanged(gameCard, true));
                 if (remChanged) {
                     host.addRemembered(gameCard);
                 }

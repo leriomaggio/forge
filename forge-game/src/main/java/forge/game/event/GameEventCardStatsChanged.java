@@ -19,9 +19,7 @@ public record GameEventCardStatsChanged(Collection<CardView> cards, boolean tran
     }
 
     public GameEventCardStatsChanged(Card affected, boolean isTransform) {
-        this(CardView.getCollection(Arrays.asList(affected)), false);
-        //the transform should only fire once so the flip effect sound will trigger once every transformation...
-        // disable for now
+        this(CardView.getCollection(Arrays.asList(affected)), isTransform);
     }
 
     public GameEventCardStatsChanged(Collection<Card> affected) {
